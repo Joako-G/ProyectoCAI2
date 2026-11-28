@@ -12,6 +12,16 @@ export function frozenThroughFor(records: readonly DeregistrationRecord[], membe
   return records.find((record) => record.memberId === memberId && !record.closedOn)?.frozenThrough;
 }
 
+/**
+ * The first month the member can owe again: the later of the tariff floor and the month of their latest re-registration
+ * (the `closedOn` of their latest closed record). The months between a deregistration and that month are never owed.
+ * A first registration closes nothing, so a member who never deregistered keeps the tariff floor.
+ */
+export function firstPeriodFor(records: readonly DeregistrationRecord[], memberId: string, tariffFloor: Period): Period {
+  const closedMonths = records.flatMap((record) => (record.memberId === memberId && record.closedOn ? [record.closedOn.slice(0, 7)] : []));
+  return closedMonths.reduce((latest, month) => (month > latest ? month : latest), tariffFloor);
+}
+
 function daysInMonth(period: Period): number {
   const [year, month] = period.split('-').map(Number) as [number, number];
   return new Date(Date.UTC(year, month, 0)).getUTCDate();

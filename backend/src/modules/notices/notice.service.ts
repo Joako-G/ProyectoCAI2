@@ -4,7 +4,7 @@ import { isMinor } from '../members/member.validation.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts } from '../payments/account.js';
 import { calculateCharge } from '../payments/charge.js';
-import { frozenThroughFor } from '../payments/deregistration.js';
+import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
 import type { Payment } from '../payments/payment.types.js';
@@ -218,7 +218,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
       for (const member of allMembers) {
         if (member.status !== 'active') continue;
         const frozenThrough = frozenThroughFor(records, member.id);
-        const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf, ...(frozenThrough ? { frozenThrough } : {}) });
+        const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: firstPeriodFor(records, member.id, firstPeriod), asOf, ...(frozenThrough ? { frozenThrough } : {}) });
         const standing = accountStanding(owed, asOf, config, frozenThrough !== undefined);
         // A frozen member who has paid every old month stays deregistered but owes nothing to notify.
         if (standing === 'up_to_date' || owed.length === 0) continue;

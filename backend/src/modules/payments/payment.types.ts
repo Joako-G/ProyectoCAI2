@@ -50,8 +50,10 @@ export interface MemberAccount {
   standing: AccountStanding;
   unpaidPeriodCount: number;
   owed: OwedPeriod[];
-  /** Whether the enrollment fee can be charged: a new member, or one deregistered; false once it was paid. */
+  /** Whether the enrollment fee can be charged: a new member, or a deregistered one with the old debt paid; false once it was paid. */
   enrollmentAvailable: boolean;
+  /** The current month's fees, offered with the enrollment to a deregistered member whose old debt is all paid. */
+  reregistration?: OwedPeriod;
   /** The next month's fees, offered only to an up-to-date member while that month costs the same. */
   advance?: OwedPeriod;
 }

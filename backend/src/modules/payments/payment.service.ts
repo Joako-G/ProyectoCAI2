@@ -4,7 +4,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, conceptKey, owedConcepts, settledKeys, type AccountMember } from './account.js';
-import { frozenThroughFor } from './deregistration.js';
+import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
 import type { DeregistrationSource } from './deregistration.repository.js';
 import { earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
 import { calculateCharge } from './charge.js';
@@ -45,10 +45,11 @@ export interface PaymentServiceDeps {
   pricing: PaymentPricingSource;
   audit: AuditRecorder;
   /**
-   * The stored deregistrations that freeze a debt, and the check that records a member who just reached deregistration.
+   * The stored deregistrations that freeze a debt, the check that records a member who just reached deregistration,
+   * and the close that ends a freeze when the member registers again.
    * Optional: without it every standing is derived from the history alone.
    */
-  deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown> };
+  deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown>; close(memberId: string, closedOn: string): Promise<boolean> };
   now?: () => Date;
 }
 
@@ -115,12 +116,28 @@ function advanceOffer(
   return owedThrough.find((entry) => entry.period === period);
 }
 
+/** What the member's deregistration records change in their account: the debt frozen at a month, and the first month that can be owed. */
+interface DebtScope {
+  frozenThrough?: Period;
+  firstPeriod: Period;
+}
+
+interface DerivedAccount {
+  owed: OwedPeriod[];
+  standing: AccountStanding;
+  /** Deregistered with every old month paid: the member may register again as a first-time member. */
+  reregistering: boolean;
+}
+
 export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
 
-  // The month the member's open deregistration froze the debt at, if any.
-  async function frozenThroughOf(memberId: string): Promise<Period | undefined> {
-    return deregistrations ? frozenThroughFor(await deregistrations.list(), memberId) : undefined;
+  // The member's records decide how far back and how far forward the debt reaches: an open record freezes it,
+  // and a closed one (a re-registration) means the months before that registration are never owed.
+  async function debtScopeOf(memberId: string, config: PricingConfig): Promise<DebtScope> {
+    const records = deregistrations ? await deregistrations.list() : [];
+    const frozenThrough = frozenThroughFor(records, memberId);
+    return { firstPeriod: firstPeriodFor(records, memberId, earliestTariffPeriod(config)), ...(frozenThrough ? { frozenThrough } : {}) };
   }
 
   function chargeFor(
@@ -141,9 +158,18 @@ export function createPaymentService({ repository, members, memberships, pricing
   }
 
   // The account as of today, derived from the given payments, so register can run it on the list it is about to extend.
-  function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig, frozenThrough?: Period) {
-    const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: earliestTariffPeriod(config), asOf: today(), ...(frozenThrough ? { frozenThrough } : {}) });
-    return { owed, standing: accountStanding(owed, today(), config, frozenThrough !== undefined) };
+  // `registering` is a first-time registration being asked for: a member whose old debt is all paid then owes the
+  // current month as a new member would (the months spent deregistered are never owed).
+  function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig, scope: DebtScope, registering = false): DerivedAccount {
+    const frozen = scope.frozenThrough !== undefined;
+    const old = owedConcepts({ member, memberships: history, payments, firstPeriod: scope.firstPeriod, asOf: today(), ...(scope.frozenThrough ? { frozenThrough: scope.frozenThrough } : {}) });
+    const reregistering = frozen && old.length === 0;
+    if (registering && reregistering) {
+      const month = today().slice(0, 7);
+      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today() });
+      return { owed, standing: accountStanding(owed, today(), config), reregistering };
+    }
+    return { owed: old, standing: accountStanding(old, today(), config, frozen), reregistering };
   }
 
   // The next month is offered only when nothing is owed: a current month that is not due yet leaves the standing
@@ -172,14 +198,19 @@ export function createPaymentService({ repository, members, memberships, pricing
     if (notOffered.length > 0) throw new ValidationError({ concepts: `Not owed: ${notOffered.join(', ')}` });
   }
 
-  // Enrollment belongs to a new member (no payment yet) or to one who fell to deregistered; anyone else already paid it.
-  function enrollmentOpen(payments: readonly Payment[], memberId: string, standing: AccountStanding): boolean {
+  // Enrollment belongs to a new member (no payment yet) or to a deregistered one who has paid the whole old debt;
+  // anyone else already paid it, and a deregistered member still owing must pay that debt first.
+  function enrollmentOpen(payments: readonly Payment[], memberId: string, account: DerivedAccount): boolean {
     const hasPaid = payments.some((payment) => payment.memberId === memberId && !payment.annulment);
-    return !hasPaid || standing === 'deregistered';
+    return !hasPaid || account.reregistering;
   }
 
-  function assertEnrollmentOpen(payments: readonly Payment[], memberId: string, standing: AccountStanding): void {
-    if (!enrollmentOpen(payments, memberId, standing)) throw new ConflictError('Already paid: enrollment');
+  function assertEnrollmentOpen(payments: readonly Payment[], memberId: string, account: DerivedAccount): void {
+    if (enrollmentOpen(payments, memberId, account)) return;
+    if (account.standing === 'deregistered') {
+      throw new ConflictError('Pay the previous debt first: a deregistered member must settle the old months before registering again');
+    }
+    throw new ConflictError('Already paid: enrollment');
   }
 
   // A first-time registration is charged on the day it is made; a client-sent date is never trusted.
@@ -201,10 +232,10 @@ export function createPaymentService({ repository, members, memberships, pricing
       const sanitized = sanitizeConcepts(concepts);
       const registration = registrationFor(options.registration);
       const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
-      const { owed, standing } = standingFor(member, history, payments, config, await frozenThroughOf(memberId));
-      if (registration) assertEnrollmentOpen(payments, memberId, standing);
-      assertOffered(sanitized, member, history, payments, config, owed, standing);
-      return chargeFor(config, sanitized, registration, standing === 'up_to_date');
+      const account = standingFor(member, history, payments, config, await debtScopeOf(memberId, config), registration !== undefined);
+      if (registration) assertEnrollmentOpen(payments, memberId, account);
+      assertOffered(sanitized, member, history, payments, config, account.owed, account.standing);
+      return chargeFor(config, sanitized, registration, account.standing === 'up_to_date');
     },
 
     // What a brand-new member pays today: enrollment, the month's social fee and one activity fee per chosen
@@ -235,8 +266,10 @@ export function createPaymentService({ repository, members, memberships, pricing
       const history = await memberships.list({ memberId });
       // A member deregistered by the history but not yet recorded is recorded before this payment can change what they owe.
       await deregistrations?.evaluateMember(memberId);
-      const frozenThrough = await frozenThroughOf(memberId);
+      const scope = await debtScopeOf(memberId, config);
       let created = false as boolean;
+      // Set when this registration (or its replay) is the one that ends the member's freeze.
+      let endsFreeze = false as boolean;
       const registered = await repository.mutate((payments) => {
         // Idempotency: a repeated request returns the payment it already created and writes nothing. This
         // runs before the already-paid check, because that payment is what settled the concepts.
@@ -245,15 +278,17 @@ export function createPaymentService({ repository, members, memberships, pricing
           if (previous.memberId !== memberId || !sameConcepts(previous, concepts)) {
             throw new ConflictError('Request id was already used for a different payment');
           }
+          // A replay whose first attempt wrote the payment but failed to close the record finishes the close.
+          endsFreeze = previous.registration !== undefined && standingFor(member, history, payments, config, scope).reregistering;
           return { payments, result: previous };
         }
         const settled = settledKeys(payments, memberId);
         const alreadyPaid = concepts.map(conceptKey).filter((key) => settled.has(key));
         if (alreadyPaid.length > 0) throw new ConflictError(`Already paid: ${alreadyPaid.join(', ')}`);
-        const { owed, standing } = standingFor(member, history, payments, config, frozenThrough);
-        if (registration) assertEnrollmentOpen(payments, memberId, standing);
-        assertOffered(concepts, member, history, payments, config, owed, standing);
-        const charge = chargeFor(config, concepts, registration, standing === 'up_to_date');
+        const account = standingFor(member, history, payments, config, scope, registration !== undefined);
+        if (registration) assertEnrollmentOpen(payments, memberId, account);
+        assertOffered(concepts, member, history, payments, config, account.owed, account.standing);
+        const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
         // Annulled payments stay in the list, so the maximum never goes back and numbers are never reused.
         const receiptNumber = payments.reduce((highest, payment) => Math.max(highest, payment.receiptNumber), 0) + 1;
         const payment: Payment = {
@@ -270,8 +305,12 @@ export function createPaymentService({ repository, members, memberships, pricing
           ...(requestId === undefined ? {} : { requestId }),
         };
         created = true;
+        endsFreeze = registration !== undefined && account.reregistering;
         return { payments: [...payments, payment], result: payment };
       });
+      // Closed after the payment is stored: a failed payment must never close the record. If closing fails, the member
+      // has paid but stays frozen, and repeating the same request id finishes the close without charging again.
+      if (endsFreeze) await deregistrations?.close(memberId, registered.paymentDate);
       // A replayed request wrote nothing, so it leaves no entry either.
       if (created) await audit.record({ actorId: actor, action: 'create', entityType: 'payment', entityId: registered.id });
       return registered;
@@ -281,11 +320,16 @@ export function createPaymentService({ repository, members, memberships, pricing
     async annul(paymentId: string, reason: string, actorId: string): Promise<Payment> {
       const text = requireText(reason, 'reason', MAX_REASON_LENGTH);
       const actor = requireText(actorId, 'actorId', 100);
+      const records = deregistrations ? await deregistrations.list() : [];
       const annulled = await repository.mutate((payments) => {
         const index = payments.findIndex((payment) => payment.id === paymentId);
         if (index === -1) throw new NotFoundError('Payment not found');
         const current = payments[index]!;
         if (current.annulment) throw new ConflictError('Payment is already annulled');
+        // The payment that closed a deregistration cannot be undone: the record would stay closed for a member who did not re-register.
+        if (current.registration && records.some((record) => record.memberId === current.memberId && record.closedOn === current.paymentDate)) {
+          throw new ConflictError('A re-registration payment cannot be annulled');
+        }
         const result: Payment = {
           ...current,
           annulment: { reason: text, annulledBy: actor, annulledAt: now().toISOString() },
@@ -317,16 +361,20 @@ export function createPaymentService({ repository, members, memberships, pricing
         pricing.get(),
       ]);
       const asOf = today();
-      const { owed, standing } = standingFor(member, history, payments, config, await frozenThroughOf(memberId));
+      const scope = await debtScopeOf(memberId, config);
+      const { owed, standing, reregistering } = standingFor(member, history, payments, config, scope);
       const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf) : undefined;
+      // The fees of the re-registration month, offered with the enrollment once the old debt is paid.
+      const reregistration = reregistering ? standingFor(member, history, payments, config, scope, true).owed.find((entry) => entry.period === asOf.slice(0, 7)) : undefined;
       return {
         memberId,
         asOf,
         standing,
         unpaidPeriodCount: owed.length,
         owed,
-        enrollmentAvailable: enrollmentOpen(payments, memberId, standing),
+        enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),
+        ...(reregistration ? { reregistration } : {}),
       };
     },
   };

@@ -57,9 +57,13 @@ describe('access check with a frozen debt', () => {
     expect(answer).toEqual({ result: 'red', reason: 'deregistered', member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 0 } });
   });
 
-  it('derives the standing when the record is closed or absent', async () => {
-    expect(await service([], [closed('2026-08')]).check('30111222')).toMatchObject({ reason: 'deregistered', member: { unpaidPeriodCount: 6 } });
+  it('derives the standing when the record is absent', async () => {
     expect(await service([], []).check('30111222')).toMatchObject({ reason: 'deregistered', member: { unpaidPeriodCount: 6 } });
+  });
+
+  it('owes nothing from before the re-registration once the record is closed', async () => {
+    // Closed on 2026-10-20: only October and the (not yet due) November are owed, so the member is a debtor again.
+    expect(await service([], [closed('2026-08')]).check('30111222')).toMatchObject({ reason: 'debtor', member: { unpaidPeriodCount: 2, debtSince: '2026-10' } });
   });
 });
 

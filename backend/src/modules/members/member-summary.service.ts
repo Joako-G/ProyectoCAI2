@@ -1,7 +1,7 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { memberStanding, type AccountMember } from '../payments/account.js';
-import { frozenThroughFor } from '../payments/deregistration.js';
+import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
 import type { Payment } from '../payments/payment.types.js';
@@ -35,7 +35,7 @@ export function createMemberSummaryService({ members, memberships, payments, pri
           continue;
         }
         const frozenThrough = frozenThroughFor(records, member.id);
-        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod, asOf, ...(frozenThrough ? { frozenThrough } : {}) }, config);
+        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod: firstPeriodFor(records, member.id, firstPeriod), asOf, ...(frozenThrough ? { frozenThrough } : {}) }, config);
         if (standing === 'up_to_date') ids.upToDate.push(member.id);
         else if (standing === 'debtor') ids.debtors.push(member.id);
         else ids.overdue.push(member.id);

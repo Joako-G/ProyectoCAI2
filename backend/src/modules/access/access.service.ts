@@ -1,7 +1,7 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts } from '../payments/account.js';
-import { frozenThroughFor } from '../payments/deregistration.js';
+import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import type { DeregistrationRecord } from '../payments/deregistration.types.js';
 import type { Payment } from '../payments/payment.types.js';
@@ -77,7 +77,9 @@ export function createAccessService({ members, memberships, payments, pricing, d
 
   function judge(member: AccessMember, history: Membership[], paid: Payment[], config: PricingConfig, asOf: string, records: DeregistrationRecord[]): AccessCheck {
     const frozenThrough = frozenThroughFor(records, member.id);
-    const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: earliestTariffPeriod(config), asOf, ...(frozenThrough ? { frozenThrough } : {}) });
+    // A re-registered member owes nothing from the months spent deregistered.
+    const firstPeriod = firstPeriodFor(records, member.id, earliestTariffPeriod(config));
+    const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf, ...(frozenThrough ? { frozenThrough } : {}) });
     const summary = { memberNumber: member.memberNumber, name: `${member.firstName} ${member.lastName}`, unpaidPeriodCount: owed.length };
     // An inactive member stays out whatever the account says.
     if (member.status === 'inactive') return { result: 'red', reason: 'inactive', member: summary };
@@ -93,7 +95,7 @@ export function createAccessService({ members, memberships, payments, pricing, d
     let paidThrough = asOf.slice(0, 7);
     for (let ahead = 0; ahead < MAX_MONTHS_AHEAD; ahead += 1) {
       const candidate = nextPeriod(paidThrough);
-      const owedThen = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: earliestTariffPeriod(config), asOf: `${candidate}-01` });
+      const owedThen = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf: `${candidate}-01` });
       if (owedThen.length > 0) {
         // The first unpaid month is the one after paidThrough; it falls due on its last day without surcharge.
         const dueDate = lastDayWithoutSurcharge(config.surchargeTiers, candidate);

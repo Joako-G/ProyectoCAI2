@@ -65,6 +65,11 @@ describe('error copy', () => {
     expect(describePaymentError(api(409, 'Already paid: socialFee:2026-09'))).toBe('Alguno de los conceptos ya está pagado. La cuenta se actualizó con los datos del servidor.');
   });
 
+  it('explains a re-registration refused for the old debt, and an annulment refused for a re-registration', () => {
+    expect(describePaymentError(api(409, 'Pay the previous debt first: a deregistered member must settle the old months before registering again'))).toBe('Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse.');
+    expect(describePaymentError(api(409, 'A re-registration payment cannot be annulled'))).toBe('El pago de una reinscripción no se puede anular.');
+  });
+
   it('explains an inactive member, an annulled payment, permissions, a missing record and a network failure', () => {
     expect(describePaymentError(api(409, 'Inactive members cannot make payments'))).toBe('El socio está dado de baja y no puede registrar pagos.');
     expect(describePaymentError(api(409, 'Payment is already annulled'))).toBe('El pago ya estaba anulado.');

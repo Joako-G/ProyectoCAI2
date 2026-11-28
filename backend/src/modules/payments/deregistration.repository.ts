@@ -1,3 +1,4 @@
+import type { ClubDate } from './charge.types.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
 
 /** What the services that read an account need: the records, open and closed. */
@@ -11,4 +12,10 @@ export interface DeregistrationRepository extends DeregistrationSource {
    * Returns whether it was added. A missing file reads as no records.
    */
   openIfAbsent(record: DeregistrationRecord): Promise<boolean>;
+  /**
+   * Sets `closedOn` on the member's open record, as one read-check-write unit: the re-registration that ends the freeze.
+   * Returns whether a record was closed; a member with no open record changes nothing and answers false, so repeating it is safe.
+   * Rejects a `closedOn` that is not a date, before touching the file.
+   */
+  close(memberId: string, closedOn: ClubDate): Promise<boolean>;
 }

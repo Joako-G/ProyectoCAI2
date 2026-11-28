@@ -1,7 +1,7 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts, type AccountMember } from './account.js';
-import { reconstructDeregistrationDate } from './deregistration.js';
+import { firstPeriodFor, reconstructDeregistrationDate } from './deregistration.js';
 import type { DeregistrationRepository } from './deregistration.repository.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
 import type { Payment } from './payment.types.js';
@@ -34,9 +34,11 @@ export function createDeregistrationService({ repository, members, memberships, 
     const recorded: DeregistrationRecord[] = [];
     for (const member of allMembers) {
       if (member.status !== 'active' || alreadyOpen.has(member.id) || !pick(member)) continue;
-      const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf });
+      // Months spent deregistered before a re-registration are never owed, so they cannot deregister the member again.
+      const floor = firstPeriodFor(existing, member.id, firstPeriod);
+      const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: floor, asOf });
       if (accountStanding(owed, asOf, config) !== 'deregistered') continue;
-      const deregisteredOn = reconstructDeregistrationDate({ member, memberships: history, payments: paid, firstPeriod, asOf, rules: config });
+      const deregisteredOn = reconstructDeregistrationDate({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, rules: config });
       const record: DeregistrationRecord = {
         memberId: member.id,
         deregisteredOn,
@@ -51,6 +53,8 @@ export function createDeregistrationService({ repository, members, memberships, 
 
   return {
     list: () => repository.list(),
+    // Ends the member's freeze on the registration date; false when there was nothing open to end.
+    close: (memberId: string, closedOn: string): Promise<boolean> => repository.close(memberId, closedOn),
     // Every active member; what the daily job and a manual run call.
     async evaluate(): Promise<{ recorded: DeregistrationRecord[] }> {
       return { recorded: await evaluateAmong(() => true) };

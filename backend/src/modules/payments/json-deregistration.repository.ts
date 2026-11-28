@@ -38,5 +38,16 @@ export function createJsonDeregistrationRepository(filePath: string): Deregistra
       });
       return added;
     },
+    async close(memberId, closedOn) {
+      if (!DATE_PATTERN.test(closedOn)) throw new Error(`Invalid closedOn date: ${closedOn}`);
+      let closed = false;
+      await store.update((current) => {
+        const records = assertRecords(current);
+        const index = records.findIndex((entry) => entry.memberId === memberId && !entry.closedOn);
+        closed = index !== -1;
+        return closed ? records.map((entry, position) => (position === index ? { ...entry, closedOn } : entry)) : records;
+      });
+      return closed;
+    },
   };
 }
