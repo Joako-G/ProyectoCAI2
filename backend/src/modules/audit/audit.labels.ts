@@ -26,6 +26,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   tariff: 'Tarifa desde',
   surcharge_tiers: 'Recargos por pago tardío',
   proration_rule: 'Prorrateo',
+  deregistration_threshold: 'Baja por falta de pago',
   payment: 'Pago',
   cash_count: 'Arqueo',
   expense: 'Gasto',
@@ -34,7 +35,7 @@ const kindLabels: Record<AuditEntityType, string> = {
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
-const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule']);
+const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'deregistration_threshold']);
 
 /** `2026-11-01` -> `01/11/2026`. */
 const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/');

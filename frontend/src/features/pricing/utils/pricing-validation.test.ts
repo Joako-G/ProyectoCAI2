@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentMonth, validateProration, validateTariffForm, validateTiers } from './pricing-validation';
+import { currentMonth, validateDeregistrationThreshold, validateProration, validateTariffForm, validateTiers } from './pricing-validation';
 
 const amounts = { enrollment: '20000', socialFee: '15000', activityFee: '18000', carnetReplacement: '13000' };
 const WHOLE_NUMBERS = 'Complete cada tramo con números enteros, sin decimales.';
@@ -44,6 +44,17 @@ describe('validateProration', () => {
       activityPercent: 'Ingrese un porcentaje entero entre 0 y 100.',
     });
     expect(validateProration({ afterDay: '', activityPercent: '5.5' }).rule).toBeUndefined();
+  });
+});
+
+describe('validateDeregistrationThreshold', () => {
+  it('accepts a whole number of months from 1', () => {
+    expect(validateDeregistrationThreshold('2')).toEqual({ months: 2 });
+    expect(validateDeregistrationThreshold(' 12 ')).toEqual({ months: 12 });
+  });
+
+  it.each(['', '0', '1.5', '-1', '2e1', 'dos'])('rejects %j', (text) => {
+    expect(validateDeregistrationThreshold(text)).toEqual({ error: 'Ingrese una cantidad entera de meses, de 1 en adelante.' });
   });
 });
 

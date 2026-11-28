@@ -45,6 +45,7 @@ const writes: Array<[string, string, unknown]> = [
   ['DELETE', '/api/pricing/tariffs/2027-03', undefined],
   ['PUT', '/api/pricing/surcharge-tiers', [{ fromDay: 1, amount: 0 }]],
   ['PUT', '/api/pricing/proration-rule', { afterDay: 15, activityPercent: 50 }],
+  ['PUT', '/api/pricing/deregistration-threshold', { months: 2 }],
 ];
 
 describe('pricing API: authorization', () => {
@@ -80,7 +81,30 @@ describe('pricing API: authorization', () => {
 describe('pricing API: behavior', () => {
   it('returns the configuration', async () => {
     const config = await (await send('GET', '/api/pricing', 'secretary')).json();
-    expect(Object.keys(config).sort()).toEqual(['prorationRule', 'surchargeTiers', 'tariffs']);
+    expect(Object.keys(config).sort()).toEqual(['deregistrationThreshold', 'prorationRule', 'surchargeTiers', 'tariffs']);
+    expect(config.deregistrationThreshold).toBe(2);
+  });
+
+  it('replaces the deregistration threshold and returns the stored value', async () => {
+    const response = await send('PUT', '/api/pricing/deregistration-threshold', 'head_secretary', { months: 3 });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ months: 3 });
+    const config = await (await send('GET', '/api/pricing', 'secretary')).json();
+    expect(config.deregistrationThreshold).toBe(3);
+  });
+
+  it('answers 400 for an invalid threshold and keeps the stored one', async () => {
+    const before = (await (await send('GET', '/api/pricing', 'head_secretary')).json()).deregistrationThreshold;
+    for (const body of [{ months: 0 }, { months: 1.5 }, { months: '2' }, {}]) {
+      const response = await send('PUT', '/api/pricing/deregistration-threshold', 'head_secretary', body);
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('validation_error');
+    }
+    // A bare null or string is not a JSON object, so the parser refuses it before validation.
+    for (const body of [null, 'text']) {
+      expect((await send('PUT', '/api/pricing/deregistration-threshold', 'head_secretary', body)).status).toBe(400);
+    }
+    expect((await (await send('GET', '/api/pricing', 'head_secretary')).json()).deregistrationThreshold).toBe(before);
   });
 
   it('creates a tariff with 201, ignoring unknown fields such as discounts', async () => {

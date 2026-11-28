@@ -24,4 +24,6 @@ export interface PricingConfig {
   tariffs: Tariff[];
   surchargeTiers: SurchargeTier[];
   prorationRule: ProrationRule;
+  /** Due, unpaid months from which a member is deregistered. */
+  deregistrationThreshold: number;
 }

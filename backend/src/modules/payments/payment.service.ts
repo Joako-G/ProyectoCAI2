@@ -130,7 +130,13 @@ export function createPaymentService({ repository, members, memberships, pricing
   // The account as of today, derived from the given payments, so register can run it on the list it is about to extend.
   function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig) {
     const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: earliestTariffPeriod(config), asOf: today() });
-    return { owed, standing: accountStanding(owed) };
+    return { owed, standing: accountStanding(owed, today(), config) };
+  }
+
+  // The next month is offered only when nothing is owed: a current month that is not due yet leaves the standing
+  // up to date, but it must still be paid before paying ahead.
+  function canOfferAdvance(member: AccountMember, owed: readonly OwedPeriod[], standing: AccountStanding): boolean {
+    return standing === 'up_to_date' && owed.length === 0 && member.status === 'active';
   }
 
   // The social and activity fees a client asks for must be ones the member owes today or is offered in advance;
@@ -144,7 +150,7 @@ export function createPaymentService({ repository, members, memberships, pricing
     owed: readonly OwedPeriod[],
     standing: AccountStanding,
   ): void {
-    const advance = standing === 'up_to_date' && member.status === 'active' ? advanceOffer(member, history, payments, config, today()) : undefined;
+    const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, today()) : undefined;
     const offered = new Set([...owed, ...(advance ? [advance] : [])].flatMap((entry) => entry.concepts.map(conceptKey)));
     const notOffered = concepts
       .filter((concept) => concept.kind === 'socialFee' || concept.kind === 'activityFee')
@@ -296,7 +302,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       ]);
       const asOf = today();
       const { owed, standing } = standingFor(member, history, payments, config);
-      const advance = standing === 'up_to_date' && member.status === 'active' ? advanceOffer(member, history, payments, config, asOf) : undefined;
+      const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf) : undefined;
       return {
         memberId,
         asOf,

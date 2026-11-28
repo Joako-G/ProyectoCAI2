@@ -214,7 +214,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
       for (const member of allMembers) {
         if (member.status !== 'active') continue;
         const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf });
-        const standing = accountStanding(owed);
+        const standing = accountStanding(owed, asOf, config);
         if (standing === 'up_to_date') continue;
 
         // Same pricing as a payment of everything owed today; nothing is paid in advance.

@@ -75,11 +75,13 @@ export function createAccessService({ members, memberships, payments, pricing, e
     const summary = { memberNumber: member.memberNumber, name: `${member.firstName} ${member.lastName}`, unpaidPeriodCount: owed.length };
     // An inactive member stays out whatever the account says.
     if (member.status === 'inactive') return { result: 'red', reason: 'inactive', member: summary };
-    const standing = accountStanding(owed);
+    const standing = accountStanding(owed, asOf, config);
     if (standing !== 'up_to_date') {
       const indebted = { ...summary, debtSince: owed[0]!.period };
       return standing === 'deregistered' ? { result: 'red', reason: 'deregistered', member: indebted } : { result: 'yellow', reason: 'debtor', member: indebted };
     }
+    // Only the current month is owed and it is not due yet: the member enters, but no month counts as paid through.
+    if (owed.length > 0) return { result: 'green', reason: 'up_to_date', member: summary };
     // Members may pay months ahead, so extend the as-of month while nothing is owed, with the same rules.
     let paidThrough = asOf.slice(0, 7);
     for (let ahead = 0; ahead < MAX_MONTHS_AHEAD; ahead += 1) {
@@ -98,7 +100,7 @@ export function createAccessService({ members, memberships, payments, pricing, e
 
   return {
     // Whether the member with this (already validated) DNI may enter today.
-    // Green: up to date. Yellow: owes 1 to 3 months and enters. Red: deregistered, inactive or unknown.
+    // Green: up to date. Yellow: a debtor, below the deregistration threshold, and enters. Red: deregistered, inactive or unknown.
     // With a context (who ran it, by which method) an identified check is also handed to the entrance recorder.
     check: (dni: string, context?: EntranceContext): Promise<AccessCheck> => answerFor((candidate) => candidate.dni === dni, context),
     // The same answer for a member known by id, for entrances that do not start from a DNI (face recognition).

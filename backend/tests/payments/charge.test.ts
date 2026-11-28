@@ -298,16 +298,18 @@ describe('calculateCharge: validation', () => {
 describe('isDeregistered', () => {
   it.each([
     [0, false],
-    [3, false],
-    [4, true],
+    [1, false],
+    [2, true],
     [10, true],
   ])('%i unpaid months -> %s', (count, expected) => {
     expect(isDeregistered(count)).toBe(expected);
   });
 
-  it('accepts a different threshold', () => {
+  it('is deregistered at or above the threshold', () => {
     expect(isDeregistered(2, 1)).toBe(true);
-    expect(isDeregistered(1, 1)).toBe(false);
+    expect(isDeregistered(1, 1)).toBe(true);
+    expect(isDeregistered(2, 3)).toBe(false);
+    expect(isDeregistered(3, 3)).toBe(true);
   });
 
   it('rejects invalid counts and thresholds', () => {

@@ -37,6 +37,7 @@ const writesMade = (fetchMock: ReturnType<typeof stubApi>) =>
 const tariffsRegion = () => screen.getByRole('region', { name: 'Tarifas' });
 const tiersRegion = () => screen.getByRole('region', { name: 'Recargos por pago tardío' });
 const prorationRegion = () => screen.getByRole('region', { name: 'Prorrateo para socios nuevos' });
+const deregistrationRegion = () => screen.getByRole('region', { name: 'Baja por falta de pago' });
 
 describe('PricingView', () => {
   it('lists the tariffs by date as the price history and marks the one in force', async () => {
@@ -77,6 +78,7 @@ describe('PricingView', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(tiersRegion()).getByRole('table')).toHaveTextContent('$ 10.000');
     expect(prorationRegion()).toHaveTextContent('50 %');
+    expect(deregistrationRegion()).toHaveTextContent('2 meses vencidos');
     expect(writesMade(fetchMock)).toHaveLength(0);
   });
 
@@ -252,6 +254,41 @@ describe('PricingView', () => {
       method: 'PUT',
       body: JSON.stringify({ afterDay: 15, activityPercent: 60 }),
     }));
+  });
+
+  it('shows the deregistration threshold, validates it and saves it', async () => {
+    const fetchMock = stubApi();
+    const user = userEvent.setup();
+    render(<PricingView canWrite />);
+    await screen.findByRole('table', { name: 'Tarifas' });
+
+    const baja = within(deregistrationRegion());
+    expect(deregistrationRegion()).toHaveTextContent('Una cuota cuenta como vencida desde el día siguiente al último día sin recargo.');
+    const field = baja.getByLabelText('Meses vencidos sin pagar para la baja');
+    expect(field).toHaveValue('2');
+    await user.clear(field);
+    await user.type(field, '0');
+    await user.click(baja.getByRole('button', { name: 'Guardar baja por falta de pago' }));
+    expect(baja.getByText('Ingrese una cantidad entera de meses, de 1 en adelante.')).toBeInTheDocument();
+    expect(writesMade(fetchMock)).toHaveLength(0);
+
+    await user.clear(field);
+    await user.type(field, '3');
+    await user.click(baja.getByRole('button', { name: 'Guardar baja por falta de pago' }));
+    expect(await baja.findByRole('status')).toHaveTextContent('Baja por falta de pago guardada.');
+    expect(fetchMock).toHaveBeenCalledWith('/api/pricing/deregistration-threshold', expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ months: 3 }),
+    }));
+  });
+
+  it('shows the threshold read-only, singular for one month', async () => {
+    stubApi(buildPricingConfig({ deregistrationThreshold: 1 }));
+    render(<PricingView canWrite={false} />);
+    await screen.findByRole('table', { name: 'Tarifas' });
+    expect(deregistrationRegion()).toHaveTextContent('1 mes vencido');
+    expect(within(deregistrationRegion()).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(deregistrationRegion()).queryByRole('button')).not.toBeInTheDocument();
   });
 
   const fillNewTariff = async (user: ReturnType<typeof userEvent.setup>, month = '2027-02') => {

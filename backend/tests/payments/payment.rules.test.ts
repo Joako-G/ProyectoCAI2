@@ -46,7 +46,7 @@ describe('enrollment is charged only to a new member', () => {
     expect(payment.lines.map((line) => line.kind)).toContain('enrollment');
   });
 
-  it('charges it again to a deregistered member (more than 3 unpaid months)', async () => {
+  it('charges it again to a deregistered member (two or more due unpaid months)', async () => {
     const { service } = await contexts.create();
     await service.register(MEMBER_ID, { concepts: [enrollment, social('2026-10'), activity('2026-10')], method: 'cash', registration: {} }, ACTOR);
     expect((await service.account(MEMBER_ID)).standing).toBe('deregistered');

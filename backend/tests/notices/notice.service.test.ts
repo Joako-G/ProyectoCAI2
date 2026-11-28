@@ -5,6 +5,7 @@ import type { Membership } from '../../src/modules/memberships/membership.types.
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
+import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
 
 /** 2026-11-01 in the club time zone: day 1 has no surcharge. */
 const TODAY = new Date('2026-11-01T15:00:00Z');
@@ -12,6 +13,7 @@ const config: PricingConfig = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
 function member(id: string, overrides: Partial<NoticeMember> = {}): NoticeMember {
@@ -72,12 +74,12 @@ describe('debtNotices', () => {
   it('lists debtors and deregistered members with standing, unpaid months and the total as of today', async () => {
     const { service } = setup(
       [member('debtor'), member('gone')],
-      [membership('debtor', '2026-09-01'), membership('gone', '2026-06-01')],
+      [membership('debtor', '2026-10-01'), membership('gone', '2026-06-01')],
     );
     const { asOf, rows } = await service.debtNotices();
     expect(asOf).toBe('2026-11-01');
     expect(rows).toEqual([
-      expect.objectContaining({ memberId: 'debtor', memberNumber: 'N-debtor', name: 'debtor Prueba', standing: 'debtor', unpaidPeriodCount: 3, total: 120000 }),
+      expect.objectContaining({ memberId: 'debtor', memberNumber: 'N-debtor', name: 'debtor Prueba', standing: 'debtor', unpaidPeriodCount: 2, total: 80000 }),
       expect.objectContaining({ memberId: 'gone', standing: 'deregistered', unpaidPeriodCount: 6, total: 240000 }),
     ]);
   });
@@ -89,6 +91,11 @@ describe('debtNotices', () => {
     const { rows } = await service.debtNotices();
     // September, October and November, each at the November tariff (22,000 + 25,000).
     expect(rows).toEqual([expect.objectContaining({ memberId: 'debtor', unpaidPeriodCount: 3, total: 141000 })]);
+  });
+
+  it('leaves out a member whose only unpaid month is the current one, which is not due yet', async () => {
+    const { service } = setup([member('new')], [membership('new', '2026-11-01')]);
+    expect((await service.debtNotices()).rows).toEqual([]);
   });
 
   it('leaves out up-to-date members, members with no owed month and inactive members', async () => {

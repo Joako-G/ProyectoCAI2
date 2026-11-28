@@ -65,6 +65,12 @@ export function validateProration(values: ProrationValues): { errors: Partial<Re
   return { errors, rule: { afterDay, activityPercent } };
 }
 
+export function validateDeregistrationThreshold(text: string): { months?: number; error?: string } {
+  const months = parseWhole(text);
+  if (months === undefined || months < 1) return { error: 'Ingrese una cantidad entera de meses, de 1 en adelante.' };
+  return { months };
+}
+
 export type MoneyField = 'enrollment' | 'socialFee' | 'activityFee' | 'carnetReplacement';
 
 export const MONEY_FIELDS: ReadonlyArray<{ name: MoneyField; label: string }> = [

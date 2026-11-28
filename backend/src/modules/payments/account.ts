@@ -3,8 +3,8 @@ import type { Membership } from '../memberships/membership.types.js';
 import type { ChargeConcept, ClubDate } from './charge.types.js';
 import type { AccountStanding, OwedPeriod, Payment } from './payment.types.js';
 import { nextPeriod } from './pricing.js';
-import type { Period } from './pricing.types.js';
-import { isDeregistered } from './standing.js';
+import type { Period, SurchargeTier } from './pricing.types.js';
+import { isDeregistered, isDue } from './standing.js';
 
 /** The slice of a member the derivation needs. */
 export interface AccountMember {
@@ -83,14 +83,24 @@ export function owedConcepts({ member, memberships, payments, firstPeriod, asOf 
   return owed;
 }
 
-/** Up to date with nothing owed, debtor up to 3 unpaid months, deregistered beyond that. */
-export function accountStanding(owed: readonly OwedPeriod[]): AccountStanding {
-  const unpaidMonths = new Set(owed.map((entry) => entry.period)).size;
-  if (unpaidMonths === 0) return 'up_to_date';
-  return isDeregistered(unpaidMonths) ? 'deregistered' : 'debtor';
+/** The slice of the pricing configuration the standing depends on. */
+export interface StandingRules {
+  surchargeTiers: readonly SurchargeTier[];
+  deregistrationThreshold: number;
+}
+
+/**
+ * Up to date with no due unpaid month, debtor below the deregistration threshold, deregistered from it on.
+ * Only months already due count: past ones, and the current one from the day after the surcharge-free tier.
+ * Owed months that are not due yet stay in the list so they can still be paid.
+ */
+export function accountStanding(owed: readonly OwedPeriod[], asOf: ClubDate, rules: StandingRules): AccountStanding {
+  const dueMonths = new Set(owed.filter((entry) => isDue(entry.period, asOf, rules.surchargeTiers)).map((entry) => entry.period)).size;
+  if (dueMonths === 0) return 'up_to_date';
+  return isDeregistered(dueMonths, rules.deregistrationThreshold) ? 'deregistered' : 'debtor';
 }
 
 /** The standing of one member's account: the unpaid concepts folded into up to date, debtor or deregistered. */
-export function memberStanding(input: OwedInput): AccountStanding {
-  return accountStanding(owedConcepts(input));
+export function memberStanding(input: OwedInput, rules: StandingRules): AccountStanding {
+  return accountStanding(owedConcepts(input), input.asOf, rules);
 }

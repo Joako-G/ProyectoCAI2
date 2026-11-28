@@ -33,6 +33,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['DELETE', '/api/pricing/tariffs/2030-01', headOnly],
   ['PUT', '/api/pricing/surcharge-tiers', headOnly],
   ['PUT', '/api/pricing/proration-rule', headOnly],
+  ['PUT', '/api/pricing/deregistration-threshold', headOnly],
   ['GET', '/api/payments/members/missing/account', both],
   ['GET', '/api/payments/members/missing', both],
   ['GET', '/api/payments/receipts/1', both],

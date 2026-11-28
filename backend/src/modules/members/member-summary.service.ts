@@ -30,7 +30,7 @@ export function createMemberSummaryService({ members, memberships, payments, pri
           inactive += 1;
           continue;
         }
-        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod, asOf });
+        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod, asOf }, config);
         if (standing === 'up_to_date') ids.upToDate.push(member.id);
         else if (standing === 'debtor') ids.debtors.push(member.id);
         else ids.overdue.push(member.id);

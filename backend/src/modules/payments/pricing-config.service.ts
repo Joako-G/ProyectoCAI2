@@ -5,6 +5,7 @@ import type { AuditRecorder } from '../audit/audit.service.js';
 import type { PricingConfigRepository } from './pricing-config.repository.js';
 import type { PricingConfig, PricingForPeriod } from './pricing-config.types.js';
 import {
+  assertDeregistrationThreshold,
   assertPeriod,
   assertProrationRule,
   assertSurchargeTiers,
@@ -151,6 +152,23 @@ export function createPricingConfigService({ repository, audit, now = () => new 
         changedFields: changedFields({ ...before }, { ...replaced }),
       });
       return replaced;
+    },
+
+    async replaceDeregistrationThreshold(months: number, actorId: string): Promise<number> {
+      assertDeregistrationThreshold(months);
+      let before!: number;
+      await repository.mutate((config) => {
+        before = config.deregistrationThreshold;
+        return { config: { ...config, deregistrationThreshold: months }, result: undefined };
+      });
+      await audit.record({
+        actorId,
+        action: 'update',
+        entityType: 'deregistration_threshold',
+        entityId: 'deregistration_threshold',
+        changedFields: changedFields({ deregistrationThreshold: before }, { deregistrationThreshold: months }),
+      });
+      return months;
     },
   };
 }
