@@ -25,6 +25,11 @@ export interface OwedInput {
   firstPeriod: Period;
   /** Club-local date the account is derived for; its month is the last one that can be owed. */
   asOf: ClubDate;
+  /**
+   * The month the member's open deregistration record froze the debt at: no later month is owed. Absent when
+   * the member has no open record, which leaves the account derived from the history alone.
+   */
+  frozenThrough?: Period;
 }
 
 /** Stable identity of a concept, used to match what a payment settled against what is owed. */
@@ -59,10 +64,11 @@ export function settledKeys(payments: readonly Payment[], memberId: string): Set
 /**
  * Unpaid concepts per month, oldest first. A month owes one social fee when the member had at least one
  * active discipline in it, plus one activity fee per such discipline. Months before `firstPeriod`, after
- * the as-of month, or after an inactive member's deactivation month are not owed. Pure; no I/O.
+ * the as-of month, after the frozen month or after an inactive member's deactivation month are not owed. Pure; no I/O.
  */
-export function owedConcepts({ member, memberships, payments, firstPeriod, asOf }: OwedInput): OwedPeriod[] {
+export function owedConcepts({ member, memberships, payments, firstPeriod, asOf, frozenThrough }: OwedInput): OwedPeriod[] {
   let lastPeriod = asOf.slice(0, 7);
+  if (frozenThrough !== undefined && frozenThrough < lastPeriod) lastPeriod = frozenThrough;
   // Only a currently inactive member is capped: a reactivated one may still carry the old deactivation.
   if (member.status === 'inactive' && member.deactivation) {
     const deactivatedIn = member.deactivation.date.slice(0, 7);
@@ -93,8 +99,10 @@ export interface StandingRules {
  * Up to date with no due unpaid month, debtor below the deregistration threshold, deregistered from it on.
  * Only months already due count: past ones, and the current one from the day after the surcharge-free tier.
  * Owed months that are not due yet stay in the list so they can still be paid.
+ * A frozen debt (an open deregistration record) is deregistered whatever is still owed, even nothing.
  */
-export function accountStanding(owed: readonly OwedPeriod[], asOf: ClubDate, rules: StandingRules): AccountStanding {
+export function accountStanding(owed: readonly OwedPeriod[], asOf: ClubDate, rules: StandingRules, frozen = false): AccountStanding {
+  if (frozen) return 'deregistered';
   const dueMonths = new Set(owed.filter((entry) => isDue(entry.period, asOf, rules.surchargeTiers)).map((entry) => entry.period)).size;
   if (dueMonths === 0) return 'up_to_date';
   return isDeregistered(dueMonths, rules.deregistrationThreshold) ? 'deregistered' : 'debtor';
@@ -102,5 +110,5 @@ export function accountStanding(owed: readonly OwedPeriod[], asOf: ClubDate, rul
 
 /** The standing of one member's account: the unpaid concepts folded into up to date, debtor or deregistered. */
 export function memberStanding(input: OwedInput, rules: StandingRules): AccountStanding {
-  return accountStanding(owedConcepts(input), input.asOf, rules);
+  return accountStanding(owedConcepts(input), input.asOf, rules, input.frozenThrough !== undefined);
 }

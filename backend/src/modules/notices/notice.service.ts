@@ -4,6 +4,8 @@ import { isMinor } from '../members/member.validation.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts } from '../payments/account.js';
 import { calculateCharge } from '../payments/charge.js';
+import { frozenThroughFor } from '../payments/deregistration.js';
+import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
 import type { Payment } from '../payments/payment.types.js';
 import type { PricingConfig } from '../payments/pricing-config.types.js';
@@ -39,6 +41,8 @@ export interface NoticeServiceDeps {
   memberships: { list(): Promise<Membership[]> };
   payments: { list(): Promise<Payment[]> };
   pricing: { get(): Promise<PricingConfig> };
+  /** The stored deregistrations that freeze a debt. Optional: without it every standing is derived from the history alone. */
+  deregistrations?: DeregistrationSource;
   disciplines: { findByIds(ids: readonly string[]): Promise<Array<{ id: string; name: string }>> };
   sender: NoticeSender;
   /** Absent when no mailbox is configured: the welcome then offers no email. */
@@ -101,7 +105,7 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-export function createNoticeService({ members, memberships, payments, pricing, disciplines, sender, mailer, receipts, sendState = createMailSendStore(), sendTimeoutMs = MAIL_SEND_TIMEOUT_MS, now = () => new Date() }: NoticeServiceDeps) {
+export function createNoticeService({ members, memberships, payments, pricing, deregistrations, disciplines, sender, mailer, receipts, sendState = createMailSendStore(), sendTimeoutMs = MAIL_SEND_TIMEOUT_MS, now = () => new Date() }: NoticeServiceDeps) {
   // The payment, its member and the wording both channels share. Refuses an unknown or annulled payment.
   async function welcomeContext(paymentId: string) {
     const payment = (await payments.list()).find((current) => current.id === paymentId);
@@ -207,15 +211,17 @@ export function createNoticeService({ members, memberships, payments, pricing, d
     // Each source is read once; the pure account and charge functions then run per member.
     async debtNotices(): Promise<DebtNoticeList> {
       const asOf = toIsoDate(now());
-      const [allMembers, history, paid, config] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get()]);
+      const [allMembers, history, paid, config, records] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? []]);
       const firstPeriod = earliestTariffPeriod(config);
 
       const entries: Array<{ row: DebtNotice; order: string; number: string }> = [];
       for (const member of allMembers) {
         if (member.status !== 'active') continue;
-        const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf });
-        const standing = accountStanding(owed, asOf, config);
-        if (standing === 'up_to_date') continue;
+        const frozenThrough = frozenThroughFor(records, member.id);
+        const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf, ...(frozenThrough ? { frozenThrough } : {}) });
+        const standing = accountStanding(owed, asOf, config, frozenThrough !== undefined);
+        // A frozen member who has paid every old month stays deregistered but owes nothing to notify.
+        if (standing === 'up_to_date' || owed.length === 0) continue;
 
         // Same pricing as a payment of everything owed today; nothing is paid in advance.
         const { total } = calculateCharge({

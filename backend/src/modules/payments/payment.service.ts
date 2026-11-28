@@ -4,6 +4,8 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, conceptKey, owedConcepts, settledKeys, type AccountMember } from './account.js';
+import { frozenThroughFor } from './deregistration.js';
+import type { DeregistrationSource } from './deregistration.repository.js';
 import { earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
 import { calculateCharge } from './charge.js';
 import type { Charge, ChargeConcept, FirstTimeRegistration } from './charge.types.js';
@@ -19,6 +21,7 @@ import {
   type RegisterPaymentInput,
 } from './payment.types.js';
 import type { PricingConfig } from './pricing-config.types.js';
+import type { Period } from './pricing.types.js';
 
 const MAX_REASON_LENGTH = 500;
 
@@ -41,6 +44,11 @@ export interface PaymentServiceDeps {
   memberships: PaymentMembershipSource;
   pricing: PaymentPricingSource;
   audit: AuditRecorder;
+  /**
+   * The stored deregistrations that freeze a debt, and the check that records a member who just reached deregistration.
+   * Optional: without it every standing is derived from the history alone.
+   */
+  deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown> };
   now?: () => Date;
 }
 
@@ -107,8 +115,13 @@ function advanceOffer(
   return owedThrough.find((entry) => entry.period === period);
 }
 
-export function createPaymentService({ repository, members, memberships, pricing, audit, now = () => new Date() }: PaymentServiceDeps) {
+export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
+
+  // The month the member's open deregistration froze the debt at, if any.
+  async function frozenThroughOf(memberId: string): Promise<Period | undefined> {
+    return deregistrations ? frozenThroughFor(await deregistrations.list(), memberId) : undefined;
+  }
 
   function chargeFor(
     config: PricingConfig,
@@ -128,9 +141,9 @@ export function createPaymentService({ repository, members, memberships, pricing
   }
 
   // The account as of today, derived from the given payments, so register can run it on the list it is about to extend.
-  function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig) {
-    const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: earliestTariffPeriod(config), asOf: today() });
-    return { owed, standing: accountStanding(owed, today(), config) };
+  function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig, frozenThrough?: Period) {
+    const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: earliestTariffPeriod(config), asOf: today(), ...(frozenThrough ? { frozenThrough } : {}) });
+    return { owed, standing: accountStanding(owed, today(), config, frozenThrough !== undefined) };
   }
 
   // The next month is offered only when nothing is owed: a current month that is not due yet leaves the standing
@@ -188,7 +201,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       const sanitized = sanitizeConcepts(concepts);
       const registration = registrationFor(options.registration);
       const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
-      const { owed, standing } = standingFor(member, history, payments, config);
+      const { owed, standing } = standingFor(member, history, payments, config, await frozenThroughOf(memberId));
       if (registration) assertEnrollmentOpen(payments, memberId, standing);
       assertOffered(sanitized, member, history, payments, config, owed, standing);
       return chargeFor(config, sanitized, registration, standing === 'up_to_date');
@@ -220,6 +233,9 @@ export function createPaymentService({ repository, members, memberships, pricing
       const config = await pricing.get();
       const registration = registrationFor(input.registration);
       const history = await memberships.list({ memberId });
+      // A member deregistered by the history but not yet recorded is recorded before this payment can change what they owe.
+      await deregistrations?.evaluateMember(memberId);
+      const frozenThrough = await frozenThroughOf(memberId);
       let created = false as boolean;
       const registered = await repository.mutate((payments) => {
         // Idempotency: a repeated request returns the payment it already created and writes nothing. This
@@ -234,7 +250,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         const settled = settledKeys(payments, memberId);
         const alreadyPaid = concepts.map(conceptKey).filter((key) => settled.has(key));
         if (alreadyPaid.length > 0) throw new ConflictError(`Already paid: ${alreadyPaid.join(', ')}`);
-        const { owed, standing } = standingFor(member, history, payments, config);
+        const { owed, standing } = standingFor(member, history, payments, config, frozenThrough);
         if (registration) assertEnrollmentOpen(payments, memberId, standing);
         assertOffered(concepts, member, history, payments, config, owed, standing);
         const charge = chargeFor(config, concepts, registration, standing === 'up_to_date');
@@ -301,7 +317,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         pricing.get(),
       ]);
       const asOf = today();
-      const { owed, standing } = standingFor(member, history, payments, config);
+      const { owed, standing } = standingFor(member, history, payments, config, await frozenThroughOf(memberId));
       const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf) : undefined;
       return {
         memberId,

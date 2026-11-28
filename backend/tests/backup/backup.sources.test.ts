@@ -24,11 +24,17 @@ describe('backupSources', () => {
   it('names every data file, the users file and the two seed files, and nothing else', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
-      'audit.json', 'cashcounts.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
+      'audit.json', 'cashcounts.json', 'deregistrations.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
       'memberships.json', 'payments.json', 'pricing-config.json', 'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
     expect(sources.find(({ name }) => name === 'members.json')?.path).toBe(resolve(__dirname, '../../data/members.json'));
+  });
+
+  it('copies the deregistrations file, wherever the operator keeps it', () => {
+    const file = resolve('/srv/club/bajas.json');
+    expect(backupSources({}, usersFile).find(({ name }) => name === 'deregistrations.json')?.path).toBe(resolve(__dirname, '../../data/deregistrations.json'));
+    expect(backupSources({ DEREGISTRATIONS_FILE: file }, usersFile).find(({ name }) => name === 'deregistrations.json')?.path).toBe(file);
   });
 
   it('follows the file locations the operator configured', () => {
