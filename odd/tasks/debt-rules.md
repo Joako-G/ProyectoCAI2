@@ -73,8 +73,8 @@ Apply the debt rules agreed with the project owners on 2026-11-26 (`docs/team-ha
   - GREEN: register and preview answer 409 "Pay the previous debt first" while a deregistered member who ever paid owes old months; once paid, `account()` offers `reregistration` and the charge is the first-time path (enrollment, the month's fees, proration); the payment is written first, then the record is closed (a repeated `requestId` finishes a failed close without charging twice); the first owed month is the month of the latest `closedOn`, so the gap is never owed and the job does not re-record; Cobros shows "Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse." with enrollment disabled.
   - Writer checks: backend 1507/1508 (the known `notice.email` 5 s timeout; 18/18 alone), `tests/database` 4 passed, 20 skipped; frontend 951/951; both typechecks clean.
   - Parent spot check: backend `tests/payments tests/access tests/members tests/notices/notice.service.test.ts` 662/662; frontend `src/features/payments` 60/60.
-  - Decision for the user: annulling a re-registration payment is refused (409). Reopening the record instead was left out.
+  - Annulling a re-registration payment is refused (409). Confirmed by the user on 2026-11-28 ("Keep refusing"); reopening the record is not built.
   - Not done: no audit entry for the close (no system actor). Review not run (untracked-files blocker).
 
 ## Next step
-User decision on annulling a re-registration payment. Then follow-ups: separate "vencidas / por vencer" in the account view, reports stats buckets still say "3 meses", system actor for audit, review blocker.
+Feature complete. Follow-ups: separate "vencidas / por vencer" in the account view, reports stats buckets still say "3 meses", system actor for audit, review blocker.
