@@ -77,6 +77,9 @@ function assertConcepts(concepts: readonly ChargeConcept[], paymentPeriod: Perio
  * Itemizes what a single payment collects. Pure: the caller decides which concepts are owed and
  * converts "now" to a club-local date. Paying one concept never settles another.
  *
+ * Pricing: every line is priced at the tariff in force in the PAYMENT month, so an owed month is
+ * charged its updated amount, not the tariff of the month it was owed (owner decision, 2026-11-26).
+ *
  * Surcharge: one line per activity, by the PAYMENT date's day, for any period (an overdue month adds
  * nothing for the missed month). A new member's enrollment month is never surcharged, because it had
  * no earlier due date (owner decision, 2026-10-25).
@@ -108,11 +111,11 @@ export function calculateCharge(input: ChargeInput): Charge {
         lines.push({
           kind: 'socialFee',
           period: concept.period,
-          amount: resolveTariff(input.tariffs, concept.period).socialFee,
+          amount: paymentTariff.socialFee,
         });
         break;
       case 'activityFee': {
-        const fee = resolveTariff(input.tariffs, concept.period).activityFee;
+        const fee = paymentTariff.activityFee;
         // Only a new member's enrollment month is special: it may be prorated and is never surcharged.
         const enrollmentDay = enrollment?.period === concept.period ? enrollment.day : undefined;
         const amount =

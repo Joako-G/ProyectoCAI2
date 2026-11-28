@@ -82,6 +82,15 @@ describe('debtNotices', () => {
     ]);
   });
 
+  it('prices every owed month at the tariff in force today when a tariff changed after the owed month', async () => {
+    const raised = { ...DEFAULT_TARIFF, effectiveFrom: '2026-11', socialFee: 22000, activityFee: 25000 };
+    const { service, ports } = setup([member('debtor')], [membership('debtor', '2026-09-01')]);
+    ports.pricing.get.mockResolvedValue({ ...config, tariffs: [DEFAULT_TARIFF, raised] });
+    const { rows } = await service.debtNotices();
+    // September, October and November, each at the November tariff (22,000 + 25,000).
+    expect(rows).toEqual([expect.objectContaining({ memberId: 'debtor', unpaidPeriodCount: 3, total: 141000 })]);
+  });
+
   it('leaves out up-to-date members, members with no owed month and inactive members', async () => {
     const { service } = setup(
       [member('paid'), member('nothing'), member('out', { status: 'inactive' })],

@@ -199,7 +199,7 @@ describe('calculateCharge: surcharges and tariffs', () => {
     expect(result.lines).toHaveLength(1);
   });
 
-  it('charges an overdue month at its own tariff plus only the surcharge for the payment day', () => {
+  it('charges an overdue month at the tariff in force on the payment date plus the payment-day surcharge', () => {
     const oldTariff = { ...DEFAULT_TARIFF, effectiveFrom: '2026-01' };
     const newTariff = { ...DEFAULT_TARIFF, effectiveFrom: '2026-10', activityFee: 25_000 };
     const result = charge({
@@ -207,17 +207,30 @@ describe('calculateCharge: surcharges and tariffs', () => {
       paymentDate: day(25),
       concepts: [activity('d1', '2026-09')],
     });
-    // Old tariff 20,000 + 7,000 surcharge for day 25; nothing extra for the missed month.
-    expect(result.total).toBe(27_000);
+    // Current tariff 25,000 (not the September 20,000) + 7,000 surcharge for day 25.
+    expect(result.total).toBe(32_000);
   });
 
-  it('prices each period at the tariff in force for that period', () => {
+  it('prices every owed period at the tariff in force on the payment date', () => {
     const newTariff = { ...DEFAULT_TARIFF, effectiveFrom: '2026-10', socialFee: 22_000 };
     const result = charge({
       tariffs: [DEFAULT_TARIFF, newTariff],
       concepts: [social, { ...social, period: '2026-09' }],
     });
-    expect(result.lines.map((line) => line.amount)).toEqual([22_000, 20_000]);
+    expect(result.lines.map((line) => line.amount)).toEqual([22_000, 22_000]);
+  });
+
+  it('prorates the enrollment-month activity fee on the payment-date tariff', () => {
+    const newTariff = { ...DEFAULT_TARIFF, effectiveFrom: '2026-11', activityFee: 30_000 };
+    const result = charge({
+      tariffs: [DEFAULT_TARIFF, newTariff],
+      registration: { enrollmentDate: '2026-10-16' },
+      paymentDate: '2026-11-05',
+      concepts: [enrollment, activity('d1', '2026-10')],
+    });
+    const fee = result.lines.find((line) => line.kind === 'activityFee');
+    // Enrolled on the 16th: 50% of the current 30,000, not of October's 20,000.
+    expect(fee).toMatchObject({ amount: 15_000, prorated: true });
   });
 
   it('prices enrollment and carnet replacement at the tariff of the payment month', () => {
