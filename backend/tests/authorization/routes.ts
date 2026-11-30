@@ -46,6 +46,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['POST', '/api/payments/missing/annul', headOnly],
   ['GET', '/api/payments/trial-classes', both],
   ['GET', '/api/payments/trial-classes/missing', both],
+  ['GET', '/api/payments/trial-classes/missing/receipt.pdf', both],
   ['POST', '/api/payments/trial-classes', both],
   ['POST', '/api/payments/trial-classes/missing/annul', headOnly],
   ['GET', '/api/reports/revenue', both],

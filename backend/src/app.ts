@@ -33,6 +33,7 @@ import type { MembershipService } from './modules/memberships/membership.service
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
 import { createPaymentRouter } from './modules/payments/payment.routes.js';
+import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
 import type { TrialClassService } from './modules/trialclasses/trial-class.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
@@ -129,7 +130,7 @@ if (options.pricingConfigService) {
 }
 if (options.trialClassService) {
   // Mounted before the payments router so "trial-classes" is never read as a payment id. Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
-  app.use('/api/payments/trial-classes', requireCapability(authenticate, 'payments:read'), createTrialClassRouter(options.trialClassService, authenticate));
+  app.use('/api/payments/trial-classes', requireCapability(authenticate, 'payments:read'), createTrialClassRouter(options.trialClassService, authenticate, createTrialClassReceiptService({ trialClasses: options.trialClassService, users: repository })));
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.

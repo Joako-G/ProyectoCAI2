@@ -6,7 +6,7 @@ import { formatClubDate, formatPesos, formatReceiptNumber } from './receipt.form
 import type { PaymentMethod } from './payment.types.js';
 
 
-const METHOD_LABEL: Record<PaymentMethod, string> = {
+export const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: 'Efectivo',
   debit: 'Débito',
   qr: 'QR',
@@ -49,8 +49,74 @@ export function loadCrest(): Buffer | undefined {
   }
 }
 
+/** What every receipt layout prints; the two public renderers only differ in these values. */
+interface ReceiptLayout {
+  /** Under the club name, e.g. "Comprobante de pago". */
+  kind: string;
+  receiptNumber: number;
+  meta: ReadonlyArray<[string, string]>;
+  lines: ReadonlyArray<{ label: string; amount: number }>;
+  total: number;
+  annulment?: { reason: string };
+}
+
 /** Renders one receipt as a single-page A4 PDF. Pure apart from reading the crest asset. */
-export function renderReceiptPdf(receipt: ReceiptDocument, { compress = true }: RenderOptions = {}): Promise<Buffer> {
+export function renderReceiptPdf(receipt: ReceiptDocument, options: RenderOptions = {}): Promise<Buffer> {
+  return renderLayout(
+    {
+      kind: 'Comprobante de pago',
+      receiptNumber: receipt.receiptNumber,
+      meta: [
+        ['Fecha', formatClubDate(receipt.paymentDate)],
+        ['Socio', `${receipt.memberName} · N.º ${receipt.memberNumber}`],
+        ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
+      ],
+      lines: receipt.lines,
+      total: receipt.total,
+      ...(receipt.annulment ? { annulment: receipt.annulment } : {}),
+    },
+    options,
+  );
+}
+
+/** Everything the trial class receipt prints. The person is not a member, so there is no member number. */
+export interface TrialClassReceiptDocument {
+  receiptNumber: number;
+  /** Club-local date, `YYYY-MM-DD`. */
+  date: string;
+  personName: string;
+  dni: string;
+  disciplineName: string;
+  teacherName: string;
+  method: PaymentMethod;
+  amount: number;
+  /** Name of the user who charged it; the line is left out when unknown. */
+  chargedBy?: string;
+  annulment?: { reason: string };
+}
+
+/** Renders the receipt of a trial class with the same layout as a payment receipt. */
+export function renderTrialClassReceiptPdf(receipt: TrialClassReceiptDocument, options: RenderOptions = {}): Promise<Buffer> {
+  return renderLayout(
+    {
+      kind: 'Comprobante de clase de prueba',
+      receiptNumber: receipt.receiptNumber,
+      meta: [
+        ['Fecha', formatClubDate(receipt.date)],
+        ['Persona', receipt.personName],
+        ['DNI', receipt.dni],
+        ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
+        ...(receipt.chargedBy ? [['Cobrado por', receipt.chargedBy] as [string, string]] : []),
+      ],
+      lines: [{ label: `Clase de prueba · ${receipt.disciplineName} · Profesor: ${receipt.teacherName}`, amount: receipt.amount }],
+      total: receipt.amount,
+      ...(receipt.annulment ? { annulment: receipt.annulment } : {}),
+    },
+    options,
+  );
+}
+
+function renderLayout(receipt: ReceiptLayout, { compress = true }: RenderOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const number = formatReceiptNumber(receipt.receiptNumber);
     const document = new PDFDocument({
@@ -73,7 +139,7 @@ export function renderReceiptPdf(receipt: ReceiptDocument, { compress = true }: 
     if (image) document.image(image, left, MARGIN, { fit: [64, 64] });
     const textLeft = image ? left + 80 : left;
     document.fillColor(INK).font('Helvetica-Bold').fontSize(18).text(CLUB_NAME, textLeft, MARGIN + 8, { width: right - textLeft });
-    document.fillColor(MUTED).font('Helvetica').fontSize(11).text('Comprobante de pago', textLeft, document.y + 2);
+    document.fillColor(MUTED).font('Helvetica').fontSize(11).text(receipt.kind, textLeft, document.y + 2);
 
     let y = MARGIN + 84;
     document.moveTo(left, y).lineTo(right, y).lineWidth(1).strokeColor(RULE).stroke();
@@ -89,12 +155,7 @@ export function renderReceiptPdf(receipt: ReceiptDocument, { compress = true }: 
     }
 
     // Meta block: a label column and a value column.
-    const meta: Array<[string, string]> = [
-      ['Fecha', formatClubDate(receipt.paymentDate)],
-      ['Socio', `${receipt.memberName} · N.º ${receipt.memberNumber}`],
-      ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
-    ];
-    for (const [label, value] of meta) {
+    for (const [label, value] of receipt.meta) {
       document.fillColor(MUTED).font('Helvetica').fontSize(10).text(label, left, y, { width: 110 });
       document.fillColor(INK).font('Helvetica').fontSize(11).text(value, left + 120, y, { width: width - 120 });
       y = Math.max(y + 16, document.y + 4);
