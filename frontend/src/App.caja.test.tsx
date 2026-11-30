@@ -37,7 +37,7 @@ describe('Caja navigation by role', () => {
     renderApp('/socios');
 
     const caja = await within(await screen.findByRole('navigation', { name: 'Navegación principal' })).findByRole('group', { name: 'Caja' });
-    expect(within(caja).getAllByRole('link').map((link) => link.textContent)).toEqual(['04Arqueo', '05Reportes']);
+    expect(within(caja).getAllByRole('link').map((link) => link.textContent)).toEqual(['05Arqueo', '06Reportes']);
     expect(within(nav()).getAllByRole('link', { name: /Reportes/ })).toHaveLength(1);
   });
 
