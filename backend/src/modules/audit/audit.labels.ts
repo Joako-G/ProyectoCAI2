@@ -13,10 +13,12 @@ export interface AuditLabelSources {
   /** `memberId` is read only to filter the log by member; no label shows it. */
   payments(): Promise<ReadonlyArray<{ id: string; receiptNumber: number; memberId?: string }>>;
   cashCounts(): Promise<ReadonlyArray<{ id: string; businessDate: string }>>;
+  /** Only the receipt number is read: a trial class is named by it, never by the person's name or DNI. Optional: without it the short fallback is shown. */
+  trialClasses?(): Promise<ReadonlyArray<{ id: string; receiptNumber: number }>>;
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -33,6 +35,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   backup: 'Respaldo',
   face_profile: 'Perfil facial',
   activity_pause: 'Sin actividad',
+  trial_class: 'Clase de prueba',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
@@ -50,6 +53,7 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   face_profile: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Perfil facial del socio ${value}` },
   // A month without activity is keyed by its member's id, so it is named by the member number, never by a name.
   activity_pause: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Sin actividad del socio ${value}` },
+  trial_class: { read: async (s) => ((await s.trialClasses?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Clase de prueba N.º ${value}` },
   cash_count: { read: async (s) => (await s.cashCounts()).map((row) => [row.id, row.businessDate]), text: (value) => `Arqueo del ${dayMonthYear(value)}` },
 };
 

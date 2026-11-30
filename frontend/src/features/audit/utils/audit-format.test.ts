@@ -23,6 +23,11 @@ describe('audit-format', () => {
     expect(memberNumberOf({ entityType: 'activity_pause', entityLabel: 'Sin actividad ea722372…' })).toBeUndefined();
   });
 
+  it('names a trial class in the filter, and takes no member number from its label', () => {
+    expect(entityTypeLabel('trial_class')).toBe('Clases de prueba');
+    expect(memberNumberOf({ entityType: 'trial_class', entityLabel: 'Clase de prueba N.º 12' })).toBeUndefined();
+  });
+
   it('lists changed fields with friendly names, keeps unknown ones as they are and shows a dash for none', () => {
     expect(changedFieldsLabel(['category', 'whatsapp'])).toBe('Categoría, WhatsApp');
     expect(changedFieldsLabel(['password'])).toBe('Contraseña');

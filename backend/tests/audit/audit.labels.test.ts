@@ -17,6 +17,8 @@ const sources = () => ({
   users: vi.fn(async () => [{ id: 'user-secretary', name: 'Luis Pérez' }]),
   payments: vi.fn(async () => [{ id: 'pay-0000-1111', receiptNumber: 12 }]),
   cashCounts: vi.fn(async () => [{ id: 'cash-0000-1111', businessDate: '2026-11-01' }]),
+  // A trial class has a DNI and a name that must never reach a label.
+  trialClasses: vi.fn(async () => [{ id: 'trial-0000-1111', receiptNumber: 12, dni: '30123456', firstName: 'Nora', lastName: 'Díaz' }]),
 }) satisfies AuditLabelSources;
 
 async function setup(labels?: AuditLabelSources) {
@@ -52,6 +54,18 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'activity_pause', 'unknown-member-id-1234')).toBe('Sin actividad unknown-…');
   });
 
+  it('shows a trial class by its receipt number, never a name or DNI', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'trial_class', 'trial-0000-1111')).toBe('Clase de prueba N.º 12');
+    expect(await labelOf(service, 'trial_class', 'unknown-trial-1234')).toBe('Clase de prueba unknown-…');
+  });
+
+  it('falls back for a trial class when no trial class source is given', async () => {
+    const { trialClasses: _omitted, ...without } = sources();
+    const { service } = await setup(without);
+    expect(await labelOf(service, 'trial_class', 'trial-0000-1111')).toBe('Clase de prueba trial-00…');
+  });
+
   it('names a tariff by its period and the two singletons by a fixed label, without reading any source', async () => {
     const all = sources();
     const { service } = await setup(all);
@@ -79,6 +93,7 @@ describe('audit labels', () => {
     expect(all.users).not.toHaveBeenCalled();
     expect(all.payments).not.toHaveBeenCalled();
     expect(all.cashCounts).not.toHaveBeenCalled();
+    expect(all.trialClasses).not.toHaveBeenCalled();
   });
 
   it('falls back to a short readable form for a record that no longer resolves, and never fails the list', async () => {

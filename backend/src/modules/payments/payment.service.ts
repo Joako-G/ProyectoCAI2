@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
+import type { ReceiptSeries } from '../../shared/receipt-series.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
@@ -58,6 +59,11 @@ export interface PaymentServiceDeps {
    * and marking is not available.
    */
   activityPauses?: ActivityPauseRepository;
+  /**
+   * The receipt series shared with trial classes. Optional: without it numbers follow the payments alone, which is
+   * right only while nothing else issues receipts; the server always passes the one the trial class service uses.
+   */
+  receiptSeries?: ReceiptSeries;
   now?: () => Date;
 }
 
@@ -140,7 +146,7 @@ interface DerivedAccount {
   reregistering: boolean;
 }
 
-export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, now = () => new Date() }: PaymentServiceDeps) {
+export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, receiptSeries, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
 
   // The member's records decide how far back and how far forward the debt reaches: an open record freezes it,
@@ -235,6 +241,12 @@ export function createPaymentService({ repository, members, memberships, pricing
     return request ? { enrollmentDate: today() } : undefined;
   }
 
+  // Runs `work` with the highest receipt number of the whole series, holding the series when there is one.
+  function withSeries<T>(work: (highestReceipt: number) => Promise<T>): Promise<T> {
+    if (!receiptSeries) return work(0);
+    return receiptSeries.exclusive(async () => work(await receiptSeries.highest()));
+  }
+
   function requireActivityPauses(): ActivityPauseRepository {
     if (!activityPauses) throw new Error('Months without activity are not available: no activity pauses store was configured');
     return activityPauses;
@@ -292,7 +304,8 @@ export function createPaymentService({ repository, members, memberships, pricing
       let created = false as boolean;
       // Set when this registration (or its replay) is the one that ends the member's freeze.
       let endsFreeze = false as boolean;
-      const registered = await repository.mutate((payments) => {
+      // Taken while holding the shared series, so a trial class cannot take the same number between the two reads.
+      const registered = await withSeries((otherReceipts) => repository.mutate((payments) => {
         // Idempotency: a repeated request returns the payment it already created and writes nothing. This
         // runs before the already-paid check, because that payment is what settled the concepts.
         const previous = requestId === undefined ? undefined : payments.find((payment) => payment.requestId === requestId && !payment.annulment);
@@ -312,7 +325,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
         const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
         // Annulled payments stay in the list, so the maximum never goes back and numbers are never reused.
-        const receiptNumber = payments.reduce((highest, payment) => Math.max(highest, payment.receiptNumber), 0) + 1;
+        const receiptNumber = Math.max(otherReceipts, payments.reduce((highest, payment) => Math.max(highest, payment.receiptNumber), 0)) + 1;
         const payment: Payment = {
           id: randomUUID(),
           receiptNumber,
@@ -329,7 +342,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         created = true;
         endsFreeze = registration !== undefined && account.reregistering;
         return { payments: [...payments, payment], result: payment };
-      });
+      }));
       // Closed after the payment is stored: a failed payment must never close the record. If closing fails, the member
       // has paid but stays frozen, and repeating the same request id finishes the close without charging again.
       if (endsFreeze) await deregistrations?.close(memberId, registered.paymentDate);
