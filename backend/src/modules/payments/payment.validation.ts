@@ -76,6 +76,11 @@ export function parseAnnulBody(body: unknown): { reason: string } {
   return { reason: asRecord(body).reason as string };
 }
 
+// `disciplineId` is passed through; the service requires non-blank text.
+export function parseActivityPauseBody(body: unknown): { disciplineId: string } {
+  return { disciplineId: asRecord(body).disciplineId as string };
+}
+
 /**
  * A receipt number in the path: digits only, so `abc` or `1.5` is a 400 rather than a lookup. At most 15
  * digits keeps the value below Number.MAX_SAFE_INTEGER (16 digits), so the conversion is exact.

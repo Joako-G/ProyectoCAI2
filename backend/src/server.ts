@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import {
+  activityPausesFilePath,
   auditFilePath,
   backupDirectory,
   cashCountsFilePath,
@@ -40,6 +41,7 @@ import { createJsonPricingConfigRepository } from './modules/payments/json-prici
 import { createJsonPaymentRepository } from './modules/payments/json-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
+import { createJsonActivityPauseRepository } from './modules/payments/json-activity-pause.repository.js';
 import { createJsonDeregistrationRepository } from './modules/payments/json-deregistration.repository.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
@@ -110,6 +112,8 @@ const pricingConfigService = createPricingConfigService({
 });
 // Payments are append-only receipts, served under /api/payments.
 const paymentRepository = createJsonPaymentRepository(paymentsFilePath());
+// A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
+const activityPauseRepository = createJsonActivityPauseRepository(activityPausesFilePath());
 // A member who reaches deregistration is recorded and the debt stays frozen from then on. The record is derived state, so it is not audited.
 const deregistrationService = createDeregistrationService({
   repository: createJsonDeregistrationRepository(deregistrationsFilePath()),
@@ -117,9 +121,11 @@ const deregistrationService = createDeregistrationService({
   memberships: membershipService,
   payments: paymentRepository,
   pricing: pricingConfigService,
+  activityPauses: activityPauseRepository,
 });
 const paymentService = createPaymentService({
   deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
   repository: paymentRepository,
   members: memberService,
   memberships: membershipService,
@@ -153,6 +159,7 @@ const noticeService = createNoticeService({
   payments: paymentRepository,
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
   disciplines: disciplineService,
   sender: createWaMeSender(),
   mailer: mail.state === 'configured' ? createMailer(mail.config.from, createSmtpTransport(mail.config)) : undefined,
@@ -167,6 +174,7 @@ const memberSummaryService = createMemberSummaryService({
   payments: paymentRepository,
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
 });
 // Identified checks are logged in PostgreSQL. The repository exists only once the database is ready, so the recorder
 // reaches it late: without a database, or until it is ready, a check is simply not logged and still answers.
@@ -183,6 +191,7 @@ const accessService = createAccessService({
   payments: paymentRepository,
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
 });
 // The daily backup copies the data files, and the PostgreSQL dump when DATABASE_URL is set, to BACKUP_DIR (an external drive,
 // or backend/backups); see docs/backup-restore.md.

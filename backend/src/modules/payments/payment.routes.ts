@@ -3,7 +3,7 @@ import { requireCapability } from '../../middlewares/require-role.js';
 import type { Authenticator } from '../auth/auth.session.js';
 import type { PaymentService } from './payment.service.js';
 import type { ReceiptPdfService } from './receipt.service.js';
-import { parseAnnulBody, parseEnrollmentPreviewBody, parsePreviewBody, parseReceiptNumber, parseRegisterBody } from './payment.validation.js';
+import { parseActivityPauseBody, parseAnnulBody, parseEnrollmentPreviewBody, parsePreviewBody, parseReceiptNumber, parseRegisterBody } from './payment.validation.js';
 
 // Mounted behind requireCapability('payments:read'); each write route adds its own capability.
 // The actor of a payment or annulment is always the signed-in user, never a value from the request body.
@@ -49,6 +49,17 @@ export function createPaymentRouter(service: PaymentService, authenticate: Authe
   router.post('/', collect, async (request, response) => {
     const { memberId, ...input } = parseRegisterBody(request.body);
     response.status(201).json(await service.register(memberId, input, authenticate(request)!.id));
+  });
+
+  // A secretary marks the current month as without activity for one discipline, or undoes the mark. The actor is the signed-in user.
+  router.post('/members/:memberId/activity-pauses', collect, async (request, response) => {
+    const { disciplineId } = parseActivityPauseBody(request.body);
+    response.status(201).json(await service.markActivityPause(String(request.params.memberId), disciplineId, authenticate(request)!.id));
+  });
+
+  router.delete('/members/:memberId/activity-pauses/:disciplineId', collect, async (request, response) => {
+    await service.undoActivityPause(String(request.params.memberId), String(request.params.disciplineId), authenticate(request)!.id);
+    response.status(204).end();
   });
 
   router.post('/:id/annul', annul, async (request, response) => {

@@ -1,5 +1,6 @@
 import type { ClubDate } from './charge.types.js';
 import { accountStanding, owedConcepts, type AccountMember, type StandingRules } from './account.js';
+import type { ActivityPause } from './activity-pause.types.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { Payment } from './payment.types.js';
@@ -44,6 +45,8 @@ export interface ReconstructInput {
   /** The evaluation date. */
   asOf: ClubDate;
   rules: StandingRules;
+  /** The marks of months without activity, as `owedConcepts` reads them. */
+  activityPauses?: readonly ActivityPause[];
 }
 
 /**
@@ -54,7 +57,7 @@ export interface ReconstructInput {
  * Annulled payments are ignored, as everywhere else; an annulment made after the fact therefore moves the date earlier.
  * Falls back to `asOf` when the member is not deregistered on it, where no earlier date can be told. Pure; no I/O.
  */
-export function reconstructDeregistrationDate({ member, memberships, payments, firstPeriod, asOf, rules }: ReconstructInput): ClubDate {
+export function reconstructDeregistrationDate({ member, memberships, payments, firstPeriod, asOf, rules, activityPauses }: ReconstructInput): ClubDate {
   const events = new Set<ClubDate>([asOf]);
   for (let period = firstPeriod; period <= asOf.slice(0, 7); period = nextPeriod(period)) {
     const due = dueDateOf(period, rules.surchargeTiers);
@@ -66,7 +69,7 @@ export function reconstructDeregistrationDate({ member, memberships, payments, f
   let since: ClubDate | null = null;
   for (const day of [...events].sort()) {
     const paidByThen = mine.filter((payment) => payment.paymentDate <= day);
-    const owed = owedConcepts({ member, memberships, payments: paidByThen, firstPeriod, asOf: day });
+    const owed = owedConcepts({ member, memberships, payments: paidByThen, firstPeriod, asOf: day, ...(activityPauses ? { activityPauses } : {}) });
     if (accountStanding(owed, day, rules) === 'deregistered') since ??= day;
     else since = null;
   }

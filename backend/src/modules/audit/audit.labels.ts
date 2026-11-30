@@ -16,7 +16,7 @@ export interface AuditLabelSources {
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -32,6 +32,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   expense: 'Gasto',
   backup: 'Respaldo',
   face_profile: 'Perfil facial',
+  activity_pause: 'Sin actividad',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
@@ -47,6 +48,8 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   payment: { read: async (s) => (await s.payments()).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Pago N.º ${value}` },
   // A face profile is keyed by its member's id, so it is named by the member number, never by a name.
   face_profile: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Perfil facial del socio ${value}` },
+  // A month without activity is keyed by its member's id, so it is named by the member number, never by a name.
+  activity_pause: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Sin actividad del socio ${value}` },
   cash_count: { read: async (s) => (await s.cashCounts()).map((row) => [row.id, row.businessDate]), text: (value) => `Arqueo del ${dayMonthYear(value)}` },
 };
 

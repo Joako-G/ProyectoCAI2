@@ -1,5 +1,6 @@
 import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
 import type { Membership } from '../memberships/membership.types.js';
+import type { ActivityPause } from './activity-pause.types.js';
 import type { ChargeConcept, ClubDate } from './charge.types.js';
 import type { AccountStanding, OwedPeriod, Payment } from './payment.types.js';
 import { nextPeriod } from './pricing.js';
@@ -30,6 +31,11 @@ export interface OwedInput {
    * the member has no open record, which leaves the account derived from the history alone.
    */
   frozenThrough?: Period;
+  /**
+   * The marks of months without activity (any member, any month; only this member's matter). A marked discipline
+   * and month owes no activity fee, and the social fee is unaffected. Absent leaves the account derived without marks.
+   */
+  activityPauses?: readonly Pick<ActivityPause, 'memberId' | 'disciplineId' | 'period'>[];
 }
 
 /** Stable identity of a concept, used to match what a payment settled against what is owed. */
@@ -42,6 +48,15 @@ export function conceptKey(concept: ChargeConcept): string {
     default:
       return concept.kind;
   }
+}
+
+/** Keys of the member's marked activity fees, as `activityFee` concept keys, so they compare with owed and settled ones. */
+export function pausedKeys(pauses: OwedInput['activityPauses'], memberId: string): Set<string> {
+  const keys = new Set<string>();
+  for (const pause of pauses ?? []) {
+    if (pause.memberId === memberId) keys.add(conceptKey({ kind: 'activityFee', period: pause.period, disciplineId: pause.disciplineId }));
+  }
+  return keys;
 }
 
 /** Keys of the social and activity fees settled by the member's non-annulled payments. */
@@ -64,9 +79,10 @@ export function settledKeys(payments: readonly Payment[], memberId: string): Set
 /**
  * Unpaid concepts per month, oldest first. A month owes one social fee when the member had at least one
  * active discipline in it, plus one activity fee per such discipline. Months before `firstPeriod`, after
- * the as-of month, after the frozen month or after an inactive member's deactivation month are not owed. Pure; no I/O.
+ * the as-of month, after the frozen month or after an inactive member's deactivation month are not owed.
+ * An activity fee marked as a month without activity is not owed; its social fee still is. Pure; no I/O.
  */
-export function owedConcepts({ member, memberships, payments, firstPeriod, asOf, frozenThrough }: OwedInput): OwedPeriod[] {
+export function owedConcepts({ member, memberships, payments, firstPeriod, asOf, frozenThrough, activityPauses }: OwedInput): OwedPeriod[] {
   let lastPeriod = asOf.slice(0, 7);
   if (frozenThrough !== undefined && frozenThrough < lastPeriod) lastPeriod = frozenThrough;
   // Only a currently inactive member is capped: a reactivated one may still carry the old deactivation.
@@ -75,6 +91,7 @@ export function owedConcepts({ member, memberships, payments, firstPeriod, asOf,
     if (deactivatedIn < lastPeriod) lastPeriod = deactivatedIn;
   }
   const settled = settledKeys(payments, member.id);
+  const paused = pausedKeys(activityPauses, member.id);
   const owed: OwedPeriod[] = [];
   for (let period = firstPeriod; period <= lastPeriod; period = nextPeriod(period)) {
     const disciplineIds = activeDisciplineIdsForPeriod(memberships, member.id, period);
@@ -83,7 +100,7 @@ export function owedConcepts({ member, memberships, payments, firstPeriod, asOf,
       { kind: 'socialFee', period },
       ...disciplineIds.map((disciplineId) => ({ kind: 'activityFee' as const, period, disciplineId })),
     ];
-    const concepts = due.filter((concept) => !settled.has(conceptKey(concept)));
+    const concepts = due.filter((concept) => !settled.has(conceptKey(concept)) && !paused.has(conceptKey(concept)));
     if (concepts.length > 0) owed.push({ period, concepts });
   }
   return owed;

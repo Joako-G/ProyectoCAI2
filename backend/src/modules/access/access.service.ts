@@ -1,8 +1,10 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts } from '../payments/account.js';
+import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
 import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
+import type { ActivityPause } from '../payments/activity-pause.types.js';
 import type { DeregistrationRecord } from '../payments/deregistration.types.js';
 import type { Payment } from '../payments/payment.types.js';
 import type { PricingConfig } from '../payments/pricing-config.types.js';
@@ -32,6 +34,8 @@ export interface AccessServiceDeps {
   pricing: { get(): Promise<PricingConfig> };
   /** The stored deregistrations that freeze a debt. Optional: without it every standing is derived from the history alone. */
   deregistrations?: DeregistrationSource;
+  /** The marks of months without activity. Optional: without it every activity fee of an active discipline is owed. */
+  activityPauses?: ActivityPauseSource;
   /** Records the identified checks that come with an entrance context. Optional: without it the service only answers. */
   entrance?: { register(input: EntranceInput): Promise<void> };
   /** The names of a member's disciplines for the entrance screens. Optional: without it the list is empty. */
@@ -39,7 +43,7 @@ export interface AccessServiceDeps {
   now?: () => Date;
 }
 
-export function createAccessService({ members, memberships, payments, pricing, deregistrations, entrance, memberDisciplines, now = () => new Date() }: AccessServiceDeps) {
+export function createAccessService({ members, memberships, payments, pricing, deregistrations, activityPauses, entrance, memberDisciplines, now = () => new Date() }: AccessServiceDeps) {
   // Each source is read once, then the member is picked by whichever key the caller has.
   async function answerFor(pick: (candidate: AccessMember) => boolean, context?: EntranceContext): Promise<AccessCheck> {
     const { answer, member } = await decide(pick);
@@ -69,17 +73,17 @@ export function createAccessService({ members, memberships, payments, pricing, d
 
   async function decide(pick: (candidate: AccessMember) => boolean): Promise<{ answer: AccessCheck; member?: AccessMember }> {
     const asOf = toIsoDate(now());
-    const [allMembers, history, paid, config, records] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? []]);
+    const [allMembers, history, paid, config, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? [], activityPauses?.list() ?? []]);
     const member = allMembers.find(pick);
     if (!member) return { answer: { result: 'red', reason: 'not_found' } };
-    return { answer: judge(member, history, paid, config, asOf, records), member };
+    return { answer: judge(member, history, paid, config, asOf, records, pauses), member };
   }
 
-  function judge(member: AccessMember, history: Membership[], paid: Payment[], config: PricingConfig, asOf: string, records: DeregistrationRecord[]): AccessCheck {
+  function judge(member: AccessMember, history: Membership[], paid: Payment[], config: PricingConfig, asOf: string, records: DeregistrationRecord[], pauses: ActivityPause[]): AccessCheck {
     const frozenThrough = frozenThroughFor(records, member.id);
     // A re-registered member owes nothing from the months spent deregistered.
     const firstPeriod = firstPeriodFor(records, member.id, earliestTariffPeriod(config));
-    const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf, ...(frozenThrough ? { frozenThrough } : {}) });
+    const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf, activityPauses: pauses, ...(frozenThrough ? { frozenThrough } : {}) });
     const summary = { memberNumber: member.memberNumber, name: `${member.firstName} ${member.lastName}`, unpaidPeriodCount: owed.length };
     // An inactive member stays out whatever the account says.
     if (member.status === 'inactive') return { result: 'red', reason: 'inactive', member: summary };
@@ -95,7 +99,7 @@ export function createAccessService({ members, memberships, payments, pricing, d
     let paidThrough = asOf.slice(0, 7);
     for (let ahead = 0; ahead < MAX_MONTHS_AHEAD; ahead += 1) {
       const candidate = nextPeriod(paidThrough);
-      const owedThen = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf: `${candidate}-01` });
+      const owedThen = owedConcepts({ member, memberships: history, payments: paid, firstPeriod, asOf: `${candidate}-01`, activityPauses: pauses });
       if (owedThen.length > 0) {
         // The first unpaid month is the one after paidThrough; it falls due on its last day without surcharge.
         const dueDate = lastDayWithoutSurcharge(config.surchargeTiers, candidate);

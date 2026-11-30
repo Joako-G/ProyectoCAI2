@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, paymentsFilePath, pricingConfigFilePath } from '../../src/config/paths.js';
+import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, paymentsFilePath, pricingConfigFilePath } from '../../src/config/paths.js';
 
 describe('membersFilePath', () => {
   it('defaults to backend/data/members.json when MEMBERS_FILE is unset', () => {
@@ -89,5 +89,17 @@ describe('deregistrationsFilePath', () => {
     const absolute = resolve('/var/club/deregistrations.json');
     expect(deregistrationsFilePath({ DEREGISTRATIONS_FILE: absolute })).toBe(absolute);
     expect(deregistrationsFilePath({ DEREGISTRATIONS_FILE: 'tmp/bajas.json' })).toBe(resolve(process.cwd(), 'tmp/bajas.json'));
+  });
+});
+
+describe('activityPausesFilePath', () => {
+  it('defaults to backend/data/activity-pauses.json when ACTIVITY_PAUSES_FILE is unset', () => {
+    expect(activityPausesFilePath({})).toBe(resolve(__dirname, '../../data/activity-pauses.json'));
+  });
+
+  it('passes an absolute ACTIVITY_PAUSES_FILE through and resolves a relative one against the cwd', () => {
+    const absolute = resolve('/var/club/activity-pauses.json');
+    expect(activityPausesFilePath({ ACTIVITY_PAUSES_FILE: absolute })).toBe(absolute);
+    expect(activityPausesFilePath({ ACTIVITY_PAUSES_FILE: 'tmp/sin-actividad.json' })).toBe(resolve(process.cwd(), 'tmp/sin-actividad.json'));
   });
 });

@@ -54,6 +54,8 @@ export interface MemberAccount {
   enrollmentAvailable: boolean;
   /** The current month's fees, offered with the enrollment to a deregistered member whose old debt is all paid. */
   reregistration?: OwedPeriod;
+  /** The current month's marks of months without activity: those disciplines owe no activity fee this month. */
+  activityPauses: Array<{ disciplineId: string; period: Period }>;
   /** The next month's fees, offered only to an up-to-date member while that month costs the same. */
   advance?: OwedPeriod;
 }

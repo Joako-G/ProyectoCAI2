@@ -46,6 +46,12 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'face_profile', 'unknown-member-id-1234')).toBe('Perfil facial unknown-…');
   });
 
+  it('shows a month without activity by the member number, never a name or DNI', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'activity_pause', 'ea722372-1111-4222-8333-444455556666')).toBe('Sin actividad del socio 0007');
+    expect(await labelOf(service, 'activity_pause', 'unknown-member-id-1234')).toBe('Sin actividad unknown-…');
+  });
+
   it('names a tariff by its period and the two singletons by a fixed label, without reading any source', async () => {
     const all = sources();
     const { service } = await setup(all);

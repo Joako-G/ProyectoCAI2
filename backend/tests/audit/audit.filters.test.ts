@@ -103,6 +103,13 @@ describe('audit filters', () => {
     expect(await ids(service, { member: '0008' })).toEqual(['member-8', 'pay-8']);
   });
 
+  it('includes the months without activity of the member, keyed by the member id', async () => {
+    const { service, record } = await seeded();
+    await record('2026-11-05T15:00:00Z', SECRETARY_ACTOR.id, 'create', 'activity_pause', 'member-7');
+    expect(await ids(service, { member: '0007', entityType: 'activity_pause' })).toEqual(['member-7']);
+    expect(await ids(service, { member: '0008', entityType: 'activity_pause' })).toEqual([]);
+  });
+
   it('matches a member number typed without leading zeros', async () => {
     const { service } = await seeded();
     expect(await ids(service, { member: '7' })).toEqual(await ids(service, { member: '0007' }));
