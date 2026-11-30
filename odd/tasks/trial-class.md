@@ -37,7 +37,7 @@ Charge a "clase de prueba" to a person by DNI, without creating a member, with p
 - [x] T2 — Trial class record and charge (backend): store, validation, limit, shared receipt allocator, idempotent `requestId`, routes under `/api/payments/trial-classes`, audit `trial_class`, annulment.
 - [x] T3 — Receipt PDF for a trial class.
 - [x] T4 — Cobros UI: charge form (entry from "no member found" and a standalone section), receipt, history by DNI and discipline.
-- [ ] T5 — Member record section and revenue/Arqueo inclusion.
+- [x] T5 — Member record section and revenue/Arqueo inclusion.
 
 ## Progress
 - 2026-11-30: exploration done (disciplines, receipts, revenue and Arqueo, Cobros, members, audit, PDFs). Feature document created.
@@ -67,5 +67,13 @@ Charge a "clase de prueba" to a person by DNI, without creating a member, with p
 - Parent spot check: backend `tests/trialclasses tests/payments/receipt.pdf.test.ts` 92/92; frontend `src/features/payments` 105/105.
 - Not done: browser check (no session in the browser pane); mobile and print styling unchecked.
 
+- 2026-11-30: the user told Joaquín before T5 touched the revenue report.
+- 2026-11-30: T5 done (route: delegated direct writer).
+  - `4384464` `feat(reports): count trial class income in the revenue report and the cash count` (about 330 lines). RED: new `trial-income.test.ts` 9/9 failing, plus two frontend label tests. GREEN: `INCOME_CONCEPTS` adds `trialClass`; `IncomeEntry.memberId` optional with `payer`; `createTrialClassIncomeSource` and `combineIncomeSources` wired in `server.ts`; annulled trial classes add nothing; the Arqueo snapshot validation accepts the new concept; the teacher settlement ignores trial income (tested).
+  - `3472e1e` `feat(members): show the trial classes of the member's DNI` (+178/−1). RED: 3 of 4 new tests failing. GREEN: "Clases de prueba" section in the member record (hidden when none; a failed read shows one line). Two member-screen test stubs now answer the trial-class URL with `[]`.
+- Writer checks: backend 1731/1731 plus `tests/database` 4 passed, 20 skipped; frontend 1019/1019 in one run; both typechecks clean.
+- Parent spot check: backend `tests/reports tests/cashcount` 104/104; frontend member detail, cashcount and reports 100/100.
+- Not done: browser check; mobile and print styling. The trial-class line in the teacher settlement is Joaquín's follow-up (fields and port listed in `docs/team-handoff.md`).
+
 ## Next step
-T5: member record section, and trial income in the revenue report and Arqueo (Joaquín's area: tell him first).
+Feature complete on `manu`. Push and PR are the user's decision.
