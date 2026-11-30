@@ -17,7 +17,7 @@ function stubHistory(count: number) {
 }
 
 function shownDays() {
-  const table = screen.getByRole('table', { name: 'Cierres anteriores' });
+  const table = screen.getByRole('table', { name: 'Historial de cierres' });
   return within(table).getAllByRole('row').slice(1).map((row) => row.textContent ?? '');
 }
 
@@ -26,9 +26,9 @@ describe('ArqueoView pagination of the earlier closings', () => {
     stubHistory(10);
     render(<ArqueoView />);
 
-    await screen.findByRole('table', { name: 'Cierres anteriores' });
+    await screen.findByRole('table', { name: 'Historial de cierres' });
     expect(shownDays()).toHaveLength(10);
-    expect(screen.queryByRole('navigation', { name: 'Paginación de cierres anteriores' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Paginación del historial de cierres' })).not.toBeInTheDocument();
   });
 
   it('shows ten closings per page and moves between pages when there are more', async () => {
@@ -36,7 +36,7 @@ describe('ArqueoView pagination of the earlier closings', () => {
     const user = userEvent.setup();
     render(<ArqueoView />);
 
-    await screen.findByRole('table', { name: 'Cierres anteriores' });
+    await screen.findByRole('table', { name: 'Historial de cierres' });
     expect(shownDays()).toHaveLength(10);
     expect(shownDays()[0]).toContain('23/09/2026');
     expect(screen.getByText('Mostrando 1–10 de 23')).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('ArqueoView pagination of the earlier closings', () => {
     stubHistory(12);
     render(<ArqueoView />);
 
-    await screen.findByRole('table', { name: 'Cierres anteriores' });
+    await screen.findByRole('table', { name: 'Historial de cierres' });
     expect(screen.getByRole('table', { name: 'Esperado por medio de pago' })).toBeInTheDocument();
     expect(screen.getAllByRole('navigation', { name: /Paginación/ })).toHaveLength(1);
   });

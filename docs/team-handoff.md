@@ -110,7 +110,7 @@ Answers to the requirements gap review. They are owner clarifications, not yet r
 | RF-28 Excel import | Required, as a read-only historical lookup, for the club's own use. |
 | RNF-04 storage | Migrate every module from JSON to PostgreSQL. |
 | Padrón | Build a padrón of former and active students (alumnos y exalumnos), and a padrón of members with more than 6 months of activity. Both can be viewed on screen and downloaded as PDF. Fields: at least DNI, first name, last name and discipline, plus the usual data of a padrón (exact list not defined). "More than 6 months" means either 6 months active owing nothing and with nothing pending, or attending the club for more than 6 months. |
-| Cash count history | The cash count (cierre de caja) history does not show the latest close and its time; it must. |
+| Cash count history | Done 2026-11-30: the Arqueo "Historial de cierres" lists every close, today's included, newest first, with a "Hora" column on the club's clock. |
 | Member payment history | Required. Done: see [Member payment history](#member-payment-history) (`c9079ea`). |
 
 ### Decided: rules
@@ -153,7 +153,7 @@ Each person owns different modules, so the two branches do not edit the same fil
 3. RF-26: scheduled process that stores the debtor status.
 4. RF-09 trial class: the two discipline-form fields, the charge in Cobros, and the history.
 5. RF-16 rentals: charges per tenant and month, plus the transfer form in Cobros.
-6. Cash count: the history shows the latest close and its time.
+6. Cash count: the history shows the latest close and its time. Done 2026-11-30.
 
 ### Joaquín (branch `JoakoG`): members, reports and notices
 
