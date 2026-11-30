@@ -45,5 +45,8 @@ A daily process stores every active member's account standing (up to date, debto
 - Other decisions: `since` for up to date is the day a run first saw it; `dueMonths` and the last payment come from the run, the total and WhatsApp link are live.
 - Not done: browser check. Follow-up: the whole frontend suite hangs in one run on this machine (seen twice).
 
+- 2026-11-30: the user chose to hide members who already paid. Done inline, TDD: RED observed ("hides a debtor who has paid since the last run…": `expected [ '4', '2', '1', '3' ] to not include '3'`), GREEN: a stored debtor missing from the live debt notices is hidden; a deregistered member stays listed until re-registering. The API test stub now lists the debtor that still owes. Backend 1774/1774 plus `tests/database` 4 passed, 20 skipped; typecheck clean.
+- "Actualizar ahora" stays unaudited (the user was told; no change requested).
+
 ## Next step
-User's decision on auditing "Actualizar ahora" and on hiding members who already paid.
+Feature complete on `manu`. Push and PR are the user's decision.
