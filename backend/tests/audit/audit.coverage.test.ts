@@ -22,6 +22,7 @@ import { createJsonMemberRepository } from '../../src/modules/members/json-membe
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
+import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
 import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
@@ -220,6 +221,22 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: (response) => ({ action: 'create', entityType: 'payment', entityId: response.body.id!, changedFields: [] }),
     };
   },
+  'POST /api/payments/members/missing/activity-pauses': async (api) => {
+    const { id, body } = await createMember(api);
+    return {
+      send: () => api.call('POST', `/api/payments/members/${id}/activity-pauses`, { disciplineId: body.disciplineIds[0] }),
+      expected: () => ({ action: 'create', entityType: 'activity_pause', entityId: id, changedFields: [] }),
+    };
+  },
+  'DELETE /api/payments/members/missing/activity-pauses/missing': async (api) => {
+    const { id, body } = await createMember(api);
+    const disciplineId = body.disciplineIds[0];
+    await api.call('POST', `/api/payments/members/${id}/activity-pauses`, { disciplineId });
+    return {
+      send: () => api.call('DELETE', `/api/payments/members/${id}/activity-pauses/${disciplineId}`),
+      expected: () => ({ action: 'delete', entityType: 'activity_pause', entityId: id, changedFields: [] }),
+    };
+  },
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -296,7 +313,7 @@ async function startApp(failingAudit = false) {
   });
   const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
   const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
-  const paymentService = createPaymentService({ repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const paymentService = createPaymentService({ activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });
   const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });

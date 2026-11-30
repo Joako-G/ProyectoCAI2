@@ -12,6 +12,7 @@ export function buildAccount(overrides: Partial<MemberAccount> = {}): MemberAcco
       { period: '2026-10', concepts: [{ kind: 'socialFee', period: '2026-10' }, { kind: 'activityFee', period: '2026-10', disciplineId: 'disc-1' }] },
     ],
     enrollmentAvailable: true,
+    activityPauses: [],
     ...overrides,
   };
 }

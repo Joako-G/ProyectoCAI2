@@ -1,6 +1,7 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { memberStanding, type AccountMember } from '../payments/account.js';
+import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
 import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
@@ -16,15 +17,17 @@ export interface MemberSummaryServiceDeps {
   pricing: { get(): Promise<PricingConfig> };
   /** The stored deregistrations that freeze a debt. Optional: without it every standing is derived from the history alone. */
   deregistrations?: DeregistrationSource;
+  /** The marks of months without activity. Optional: without it every activity fee of an active discipline is owed. */
+  activityPauses?: ActivityPauseSource;
   now?: () => Date;
 }
 
-export function createMemberSummaryService({ members, memberships, payments, pricing, deregistrations, now = () => new Date() }: MemberSummaryServiceDeps) {
+export function createMemberSummaryService({ members, memberships, payments, pricing, deregistrations, activityPauses, now = () => new Date() }: MemberSummaryServiceDeps) {
   return {
     // Standing is derived for active members only, the same way the debt notices do. Each source is read once.
     async summary(): Promise<MemberSummary> {
       const asOf = toIsoDate(now());
-      const [allMembers, history, paid, config, records] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? []]);
+      const [allMembers, history, paid, config, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? [], activityPauses?.list() ?? []]);
       const firstPeriod = earliestTariffPeriod(config);
 
       const ids: MemberSummary['ids'] = { upToDate: [], debtors: [], overdue: [] };
@@ -35,7 +38,7 @@ export function createMemberSummaryService({ members, memberships, payments, pri
           continue;
         }
         const frozenThrough = frozenThroughFor(records, member.id);
-        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod: firstPeriodFor(records, member.id, firstPeriod), asOf, ...(frozenThrough ? { frozenThrough } : {}) }, config);
+        const standing = memberStanding({ member, memberships: history, payments: paid, firstPeriod: firstPeriodFor(records, member.id, firstPeriod), asOf, activityPauses: pauses, ...(frozenThrough ? { frozenThrough } : {}) }, config);
         if (standing === 'up_to_date') ids.upToDate.push(member.id);
         else if (standing === 'debtor') ids.debtors.push(member.id);
         else ids.overdue.push(member.id);

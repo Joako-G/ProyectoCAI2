@@ -121,7 +121,7 @@ describe('role-based navigation', () => {
       stubSession('secretary', capabilities);
       const base = fetch as unknown as (input: RequestInfo | URL) => Promise<Response>;
       vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-        if (input === '/api/payments/members/member-1/account') return json({ memberId: 'member-1', asOf: '2026-10-26', standing: 'up_to_date', unpaidPeriodCount: 0, owed: [] });
+        if (input === '/api/payments/members/member-1/account') return json({ memberId: 'member-1', asOf: '2026-10-26', standing: 'up_to_date', unpaidPeriodCount: 0, owed: [], enrollmentAvailable: false, activityPauses: [] });
         if (input === '/api/payments/members/member-1') return json([{ id: 'pay-1', receiptNumber: 7, memberId: 'member-1', method: 'cash', paymentDate: '2026-08-20', lines: [], total: 15000, createdBy: 'u', createdAt: '2026-08-20T15:00:00.000Z' }]);
         return base(input);
       }));

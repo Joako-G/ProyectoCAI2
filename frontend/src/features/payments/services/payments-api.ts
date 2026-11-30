@@ -1,5 +1,5 @@
 import { ApiError, request, sendJson } from '../../members/services/members-api';
-import type { Charge, MemberAccount, Payment, PreviewRequest, RegisterRequest } from '../types/payment';
+import type { ActivityPause, Charge, MemberAccount, Payment, PreviewRequest, RegisterRequest } from '../types/payment';
 
 // The HTTP plumbing and error contract are shared with the members client.
 export { ApiError };
@@ -29,6 +29,16 @@ export function previewEnrollment(disciplineIds: string[], signal?: AbortSignal)
 /** Registers a payment; the server recomputes every amount and allocates the receipt number. */
 export function registerPayment(body: RegisterRequest): Promise<Payment> {
   return request<Payment>(BASE, sendJson('POST', body));
+}
+
+/** Marks the current month as without activity for one discipline: that month then owes the social fee only. */
+export function markActivityPause(memberId: string, disciplineId: string): Promise<ActivityPause> {
+  return request<ActivityPause>(`${memberUrl(memberId)}/activity-pauses`, sendJson('POST', { disciplineId }));
+}
+
+/** Undoes the current month's mark of a discipline. */
+export function undoActivityPause(memberId: string, disciplineId: string): Promise<void> {
+  return request<void>(`${memberUrl(memberId)}/activity-pauses/${encodeURIComponent(disciplineId)}`, { method: 'DELETE' });
 }
 
 /** Where the browser downloads the receipt PDF of a payment; the session cookie authorizes the request. */

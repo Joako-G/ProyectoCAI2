@@ -705,3 +705,129 @@ describe('PaymentsView history and annulment', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
+
+describe('PaymentsView months without activity', () => {
+  const PAUSES = 'POST /api/payments/members/member-1/activity-pauses';
+  const UNDO = 'DELETE /api/payments/members/member-1/activity-pauses/disc-1';
+  const section = () => screen.getByRole('region', { name: 'Sin actividad este mes' });
+  const hidden = () => expect(screen.queryByRole('region', { name: 'Sin actividad este mes' })).not.toBeInTheDocument();
+
+  // The account as the server shows it once the Básquet fee of the current month is marked: that fee is not owed any more.
+  const marked = () => buildAccount({
+    owed: [
+      { period: '2026-09', concepts: [{ kind: 'socialFee', period: '2026-09' }, { kind: 'activityFee', period: '2026-09', disciplineId: 'disc-1' }] },
+      { period: '2026-10', concepts: [{ kind: 'socialFee', period: '2026-10' }] },
+    ],
+    activityPauses: [{ disciplineId: 'disc-1', period: '2026-10' }],
+  });
+
+  it('offers the action only for the activity fees of the current month, one per discipline', async () => {
+    stubApi();
+    await openMember();
+
+    const buttons = within(section()).getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Sin actividad este mes: Básquet']);
+    expect(buttons[0]).toHaveTextContent('Sin actividad este mes');
+    expect(within(section()).getByText('Cuota de Básquet 10/2026')).toBeInTheDocument();
+    expect(within(section()).queryByText(/09\/2026/)).not.toBeInTheDocument();
+  });
+
+  it('asks for confirmation, and cancelling writes nothing', async () => {
+    const fetchMock = stubApi();
+    const user = await openMember();
+
+    await user.click(within(section()).getByRole('button', { name: 'Sin actividad este mes: Básquet' }));
+    const dialog = within(section()).getByRole('alertdialog', { name: 'Confirmar sin actividad' });
+    expect(dialog).toHaveTextContent('Básquet');
+    expect(dialog).toHaveTextContent('solo la cuota social');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    expect(within(section()).queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, PAUSES)).toHaveLength(0);
+  });
+
+  it('marks the month after confirming, re-reads the account and shows the label with Deshacer', async () => {
+    let current = buildAccount();
+    const fetchMock = stubApi({
+      [ACCOUNT]: () => jsonResponse(current),
+      [PAUSES]: () => {
+        current = marked();
+        return jsonResponse({ id: 'p1', memberId: 'member-1', disciplineId: 'disc-1', period: '2026-10', markedBy: 'user-1', markedAt: '2026-10-26T15:00:00.000Z' }, 201);
+      },
+    });
+    const user = await openMember();
+
+    await user.click(within(section()).getByRole('button', { name: 'Sin actividad este mes: Básquet' }));
+    await user.click(within(section()).getByRole('button', { name: 'Confirmar' }));
+
+    expect(await within(section()).findByText('Sin actividad (mes actual)')).toBeInTheDocument();
+    expect(bodyOf(fetchMock, PAUSES)).toEqual({ disciplineId: 'disc-1' });
+    expect(callsTo(fetchMock, ACCOUNT)).toHaveLength(2);
+    expect(within(section()).getByRole('button', { name: 'Deshacer sin actividad: Básquet' })).toHaveTextContent('Deshacer');
+    // The fee left the collecting form: only the social fee of October remains there.
+    expect(within(formRegion()).queryByRole('checkbox', { name: 'Cuota de Básquet 10/2026' })).not.toBeInTheDocument();
+    expect(within(formRegion()).getByRole('checkbox', { name: 'Cuota social 10/2026' })).toBeInTheDocument();
+  });
+
+  it('undoes a mark and brings the fee back', async () => {
+    let current = marked();
+    const fetchMock = stubApi({
+      [ACCOUNT]: () => jsonResponse(current),
+      [UNDO]: () => {
+        current = buildAccount();
+        return new Response(null, { status: 204 });
+      },
+    });
+    const user = await openMember();
+
+    expect(within(section()).getByText('Sin actividad (mes actual)')).toBeInTheDocument();
+    await user.click(within(section()).getByRole('button', { name: 'Deshacer sin actividad: Básquet' }));
+
+    expect(await within(section()).findByRole('button', { name: 'Sin actividad este mes: Básquet' })).toBeInTheDocument();
+    expect(callsTo(fetchMock, UNDO)).toHaveLength(1);
+    expect(within(section()).queryByText('Sin actividad (mes actual)')).not.toBeInTheDocument();
+    expect(within(formRegion()).getByRole('checkbox', { name: 'Cuota de Básquet 10/2026' })).toBeInTheDocument();
+  });
+
+  it('shows a refusal in Spanish, never the backend text, and re-reads the account', async () => {
+    const fetchMock = stubApi({ [PAUSES]: failure(409, 'The activity fee of this month is already paid') });
+    const user = await openMember();
+
+    await user.click(within(section()).getByRole('button', { name: 'Sin actividad este mes: Básquet' }));
+    await user.click(within(section()).getByRole('button', { name: 'Confirmar' }));
+
+    const alert = await within(section()).findByRole('alert');
+    expect(alert).toHaveTextContent('La cuota de actividad de este mes ya está pagada: no se puede marcar sin actividad.');
+    expect(alert).not.toHaveTextContent('already paid');
+    await waitFor(() => expect(callsTo(fetchMock, ACCOUNT)).toHaveLength(2));
+  });
+
+  it('is hidden for a deregistered member', async () => {
+    stubApi({ [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'deregistered', enrollmentAvailable: false })) });
+    await openMember();
+    hidden();
+  });
+
+  it('is hidden for a user who cannot collect', async () => {
+    stubApi();
+    await openMember({ canCollect: false });
+    hidden();
+  });
+
+  it('is hidden for an inactive member', async () => {
+    stubApi({ 'GET /api/members?search=30123456': () => jsonResponse([buildMember({ status: 'inactive' })]) });
+    await openMember();
+    hidden();
+  });
+
+  it('is hidden when the current month has no activity fee to mark and no mark', async () => {
+    stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({
+        owed: [{ period: '2026-09', concepts: [{ kind: 'socialFee', period: '2026-09' }, { kind: 'activityFee', period: '2026-09', disciplineId: 'disc-1' }] }],
+        unpaidPeriodCount: 1,
+      })),
+    });
+    await openMember();
+    hidden();
+  });
+});

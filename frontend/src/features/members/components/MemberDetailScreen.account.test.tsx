@@ -11,7 +11,7 @@ const ACCOUNT_URL = '/api/payments/members/member-1/account';
 const HISTORY_URL = '/api/payments/members/member-1';
 
 function account(standing: string, unpaidPeriodCount: number) {
-  return { memberId: 'member-1', asOf: '2026-10-05', standing, unpaidPeriodCount, owed: [], enrollmentAvailable: false };
+  return { memberId: 'member-1', asOf: '2026-10-05', standing, unpaidPeriodCount, owed: [], enrollmentAvailable: false, activityPauses: [] };
 }
 
 function stubApi(member: Member, accountResponse: () => Response | Promise<Response>) {

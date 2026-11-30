@@ -1,6 +1,7 @@
 import {
   DISCIPLINES_SEED_FILE,
   SEED_FILE,
+  activityPausesFilePath,
   auditFilePath,
   cashCountsFilePath,
   deregistrationsFilePath,
@@ -27,6 +28,7 @@ export function backupSources(env: NodeJS.ProcessEnv = process.env, usersFile: s
     { name: 'pricing-config.json', path: pricingConfigFilePath(env) },
     { name: 'payments.json', path: paymentsFilePath(env) },
     { name: 'deregistrations.json', path: deregistrationsFilePath(env) },
+    { name: 'activity-pauses.json', path: activityPausesFilePath(env) },
     { name: 'audit.json', path: auditFilePath(env) },
     { name: 'cashcounts.json', path: cashCountsFilePath(env) },
     { name: 'expenses.json', path: expensesFilePath(env) },

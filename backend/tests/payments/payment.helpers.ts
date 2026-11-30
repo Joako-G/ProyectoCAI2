@@ -2,10 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDeregistrationService } from '../../src/modules/payments/deregistration.service.js';
+import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
 import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
 import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
+import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import { NotFoundError } from '../../src/shared/errors.js';
@@ -36,7 +38,7 @@ export function membership(disciplineId: string, startDate: string, endDate?: st
 }
 
 export async function createTestContext(
-  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[]; withDeregistrations?: boolean } = {},
+  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[]; withDeregistrations?: boolean; audit?: AuditRecorder } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'payments-'));
   const file = join(dir, 'payments.json');
@@ -57,9 +59,12 @@ export async function createTestContext(
         now,
       })
     : undefined;
+  const activityPausesFile = join(dir, 'activity-pauses.json');
+  const activityPauses = createJsonActivityPauseRepository(activityPausesFile);
   const service = createPaymentService({
     ...(deregistrations ? { deregistrations } : {}),
-    audit: noAudit,
+    activityPauses,
+    audit: options.audit ?? noAudit,
     repository,
     now,
     pricing,
@@ -72,7 +77,7 @@ export async function createTestContext(
     },
     memberships: { list: async ({ memberId }) => memberships.filter((entry) => entry.memberId === memberId) },
   });
-  return { service, repository, deregistrations, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, deregistrations, activityPauses, activityPausesFile, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 export function trackContexts() {

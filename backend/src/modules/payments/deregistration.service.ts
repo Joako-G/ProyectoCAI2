@@ -3,6 +3,7 @@ import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts, type AccountMember } from './account.js';
 import { firstPeriodFor, reconstructDeregistrationDate } from './deregistration.js';
 import type { DeregistrationRepository } from './deregistration.repository.js';
+import type { ActivityPauseSource } from './activity-pause.repository.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
 import type { Payment } from './payment.types.js';
 import type { PricingConfig } from './pricing-config.types.js';
@@ -15,6 +16,8 @@ export interface DeregistrationServiceDeps {
   memberships: { list(): Promise<Membership[]> };
   payments: { list(): Promise<Payment[]> };
   pricing: { get(): Promise<PricingConfig> };
+  /** The marks of months without activity. Optional: without it every activity fee of an active discipline is owed. */
+  activityPauses?: ActivityPauseSource;
   now?: () => Date;
 }
 
@@ -23,12 +26,12 @@ export interface DeregistrationServiceDeps {
  * paying one old month would bring a deregistered member back; the record keeps the debt frozen from the day it is made.
  * Not audited: the audit log has no system actor, and a record is derived state, not a decision by a user.
  */
-export function createDeregistrationService({ repository, members, memberships, payments, pricing, now = () => new Date() }: DeregistrationServiceDeps) {
+export function createDeregistrationService({ repository, members, memberships, payments, pricing, activityPauses, now = () => new Date() }: DeregistrationServiceDeps) {
   // Records the members of `candidates` who are deregistered by the history and have no open record. Idempotent:
   // the repository refuses a second open record, so two overlapping runs cannot write one twice.
   async function evaluateAmong(pick: (member: AccountMember) => boolean): Promise<DeregistrationRecord[]> {
     const asOf = toIsoDate(now());
-    const [allMembers, history, paid, config, existing] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), repository.list()]);
+    const [allMembers, history, paid, config, existing, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), repository.list(), activityPauses?.list() ?? []]);
     const firstPeriod = earliestTariffPeriod(config);
     const alreadyOpen = new Set(existing.filter((record) => !record.closedOn).map((record) => record.memberId));
     const recorded: DeregistrationRecord[] = [];
@@ -36,9 +39,9 @@ export function createDeregistrationService({ repository, members, memberships, 
       if (member.status !== 'active' || alreadyOpen.has(member.id) || !pick(member)) continue;
       // Months spent deregistered before a re-registration are never owed, so they cannot deregister the member again.
       const floor = firstPeriodFor(existing, member.id, firstPeriod);
-      const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: floor, asOf });
+      const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, activityPauses: pauses });
       if (accountStanding(owed, asOf, config) !== 'deregistered') continue;
-      const deregisteredOn = reconstructDeregistrationDate({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, rules: config });
+      const deregisteredOn = reconstructDeregistrationDate({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, rules: config, activityPauses: pauses });
       const record: DeregistrationRecord = {
         memberId: member.id,
         deregisteredOn,

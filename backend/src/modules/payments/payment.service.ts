@@ -3,7 +3,10 @@ import { toIsoDate } from '../../shared/date.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
+import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
 import { accountStanding, conceptKey, owedConcepts, settledKeys, type AccountMember } from './account.js';
+import type { ActivityPauseRepository } from './activity-pause.repository.js';
+import type { ActivityPause } from './activity-pause.types.js';
 import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
 import type { DeregistrationSource } from './deregistration.repository.js';
 import { earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
@@ -50,6 +53,11 @@ export interface PaymentServiceDeps {
    * Optional: without it every standing is derived from the history alone.
    */
   deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown>; close(memberId: string, closedOn: string): Promise<boolean> };
+  /**
+   * The marks of months without activity. Optional: without it every activity fee of an active discipline is owed,
+   * and marking is not available.
+   */
+  activityPauses?: ActivityPauseRepository;
   now?: () => Date;
 }
 
@@ -109,10 +117,11 @@ function advanceOffer(
   payments: readonly Payment[],
   config: PricingConfig,
   asOf: string,
+  activityPauses: readonly ActivityPause[],
 ): OwedPeriod | undefined {
   const period = nextPeriod(asOf.slice(0, 7));
   if (!sameMonthlyFees(config.tariffs, asOf.slice(0, 7), period)) return undefined;
-  const owedThrough = owedConcepts({ member, memberships: history, payments, firstPeriod: period, asOf: `${period}-01` });
+  const owedThrough = owedConcepts({ member, memberships: history, payments, firstPeriod: period, asOf: `${period}-01`, activityPauses });
   return owedThrough.find((entry) => entry.period === period);
 }
 
@@ -120,6 +129,8 @@ function advanceOffer(
 interface DebtScope {
   frozenThrough?: Period;
   firstPeriod: Period;
+  /** The marks of months without activity, whose fees are never owed. */
+  activityPauses: ActivityPause[];
 }
 
 interface DerivedAccount {
@@ -129,7 +140,7 @@ interface DerivedAccount {
   reregistering: boolean;
 }
 
-export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, now = () => new Date() }: PaymentServiceDeps) {
+export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
 
   // The member's records decide how far back and how far forward the debt reaches: an open record freezes it,
@@ -137,7 +148,11 @@ export function createPaymentService({ repository, members, memberships, pricing
   async function debtScopeOf(memberId: string, config: PricingConfig): Promise<DebtScope> {
     const records = deregistrations ? await deregistrations.list() : [];
     const frozenThrough = frozenThroughFor(records, memberId);
-    return { firstPeriod: firstPeriodFor(records, memberId, earliestTariffPeriod(config)), ...(frozenThrough ? { frozenThrough } : {}) };
+    return {
+      firstPeriod: firstPeriodFor(records, memberId, earliestTariffPeriod(config)),
+      activityPauses: activityPauses ? await activityPauses.list() : [],
+      ...(frozenThrough ? { frozenThrough } : {}),
+    };
   }
 
   function chargeFor(
@@ -162,11 +177,11 @@ export function createPaymentService({ repository, members, memberships, pricing
   // current month as a new member would (the months spent deregistered are never owed).
   function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig, scope: DebtScope, registering = false): DerivedAccount {
     const frozen = scope.frozenThrough !== undefined;
-    const old = owedConcepts({ member, memberships: history, payments, firstPeriod: scope.firstPeriod, asOf: today(), ...(scope.frozenThrough ? { frozenThrough: scope.frozenThrough } : {}) });
+    const old = owedConcepts({ member, memberships: history, payments, firstPeriod: scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses, ...(scope.frozenThrough ? { frozenThrough: scope.frozenThrough } : {}) });
     const reregistering = frozen && old.length === 0;
     if (registering && reregistering) {
       const month = today().slice(0, 7);
-      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today() });
+      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses });
       return { owed, standing: accountStanding(owed, today(), config), reregistering };
     }
     return { owed: old, standing: accountStanding(old, today(), config, frozen), reregistering };
@@ -188,8 +203,9 @@ export function createPaymentService({ repository, members, memberships, pricing
     config: PricingConfig,
     owed: readonly OwedPeriod[],
     standing: AccountStanding,
+    pauses: readonly ActivityPause[],
   ): void {
-    const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, today()) : undefined;
+    const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, today(), pauses) : undefined;
     const offered = new Set([...owed, ...(advance ? [advance] : [])].flatMap((entry) => entry.concepts.map(conceptKey)));
     const notOffered = concepts
       .filter((concept) => concept.kind === 'socialFee' || concept.kind === 'activityFee')
@@ -219,6 +235,11 @@ export function createPaymentService({ repository, members, memberships, pricing
     return request ? { enrollmentDate: today() } : undefined;
   }
 
+  function requireActivityPauses(): ActivityPauseRepository {
+    if (!activityPauses) throw new Error('Months without activity are not available: no activity pauses store was configured');
+    return activityPauses;
+  }
+
   async function findPayment(match: (payment: Payment) => boolean): Promise<Payment> {
     const found = (await repository.list()).find(match);
     if (!found) throw new NotFoundError('Payment not found');
@@ -232,9 +253,10 @@ export function createPaymentService({ repository, members, memberships, pricing
       const sanitized = sanitizeConcepts(concepts);
       const registration = registrationFor(options.registration);
       const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
-      const account = standingFor(member, history, payments, config, await debtScopeOf(memberId, config), registration !== undefined);
+      const scope = await debtScopeOf(memberId, config);
+      const account = standingFor(member, history, payments, config, scope, registration !== undefined);
       if (registration) assertEnrollmentOpen(payments, memberId, account);
-      assertOffered(sanitized, member, history, payments, config, account.owed, account.standing);
+      assertOffered(sanitized, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
       return chargeFor(config, sanitized, registration, account.standing === 'up_to_date');
     },
 
@@ -287,7 +309,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         if (alreadyPaid.length > 0) throw new ConflictError(`Already paid: ${alreadyPaid.join(', ')}`);
         const account = standingFor(member, history, payments, config, scope, registration !== undefined);
         if (registration) assertEnrollmentOpen(payments, memberId, account);
-        assertOffered(concepts, member, history, payments, config, account.owed, account.standing);
+        assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
         const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
         // Annulled payments stay in the list, so the maximum never goes back and numbers are never reused.
         const receiptNumber = payments.reduce((highest, payment) => Math.max(highest, payment.receiptNumber), 0) + 1;
@@ -363,7 +385,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       const asOf = today();
       const scope = await debtScopeOf(memberId, config);
       const { owed, standing, reregistering } = standingFor(member, history, payments, config, scope);
-      const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf) : undefined;
+      const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf, scope.activityPauses) : undefined;
       // The fees of the re-registration month, offered with the enrollment once the old debt is paid.
       const reregistration = reregistering ? standingFor(member, history, payments, config, scope, true).owed.find((entry) => entry.period === asOf.slice(0, 7)) : undefined;
       return {
@@ -375,7 +397,46 @@ export function createPaymentService({ repository, members, memberships, pricing
         enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),
         ...(reregistration ? { reregistration } : {}),
+        // Only the current month's marks matter to the screen: it marks and undoes that month alone.
+        activityPauses: scope.activityPauses
+          .filter((pause) => pause.memberId === memberId && pause.period === asOf.slice(0, 7))
+          .map(({ disciplineId, period }) => ({ disciplineId, period })),
       };
+    },
+
+    // Marks the current month as without activity for one of the member's disciplines: that month then owes the social
+    // fee but not that discipline's activity fee. Only the current month of the club time zone can be marked.
+    async markActivityPause(memberId: string, disciplineId: string, actorId: string): Promise<ActivityPause> {
+      const store = requireActivityPauses();
+      const member = await members.getById(memberId);
+      const discipline = requireText(disciplineId, 'disciplineId', 100);
+      const actor = requireText(actorId, 'actorId', 100);
+      const period = today().slice(0, 7);
+      if (member.status !== 'active') throw new ConflictError('Inactive members have no activity fee to mark');
+      const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
+      const account = standingFor(member, history, payments, config, await debtScopeOf(memberId, config));
+      if (account.standing === 'deregistered') throw new ConflictError('A deregistered member cannot be marked without activity');
+      if (!activeDisciplineIdsForPeriod(history, memberId, period).includes(discipline)) {
+        throw new ConflictError('The member has no active membership in that discipline this month');
+      }
+      // Worded apart from the payment's "Already paid: ..." so the screen can explain each case on its own.
+      if (settledKeys(payments, memberId).has(conceptKey({ kind: 'activityFee', period, disciplineId: discipline }))) {
+        throw new ConflictError('The activity fee of this month is already paid');
+      }
+      const pause: ActivityPause = { id: randomUUID(), memberId, disciplineId: discipline, period, markedBy: actor, markedAt: now().toISOString() };
+      if (!(await store.addIfAbsent(pause))) throw new ConflictError('That discipline is already marked without activity this month');
+      await audit.record({ actorId: actor, action: 'create', entityType: 'activity_pause', entityId: memberId });
+      return pause;
+    },
+
+    // Undoes the current month's mark. A mark of an earlier month is history and cannot be undone.
+    async undoActivityPause(memberId: string, disciplineId: string, actorId: string): Promise<void> {
+      const store = requireActivityPauses();
+      await members.getById(memberId);
+      const discipline = requireText(disciplineId, 'disciplineId', 100);
+      const actor = requireText(actorId, 'actorId', 100);
+      if (!(await store.remove(memberId, discipline, today().slice(0, 7)))) throw new ConflictError('No mark without activity to undo for that discipline this month');
+      await audit.record({ actorId: actor, action: 'delete', entityType: 'activity_pause', entityId: memberId });
     },
   };
 }

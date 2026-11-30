@@ -103,11 +103,11 @@ export function filterChips(filters: AuditFilters, actors: readonly AuditActor[]
 }
 
 /**
- * The member number of a record that is a member (or the face profile of one), taken from the server's label, for
+ * The member number of a record that is a member (or the face profile or a month without activity of one), taken from the server's label, for
  * example `Socio 0007`. A record the server could not resolve has no number and gives undefined.
  */
 export function memberNumberOf(entry: Pick<AuditEntry, 'entityType' | 'entityLabel'>): string | undefined {
-  if (entry.entityType !== 'member' && entry.entityType !== 'face_profile') return undefined;
+  if (entry.entityType !== 'member' && entry.entityType !== 'face_profile' && entry.entityType !== 'activity_pause') return undefined;
   return /\b(\d{1,10})$/.exec(entry.entityLabel)?.[1];
 }
 

@@ -52,6 +52,10 @@ export function deregistrationsFilePath(env: NodeJS.ProcessEnv = process.env): s
   return dataFilePath(env, 'DEREGISTRATIONS_FILE', 'deregistrations.json');
 }
 
+export function activityPausesFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  return dataFilePath(env, 'ACTIVITY_PAUSES_FILE', 'activity-pauses.json');
+}
+
 export function auditFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return dataFilePath(env, 'AUDIT_FILE', 'audit.json');
 }
