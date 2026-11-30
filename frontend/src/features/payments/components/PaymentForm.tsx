@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { formatPeriod, formatPesos } from '../../pricing/utils/pricing-format';
 import type { Charge, ChargeConcept, MemberAccount, PaymentMethod, PreviewRequest, RegisterDraft } from '../types/payment';
-import { conceptKey, conceptLabel, describePaymentError, lineLabel, PAYMENT_METHODS } from '../utils/payment-format';
+import { conceptKey, conceptLabel, DEREGISTERED_DEBT_MESSAGE, describePaymentError, lineLabel, PAYMENT_METHODS } from '../utils/payment-format';
 
 interface PaymentFormProps {
   memberId: string;
@@ -23,8 +23,10 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
   const owed = account.owed.flatMap((entry) => entry.concepts);
   // The next month, offered by the server only to an up-to-date member while its price does not rise; never preselected.
   const advance = account.advance?.concepts ?? [];
-  const [selected, setSelected] = useState(() => new Set(owed.map(conceptKey)));
-  const [enrollment, setEnrollment] = useState(false);
+  // A deregistered member whose old debt is paid registers again as a first-time member: the enrollment and the month's fees come ticked.
+  const reregistration = account.reregistration?.concepts ?? [];
+  const [selected, setSelected] = useState(() => new Set([...owed, ...reregistration].map(conceptKey)));
+  const [enrollment, setEnrollment] = useState(reregistration.length > 0);
   const [carnet, setCarnet] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | ''>('');
   const [preview, setPreview] = useState<Charge | null>(null);
@@ -35,7 +37,7 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
   const latestPreview = useRef(0);
 
   const concepts: ChargeConcept[] = [
-    ...[...owed, ...advance].filter((concept) => selected.has(conceptKey(concept))),
+    ...[...owed, ...advance, ...reregistration].filter((concept) => selected.has(conceptKey(concept))),
     ...(enrollment ? [{ kind: 'enrollment' as const }] : []),
     ...(carnet ? [{ kind: 'carnetReplacement' as const }] : []),
   ];
@@ -109,6 +111,17 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
           ))}
         </fieldset>
       ) : null}
+      {account.reregistration ? (
+        <fieldset className="payments-period">
+          <legend>Reinscripción: {formatPeriod(account.reregistration.period)}</legend>
+          {reregistration.map((concept) => (
+            <label key={conceptKey(concept)} className="payments-check">
+              <input type="checkbox" checked={selected.has(conceptKey(concept))} onChange={() => toggleOwed(conceptKey(concept))} />
+              {conceptLabel(concept, disciplines)}
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <fieldset className="payments-period">
         <legend>Otros conceptos</legend>
         {account.enrollmentAvailable ? (
@@ -116,6 +129,16 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
             <input type="checkbox" checked={enrollment} onChange={() => change(() => setEnrollment(!enrollment))} />
             Inscripción (socio nuevo)
           </label>
+        ) : null}
+        {/* Enrollment is closed to a deregistered member while the old debt remains: shown disabled, with the reason. */}
+        {!account.enrollmentAvailable && account.standing === 'deregistered' ? (
+          <>
+            <label className="payments-check">
+              <input type="checkbox" checked={false} disabled readOnly />
+              Inscripción (socio nuevo)
+            </label>
+            <p className="members-page__notice">{DEREGISTERED_DEBT_MESSAGE}</p>
+          </>
         ) : null}
         <label className="payments-check">
           <input type="checkbox" checked={carnet} onChange={() => change(() => setCarnet(!carnet))} />

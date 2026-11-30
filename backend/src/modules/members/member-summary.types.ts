@@ -2,11 +2,11 @@
 export interface MemberSummary {
   active: number;
   inactive: number;
-  /** Active members with nothing owed. */
+  /** Active members with no due unpaid month. */
   upToDate: number;
-  /** Active members owing one to three months. */
+  /** Active members with at least one due unpaid month, below the deregistration threshold. */
   debtors: number;
-  /** Active members owing more than three months (deregistered for debt). */
+  /** Active members at or above the deregistration threshold of due unpaid months (deregistered for debt). */
   overdue: number;
   /** Ids of the three standing groups, so the client can filter its loaded list. */
   ids: {

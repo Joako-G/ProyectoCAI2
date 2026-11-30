@@ -5,6 +5,7 @@ import type { AccountMember } from '../../src/modules/payments/account.js';
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
+import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
 
 /** 2026-11-01 in the club time zone. */
 const TODAY = new Date('2026-11-01T15:00:00Z');
@@ -12,6 +13,7 @@ const config: PricingConfig = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
 function member(id: string, status: AccountMember['status'] = 'active'): AccountMember {
@@ -61,8 +63,8 @@ describe('member summary', () => {
   it('counts active members by standing and lists their ids', async () => {
     const { service } = setup(
       [member('paid'), member('free'), member('debtor'), member('gone')],
-      // "free" has no discipline, so nothing is owed; "debtor" owes September to November; "gone" owes five months.
-      [membership('paid', '2026-11-01'), membership('debtor', '2026-09-01'), membership('gone', '2026-07-01')],
+      // "free" has no discipline, so nothing is owed; "debtor" owes October (due) and November (not due yet); "gone" owes July to October (due) and November.
+      [membership('paid', '2026-11-01'), membership('debtor', '2026-10-01'), membership('gone', '2026-07-01')],
       [paidNovember('paid')],
     );
     expect(await service.summary()).toEqual({
@@ -73,6 +75,13 @@ describe('member summary', () => {
       overdue: 1,
       ids: { upToDate: ['paid', 'free'], debtors: ['debtor'], overdue: ['gone'] },
     });
+  });
+
+  it('keeps a member whose only unpaid month is the current one up to date, and reads the threshold', async () => {
+    const { service, ports } = setup([member('new'), member('late')], [membership('new', '2026-11-01'), membership('late', '2026-09-01')]);
+    expect(await service.summary()).toMatchObject({ upToDate: 1, overdue: 1, ids: { upToDate: ['new'], overdue: ['late'] } });
+    ports.pricing.get.mockResolvedValue({ ...config, deregistrationThreshold: 3 });
+    expect(await service.summary()).toMatchObject({ upToDate: 1, debtors: 1, overdue: 0, ids: { debtors: ['late'] } });
   });
 
   it('counts inactive members apart and leaves them out of every standing group', async () => {

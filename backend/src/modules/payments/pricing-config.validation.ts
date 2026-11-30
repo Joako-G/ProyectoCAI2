@@ -39,6 +39,11 @@ export function parseSurchargeTiers(body: unknown): SurchargeTier[] {
   });
 }
 
+/** Body of PUT /deregistration-threshold: `{ months }`. */
+export function parseDeregistrationThreshold(body: unknown): number {
+  return asRecord(body, 'body').months as number;
+}
+
 export function parseProrationRule(body: unknown): ProrationRule {
   const rule = asRecord(body, 'prorationRule');
   return { afterDay: rule.afterDay as number, activityPercent: rule.activityPercent as number };

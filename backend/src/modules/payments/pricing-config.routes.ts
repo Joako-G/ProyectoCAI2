@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Authenticator } from '../auth/auth.session.js';
 import type { PricingConfigService } from './pricing-config.service.js';
 import {
+  parseDeregistrationThreshold,
   parseNewTariff,
   parseProrationRule,
   parseSurchargeTiers,
@@ -36,6 +37,11 @@ export function createPricingConfigRouter(service: PricingConfigService, authent
 
   router.put('/proration-rule', async (request, response) => {
     response.json(await service.replaceProrationRule(parseProrationRule(request.body), authenticate(request)!.id));
+  });
+
+  router.put('/deregistration-threshold', async (request, response) => {
+    const months = await service.replaceDeregistrationThreshold(parseDeregistrationThreshold(request.body), authenticate(request)!.id);
+    response.json({ months });
   });
 
   return router;

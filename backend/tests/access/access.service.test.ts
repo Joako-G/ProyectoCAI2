@@ -4,6 +4,7 @@ import type { Membership } from '../../src/modules/memberships/membership.types.
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
+import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
 
 /** 2026-11-01 in the club time zone: November is the current month. */
 const TODAY = new Date('2026-11-01T15:00:00Z');
@@ -11,6 +12,7 @@ const defaultConfig: PricingConfig = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
 function member(id: string, dni: string, overrides: Partial<AccessMember> = {}): AccessMember {
@@ -89,7 +91,7 @@ describe('access check due date', () => {
   });
 
   it('gives no due date to a debtor', async () => {
-    const { service } = setup([member('one', '30111222')], [membership('one', '2026-11-01')]);
+    const { service } = setup([member('one', '30111222')], [membership('one', '2026-10-01', '2026-10-31')]);
     expect((await service.check('30111222')).member).not.toHaveProperty('dueDate');
   });
 });
@@ -104,18 +106,37 @@ describe('access check', () => {
     });
   });
 
-  it('lets a member owing one month in with a warning (yellow)', async () => {
-    const { service } = setup([member('one', '30111222')], [membership('one', '2026-11-01')]);
+  it('lets a member owing one due month in with a warning (yellow)', async () => {
+    const { service } = setup([member('one', '30111222')], [membership('one', '2026-10-01', '2026-10-31')]);
     expect(await service.check('30111222')).toEqual({
       result: 'yellow',
       reason: 'debtor',
-      member: { memberNumber: 'N-one', name: 'one Prueba', unpaidPeriodCount: 1, debtSince: '2026-11' },
+      member: { memberNumber: 'N-one', name: 'one Prueba', unpaidPeriodCount: 1, debtSince: '2026-10' },
     });
   });
 
-  it('still lets a member owing three months in (yellow)', async () => {
-    const { service } = setup([member('three', '30111222')], [membership('three', '2026-09-01')]);
-    expect(await service.check('30111222')).toMatchObject({ result: 'yellow', reason: 'debtor', member: { unpaidPeriodCount: 3, debtSince: '2026-09' } });
+  it('still lets in a member with one due month and the current month not yet due (yellow)', async () => {
+    const { service } = setup([member('two', '30111222')], [membership('two', '2026-10-01')]);
+    expect(await service.check('30111222')).toMatchObject({ result: 'yellow', reason: 'debtor', member: { unpaidPeriodCount: 2, debtSince: '2026-10' } });
+  });
+
+  it('keeps a member with two due months out (red)', async () => {
+    const { service } = setup([member('two', '30111222')], [membership('two', '2026-09-01')]);
+    expect(await service.check('30111222')).toMatchObject({ result: 'red', reason: 'deregistered', member: { unpaidPeriodCount: 3, debtSince: '2026-09' } });
+  });
+
+  it('lets a member whose only unpaid month is the current one in as up to date, with no dates', async () => {
+    const { service } = setup([member('new', '30111222')], [membership('new', '2026-11-01')]);
+    const answer = await service.check('30111222');
+    expect(answer).toMatchObject({ result: 'green', reason: 'up_to_date', member: { unpaidPeriodCount: 1 } });
+    expect(answer.member).not.toHaveProperty('paidThrough');
+    expect(answer.member).not.toHaveProperty('dueDate');
+  });
+
+  it('reads the deregistration threshold from the pricing configuration', async () => {
+    const lenient = { ...defaultConfig, deregistrationThreshold: 3 };
+    const { service } = setup([member('two', '30111222')], [membership('two', '2026-09-01')], [], lenient);
+    expect(await service.check('30111222')).toMatchObject({ result: 'yellow', reason: 'debtor' });
   });
 
   it('reports paid through the next month for a member who paid two months ahead', async () => {

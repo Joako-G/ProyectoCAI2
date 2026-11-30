@@ -1,6 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createDeregistrationService } from '../../src/modules/payments/deregistration.service.js';
+import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
 import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
@@ -34,7 +36,7 @@ export function membership(disciplineId: string, startDate: string, endDate?: st
 }
 
 export async function createTestContext(
-  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[] } = {},
+  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[]; withDeregistrations?: boolean } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'payments-'));
   const file = join(dir, 'payments.json');
@@ -42,9 +44,21 @@ export async function createTestContext(
   const members = options.members ?? [{ id: MEMBER_ID, status: 'active' as const }];
   const memberships = options.memberships ?? [membership('basket', '2026-01-01')];
   const now = options.now ?? (() => TODAY);
-  const pricing = createPricingConfigService({ audit: noAudit, repository: createJsonPricingConfigRepository(pricingFile), now });
   const repository = createJsonPaymentRepository(file);
+  const pricing = createPricingConfigService({ audit: noAudit, repository: createJsonPricingConfigRepository(pricingFile), now });
+  // Opt-in: without it a member's standing is derived, as before the debt was frozen.
+  const deregistrations = options.withDeregistrations
+    ? createDeregistrationService({
+        repository: createJsonDeregistrationRepository(join(dir, 'deregistrations.json')),
+        members: { list: async () => members },
+        memberships: { list: async () => memberships },
+        payments: repository,
+        pricing,
+        now,
+      })
+    : undefined;
   const service = createPaymentService({
+    ...(deregistrations ? { deregistrations } : {}),
     audit: noAudit,
     repository,
     now,
@@ -58,7 +72,7 @@ export async function createTestContext(
     },
     memberships: { list: async ({ memberId }) => memberships.filter((entry) => entry.memberId === memberId) },
   });
-  return { service, repository, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, deregistrations, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 export function trackContexts() {

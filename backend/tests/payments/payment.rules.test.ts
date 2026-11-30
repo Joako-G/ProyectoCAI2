@@ -46,13 +46,17 @@ describe('enrollment is charged only to a new member', () => {
     expect(payment.lines.map((line) => line.kind)).toContain('enrollment');
   });
 
-  it('charges it again to a deregistered member (more than 3 unpaid months)', async () => {
-    const { service } = await contexts.create();
+  it('refuses it to a deregistered member who still owes the old months (two or more due unpaid months)', async () => {
+    const { service, repository } = await contexts.create();
     await service.register(MEMBER_ID, { concepts: [enrollment, social('2026-10'), activity('2026-10')], method: 'cash', registration: {} }, ACTOR);
-    expect((await service.account(MEMBER_ID)).standing).toBe('deregistered');
+    const account = await service.account(MEMBER_ID);
+    expect(account.standing).toBe('deregistered');
+    expect(account.enrollmentAvailable).toBe(false);
 
-    const again = await service.register(MEMBER_ID, { concepts: [enrollment], method: 'cash', registration: {} }, ACTOR);
-    expect(again.lines.map((line) => line.kind)).toEqual(['enrollment']);
+    const again = service.register(MEMBER_ID, { concepts: [enrollment], method: 'cash', registration: {} }, ACTOR);
+    await expect(again).rejects.toBeInstanceOf(ConflictError);
+    await expect(again).rejects.toThrow('Pay the previous debt first');
+    expect(await repository.list()).toHaveLength(1);
   });
 
   it('charges it again when the earlier enrollment payment was annulled', async () => {

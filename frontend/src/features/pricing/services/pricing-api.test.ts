@@ -6,6 +6,7 @@ import {
   addTariff,
   deleteTariff,
   fetchPricing,
+  replaceDeregistrationThreshold,
   replaceProrationRule,
   replaceSurchargeTiers,
   replaceTariff,
@@ -61,6 +62,12 @@ describe('pricing api', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(rule));
     await replaceProrationRule(rule);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/pricing/proration-rule', jsonInit('PUT', rule));
+  });
+
+  it('replaces the deregistration threshold with PUT of its months', async () => {
+    const fetchMock = stubFetch(jsonResponse({ months: 3 }));
+    await expect(replaceDeregistrationThreshold(3)).resolves.toBe(3);
+    expect(fetchMock).toHaveBeenCalledWith('/api/pricing/deregistration-threshold', jsonInit('PUT', { months: 3 }));
   });
 
   it('maps the backend error contract to an ApiError with status, code and field errors', async () => {

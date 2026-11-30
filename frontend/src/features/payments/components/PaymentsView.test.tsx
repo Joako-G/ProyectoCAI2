@@ -195,6 +195,60 @@ describe('PaymentsView account states', () => {
     expect(within(formRegion()).getByRole('checkbox', { name: 'Reposición de carnet' })).toBeInTheDocument();
   });
 
+  it('tells a deregistered member who still owes to pay the old debt first, with the re-registration disabled', async () => {
+    stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'deregistered', enrollmentAvailable: false })),
+    });
+    await openMember();
+
+    await screen.findByRole('region', { name: 'Registrar cobro' });
+    expect(within(formRegion()).getByText('Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse.')).toBeInTheDocument();
+    expect(within(formRegion()).getByRole('checkbox', { name: 'Inscripción (socio nuevo)' })).toBeDisabled();
+  });
+
+  it('does not show the old-debt message to a member who is not deregistered or may enroll', async () => {
+    stubApi({ [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'debtor', enrollmentAvailable: false })) });
+    await openMember();
+    await screen.findByRole('region', { name: 'Registrar cobro' });
+    expect(within(formRegion()).queryByText(/Primero debe pagar la deuda anterior/)).not.toBeInTheDocument();
+  });
+
+  it('re-registers a deregistered member whose debt is paid as a first-time member, with the offered month', async () => {
+    const reregistration = {
+      period: '2026-11',
+      concepts: [{ kind: 'socialFee' as const, period: '2026-11' }, { kind: 'activityFee' as const, period: '2026-11', disciplineId: 'disc-1' }],
+    };
+    const fetchMock = stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'deregistered', unpaidPeriodCount: 0, owed: [], enrollmentAvailable: true, reregistration })),
+    });
+    const user = await openMember();
+
+    const form = within(await screen.findByRole('region', { name: 'Registrar cobro' }));
+    expect(form.queryByText(/Primero debe pagar la deuda anterior/)).not.toBeInTheDocument();
+    expect(form.getByRole('checkbox', { name: 'Inscripción (socio nuevo)' })).toBeChecked();
+    expect(form.getByRole('checkbox', { name: 'Cuota social 11/2026' })).toBeChecked();
+    await user.click(form.getByRole('button', { name: 'Calcular total' }));
+    await screen.findByRole('table', { name: 'Detalle del cobro' });
+    expect(bodyOf(fetchMock, 'POST /api/payments/preview')).toEqual({
+      memberId: 'member-1',
+      concepts: [...reregistration.concepts, { kind: 'enrollment' }],
+      registration: {},
+    });
+  });
+
+  it('shows the server explanation when the re-registration is refused anyway', async () => {
+    stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'up_to_date', unpaidPeriodCount: 0, owed: [], enrollmentAvailable: true })),
+      'POST /api/payments/preview': failure(409, 'Pay the previous debt first: a deregistered member must settle the old months before registering again'),
+    });
+    const user = await openMember();
+    await screen.findByRole('region', { name: 'Registrar cobro' });
+    await user.click(within(formRegion()).getByRole('checkbox', { name: 'Inscripción (socio nuevo)' }));
+    await user.click(within(formRegion()).getByRole('button', { name: 'Calcular total' }));
+
+    expect(await within(formRegion()).findByRole('alert')).toHaveTextContent('Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse.');
+  });
+
   it('offers next month as an unselected advance only when the server sends it', async () => {
     const advance = {
       period: '2026-11',

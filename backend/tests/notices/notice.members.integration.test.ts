@@ -15,7 +15,7 @@ describe('notices read the stored member', () => {
       members,
       memberships: { list: async () => [{ id: 'ms', memberId: created.id, disciplineId: BASKET, startDate: '2026-08-01', status: 'active', createdAt: '', updatedAt: '' }] },
       payments: { list: async () => [] },
-      pricing: { get: async () => ({ tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE }) },
+      pricing: { get: async () => ({ tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold: 2 }) },
       disciplines: { findByIds: async () => [] },
       sender: createWaMeSender(),
       now: () => new Date('2026-11-01T15:00:00Z'),

@@ -85,6 +85,9 @@ export function newRequestId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** Shown to a deregistered member who still owes: the old debt comes before registering again. */
+export const DEREGISTERED_DEBT_MESSAGE = 'Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse.';
+
 /** Spanish copy for a failed preview, payment or annulment. */
 export function describePaymentError(error: unknown): string {
   if (!(error instanceof ApiError)) return NETWORK_ERROR_MESSAGE;
@@ -94,6 +97,8 @@ export function describePaymentError(error: unknown): string {
     // The English phrases come from ConflictError messages in backend/src/modules/payments/payment.service.ts;
     // an unknown one falls back to the generic copy below.
     if (/^Already paid/.test(message)) return 'Alguno de los conceptos ya está pagado. La cuenta se actualizó con los datos del servidor.';
+    if (/^Pay the previous debt first/.test(message)) return DEREGISTERED_DEBT_MESSAGE;
+    if (/re-registration payment cannot be annulled/.test(message)) return 'El pago de una reinscripción no se puede anular.';
     if (/Inactive members/.test(message)) return 'El socio está dado de baja y no puede registrar pagos.';
     if (/already annulled/.test(message)) return 'El pago ya estaba anulado.';
     if (/No tariffs/.test(message)) return 'No hay tarifas configuradas. Avise a la jefatura de secretaría.';

@@ -1,12 +1,13 @@
 import { usePricingConfig } from '../hooks/usePricingConfig';
-import { addTariff, deleteTariff, replaceProrationRule, replaceSurchargeTiers, replaceTariff } from '../services/pricing-api';
+import { addTariff, deleteTariff, replaceDeregistrationThreshold, replaceProrationRule, replaceSurchargeTiers, replaceTariff } from '../services/pricing-api';
 import { isAmbiguousWriteFailure } from '../utils/pricing-format';
 import { currentMonth } from '../utils/pricing-validation';
+import { DeregistrationSection } from './DeregistrationSection';
 import { ProrationSection } from './ProrationSection';
 import { SurchargeTiersSection } from './SurchargeTiersSection';
 import { TariffsSection } from './TariffsSection';
 
-/** Container of the pricing feature (RF-23): tariff history, surcharge tiers and proration rule. */
+/** Container of the pricing feature (RF-23): tariff history, surcharge tiers, proration rule and deregistration threshold. */
 export function PricingView({ canWrite }: { canWrite: boolean }) {
   const { state, stale, reload, refresh } = usePricingConfig();
 
@@ -33,7 +34,7 @@ export function PricingView({ canWrite }: { canWrite: boolean }) {
     );
   }
 
-  const { tariffs, surchargeTiers, prorationRule } = state.config;
+  const { tariffs, surchargeTiers, prorationRule, deregistrationThreshold } = state.config;
   return (
     <div className="pricing-view">
       {stale ? (
@@ -57,6 +58,7 @@ export function PricingView({ canWrite }: { canWrite: boolean }) {
       />
       <SurchargeTiersSection tiers={surchargeTiers} canWrite={canWrite} onSave={(tiers) => writeAndRefresh(replaceSurchargeTiers(tiers))} />
       <ProrationSection rule={prorationRule} canWrite={canWrite} onSave={(rule) => writeAndRefresh(replaceProrationRule(rule))} />
+      <DeregistrationSection months={deregistrationThreshold} canWrite={canWrite} onSave={(months) => writeAndRefresh(replaceDeregistrationThreshold(months))} />
     </div>
   );
 }

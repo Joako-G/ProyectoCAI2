@@ -140,6 +140,10 @@ export function lastDayWithoutSurcharge(tiers: readonly SurchargeTier[], period:
   return `${period}-${String(day).padStart(2, '0')}`;
 }
 
+export function assertDeregistrationThreshold(value: number): void {
+  if (!Number.isSafeInteger(value) || value < 1) fail('months', 'Must be a whole number of months, at least 1');
+}
+
 export function assertProrationRule(rule: ProrationRule): void {
   assertDay(rule.afterDay, 'afterDay');
   if (!Number.isInteger(rule.activityPercent) || rule.activityPercent < 0 || rule.activityPercent > 100) {

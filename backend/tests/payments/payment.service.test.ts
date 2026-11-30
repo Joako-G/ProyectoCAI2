@@ -202,21 +202,56 @@ describe('getReceipt and history', () => {
 });
 
 describe('account', () => {
-  it('goes from debtor to deregistered with four unpaid months and back to up to date after paying', async () => {
+  it('goes from debtor to deregistered with two due unpaid months and back to up to date after paying', async () => {
     const { service, memberships } = await contexts.create();
+    // Day 5: October is owed and payable but not yet due, so it does not count against the standing.
     memberships.splice(0, memberships.length, membership('basket', '2026-10-01'));
     const owedNow = await service.account(MEMBER_ID);
-    expect(owedNow.standing).toBe('debtor');
+    expect(owedNow.standing).toBe('up_to_date');
     expect(owedNow.unpaidPeriodCount).toBe(1);
+    expect(owedNow.owed.map((entry) => entry.period)).toEqual(['2026-10']);
 
-    memberships.splice(0, memberships.length, membership('basket', '2026-07-01'));
+    memberships.splice(0, memberships.length, membership('basket', '2026-09-01'));
+    expect((await service.account(MEMBER_ID)).standing).toBe('debtor');
+
+    memberships.splice(0, memberships.length, membership('basket', '2026-08-01'));
     expect((await service.account(MEMBER_ID)).standing).toBe('deregistered');
 
-    for (const period of ['2026-07', '2026-08', '2026-09', '2026-10']) {
+    for (const period of ['2026-08', '2026-09', '2026-10']) {
       await service.register(MEMBER_ID, { concepts: [social(period), activity(period)], method: 'cash' }, ACTOR);
     }
     const settled = await service.account(MEMBER_ID);
     expect(settled).toMatchObject({ standing: 'up_to_date', unpaidPeriodCount: 0, owed: [] });
+  });
+
+  it('counts the current month only from the day after the surcharge-free tier', async () => {
+    const day = (value: number) => () => new Date(`2026-10-${String(value).padStart(2, '0')}T15:00:00Z`);
+    const onlyOctober = [membership('basket', '2026-10-01')];
+    const lastFree = await contexts.create({ memberships: onlyOctober, now: day(10) });
+    expect((await lastFree.service.account(MEMBER_ID)).standing).toBe('up_to_date');
+    const due = await contexts.create({ memberships: onlyOctober, now: day(11) });
+    expect((await due.service.account(MEMBER_ID)).standing).toBe('debtor');
+
+    const missedSeptember = [membership('basket', '2026-09-01')];
+    const early = await contexts.create({ memberships: missedSeptember, now: day(10) });
+    expect((await early.service.account(MEMBER_ID)).standing).toBe('debtor');
+    const late = await contexts.create({ memberships: missedSeptember, now: day(11) });
+    expect((await late.service.account(MEMBER_ID)).standing).toBe('deregistered');
+  });
+
+  it('reads the threshold from the pricing configuration', async () => {
+    const { service, pricing } = await contexts.create({ memberships: [membership('basket', '2026-08-01')] });
+    expect((await service.account(MEMBER_ID)).standing).toBe('deregistered');
+    await pricing.replaceDeregistrationThreshold(3, 'user-test');
+    expect((await service.account(MEMBER_ID)).standing).toBe('debtor');
+  });
+
+  it('does not offer the next month while the current one is still unpaid', async () => {
+    const { service } = await contexts.create({ memberships: [membership('basket', '2026-10-01')] });
+    expect((await service.account(MEMBER_ID)).advance).toBeUndefined();
+    await expect(
+      service.register(MEMBER_ID, { concepts: [social('2026-11')], method: 'cash' }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('restores the owed concepts when a payment is annulled', async () => {
@@ -230,7 +265,8 @@ describe('account', () => {
     expect((await service.account(MEMBER_ID)).standing).toBe('up_to_date');
     await service.annul(payment.id, 'Mistake', 'user-head');
     const after = await service.account(MEMBER_ID);
-    expect(after.standing).toBe('debtor');
+    // October is owed again, but on day 5 it is not due yet, so the member is not a debtor.
+    expect(after.standing).toBe('up_to_date');
     expect(after.owed[0]!.concepts).toHaveLength(2);
   });
 
@@ -326,7 +362,7 @@ describe('account without tariffs', () => {
       repository,
       members: { getById: async () => members[0]! },
       memberships: { list: async () => memberships },
-      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, activityPercent: 50 } }) },
+      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, activityPercent: 50 }, deregistrationThreshold: 2 }) },
     });
     await expect(service.account(MEMBER_ID)).rejects.toBeInstanceOf(ConflictError);
   });

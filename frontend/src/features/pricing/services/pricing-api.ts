@@ -28,6 +28,12 @@ export function replaceSurchargeTiers(tiers: SurchargeTier[]): Promise<Surcharge
   return request<SurchargeTier[]>(`${BASE}/surcharge-tiers`, sendJson('PUT', tiers));
 }
 
+/** Saves the threshold and returns the months the server stored. */
+export async function replaceDeregistrationThreshold(months: number): Promise<number> {
+  const stored = await request<{ months: number }>(`${BASE}/deregistration-threshold`, sendJson('PUT', { months }));
+  return stored.months;
+}
+
 export function replaceProrationRule(rule: ProrationRule): Promise<ProrationRule> {
   return request<ProrationRule>(`${BASE}/proration-rule`, sendJson('PUT', rule));
 }

@@ -3,6 +3,7 @@ import { accountStanding, owedConcepts } from '../../src/modules/payments/accoun
 import type { ChargeLine } from '../../src/modules/payments/charge.types.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
+import { DEFAULT_SURCHARGE_TIERS } from '../../src/modules/payments/pricing.js';
 
 const ACTIVE = { id: 'm1', status: 'active' as const };
 
@@ -148,16 +149,27 @@ describe('accountStanding', () => {
       period: `2026-0${index + 1}`,
       concepts: [{ kind: 'socialFee' as const, period: `2026-0${index + 1}` }],
     }));
+  const month = (period: string) => ({ period, concepts: [{ kind: 'socialFee' as const, period }] });
+  const rules = { surchargeTiers: DEFAULT_SURCHARGE_TIERS, deregistrationThreshold: 2 };
+  // Mid-December: every month of the helper above is past, so each one counts.
+  const AFTER = '2026-12-15';
 
-  it('moves from up to date to debtor to deregistered at the fourth unpaid month', () => {
-    expect(accountStanding(unpaidMonths(0))).toBe('up_to_date');
-    expect(accountStanding(unpaidMonths(1))).toBe('debtor');
-    expect(accountStanding(unpaidMonths(3))).toBe('debtor');
-    expect(accountStanding(unpaidMonths(4))).toBe('deregistered');
+  it('moves from up to date to debtor to deregistered at the second unpaid month', () => {
+    expect(accountStanding(unpaidMonths(0), AFTER, rules)).toBe('up_to_date');
+    expect(accountStanding(unpaidMonths(1), AFTER, rules)).toBe('debtor');
+    expect(accountStanding(unpaidMonths(2), AFTER, rules)).toBe('deregistered');
+    expect(accountStanding(unpaidMonths(4), AFTER, rules)).toBe('deregistered');
+  });
+
+  it('reads the threshold from the configuration', () => {
+    const three = { ...rules, deregistrationThreshold: 3 };
+    expect(accountStanding(unpaidMonths(2), AFTER, three)).toBe('debtor');
+    expect(accountStanding(unpaidMonths(3), AFTER, three)).toBe('deregistered');
+    expect(accountStanding(unpaidMonths(1), AFTER, { ...rules, deregistrationThreshold: 1 })).toBe('deregistered');
   });
 
   it('counts a month once however many concepts it holds', () => {
-    const month = {
+    const several = {
       period: '2026-01',
       concepts: [
         { kind: 'socialFee' as const, period: '2026-01' },
@@ -165,6 +177,43 @@ describe('accountStanding', () => {
         { kind: 'activityFee' as const, period: '2026-01', disciplineId: 'b' },
       ],
     };
-    expect(accountStanding([month])).toBe('debtor');
+    expect(accountStanding([several], AFTER, rules)).toBe('debtor');
+  });
+
+  describe('a month counts only once it is due', () => {
+    it('ignores the current month through the last surcharge-free day and counts it from the next', () => {
+      expect(accountStanding([month('2026-10')], '2026-10-01', rules)).toBe('up_to_date');
+      expect(accountStanding([month('2026-10')], '2026-10-10', rules)).toBe('up_to_date');
+      expect(accountStanding([month('2026-10')], '2026-10-11', rules)).toBe('debtor');
+    });
+
+    it('keeps a missed past month as debtor, and deregisters when the current month falls due too', () => {
+      const owed = [month('2026-09'), month('2026-10')];
+      expect(accountStanding(owed, '2026-10-01', rules)).toBe('debtor');
+      expect(accountStanding(owed, '2026-10-10', rules)).toBe('debtor');
+      expect(accountStanding(owed, '2026-10-11', rules)).toBe('deregistered');
+    });
+
+    it('never counts a future month', () => {
+      expect(accountStanding([month('2026-11')], '2026-10-25', rules)).toBe('up_to_date');
+      expect(accountStanding([month('2026-09'), month('2026-11')], '2026-10-25', rules)).toBe('debtor');
+    });
+
+    it('derives the due day from the configured free tier', () => {
+      const shorter = { ...rules, surchargeTiers: [{ fromDay: 1, amount: 0 }, { fromDay: 6, amount: 1_000 }] };
+      expect(accountStanding([month('2026-10')], '2026-10-05', shorter)).toBe('up_to_date');
+      expect(accountStanding([month('2026-10')], '2026-10-06', shorter)).toBe('debtor');
+    });
+
+    it('falls back to day 10 when no tier is free of surcharge', () => {
+      const none = { ...rules, surchargeTiers: [{ fromDay: 1, amount: 500 }] };
+      expect(accountStanding([month('2026-10')], '2026-10-10', none)).toBe('up_to_date');
+      expect(accountStanding([month('2026-10')], '2026-10-11', none)).toBe('debtor');
+    });
+
+    it('never makes the current month due when the free tier has no end', () => {
+      const free = { ...rules, surchargeTiers: [{ fromDay: 1, amount: 0 }] };
+      expect(accountStanding([month('2026-10')], '2026-10-31', free)).toBe('up_to_date');
+    });
   });
 });

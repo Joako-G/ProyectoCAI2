@@ -2,10 +2,12 @@ import { createJsonStore } from '../../database/json-store.js';
 import { ValidationError } from '../../shared/errors.js';
 import type { PricingConfigRepository } from './pricing-config.repository.js';
 import type { PricingConfig } from './pricing-config.types.js';
+import { DEFAULT_DEREGISTRATION_THRESHOLD } from './standing.js';
 import {
   DEFAULT_PRORATION_RULE,
   DEFAULT_SURCHARGE_TIERS,
   DEFAULT_TARIFF,
+  assertDeregistrationThreshold,
   assertProrationRule,
   assertSurchargeTiers,
   assertTariffs,
@@ -16,6 +18,7 @@ function defaultConfig(): PricingConfig {
     tariffs: [DEFAULT_TARIFF],
     surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
     prorationRule: DEFAULT_PRORATION_RULE,
+    deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
   };
 }
 
@@ -37,11 +40,16 @@ export function createJsonPricingConfigRepository(filePath: string): PricingConf
     if (!Array.isArray(surchargeTiers)) return reject('surchargeTiers must be an array');
     if (!isRecord(prorationRule)) return reject('prorationRule must be an object');
     if (!tariffs.every(isRecord) || !surchargeTiers.every(isRecord)) return reject('tariffs and tiers must be objects');
-    const config = value as unknown as PricingConfig;
+    // A file written before the threshold existed keeps loading: the default applies until someone saves one.
+    const config = {
+      ...(value as unknown as PricingConfig),
+      deregistrationThreshold: value.deregistrationThreshold ?? DEFAULT_DEREGISTRATION_THRESHOLD,
+    } as PricingConfig;
     try {
       assertTariffs(config.tariffs);
       assertSurchargeTiers(config.surchargeTiers);
       assertProrationRule(config.prorationRule);
+      assertDeregistrationThreshold(config.deregistrationThreshold);
     } catch (error) {
       if (error instanceof ValidationError) return reject(Object.values(error.fieldErrors).join('; '));
       throw error;

@@ -1,13 +1,15 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
+import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
 import {
   DEFAULT_PRORATION_RULE,
   DEFAULT_SURCHARGE_TIERS,
   DEFAULT_TARIFF,
 } from '../../src/modules/payments/pricing.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { createTestContext, tariffFrom } from './pricing-config.helpers.js';
+import { TODAY, createTestContext, tariffFrom } from './pricing-config.helpers.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -25,9 +27,14 @@ const DEFAULT_CONFIG = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: DEFAULT_SURCHARGE_TIERS,
   prorationRule: DEFAULT_PRORATION_RULE,
+  deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
 describe('pricing configuration: defaults', () => {
+  it('defaults the deregistration threshold to 2', () => {
+    expect(DEFAULT_DEREGISTRATION_THRESHOLD).toBe(2);
+  });
+
   it('returns the default configuration when the file is missing, without creating it', async () => {
     const { service, file } = await setup();
     expect(await service.get()).toEqual(DEFAULT_CONFIG);
@@ -211,6 +218,50 @@ describe('pricing configuration: surcharge tiers and proration rule', () => {
   });
 });
 
+describe('pricing configuration: deregistration threshold', () => {
+  it('replaces the threshold and returns the stored value', async () => {
+    const { service } = await setup();
+    expect(await service.replaceDeregistrationThreshold(3, 'user-test')).toBe(3);
+    expect((await service.get()).deregistrationThreshold).toBe(3);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, '2', null, undefined])('rejects the threshold %j and writes nothing', async (value) => {
+    const { service, file } = await setup();
+    await expect(service.replaceDeregistrationThreshold(value as number, 'user-test')).rejects.toBeInstanceOf(ValidationError);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('audits the change as an update of the threshold', async () => {
+    const context = await setup();
+    const record = vi.fn(async () => undefined);
+    const service = createPricingConfigService({ repository: context.repository, audit: { record }, now: () => TODAY });
+    await service.replaceDeregistrationThreshold(4, 'user-test');
+    expect(record).toHaveBeenCalledWith({
+      actorId: 'user-test',
+      action: 'update',
+      entityType: 'deregistration_threshold',
+      entityId: 'deregistration_threshold',
+      changedFields: ['deregistrationThreshold'],
+    });
+  });
+
+  it('loads a stored file that predates the threshold as 2 without rewriting it', async () => {
+    const { service, file } = await setup();
+    const legacy = JSON.stringify({ tariffs: [DEFAULT_TARIFF], surchargeTiers: DEFAULT_SURCHARGE_TIERS, prorationRule: DEFAULT_PRORATION_RULE });
+    await writeFile(file, legacy);
+    expect((await service.get()).deregistrationThreshold).toBe(2);
+    expect(await readFile(file, 'utf8')).toBe(legacy);
+  });
+
+  it('refuses a stored file with an invalid threshold and leaves it untouched', async () => {
+    const { service, file } = await setup();
+    const content = JSON.stringify({ ...DEFAULT_CONFIG, deregistrationThreshold: 0 });
+    await writeFile(file, content);
+    await expect(service.get()).rejects.toThrow();
+    expect(await readFile(file, 'utf8')).toBe(content);
+  });
+});
+
 describe('pricing configuration: resolveForPeriod', () => {
   it('picks the tariff in force on each side of a price change, with tiers and rule', async () => {
     const { service } = await setup();
@@ -245,6 +296,7 @@ describe('pricing configuration: file integrity', () => {
     ['duplicate tariff dates', JSON.stringify({ ...DEFAULT_CONFIG, tariffs: [DEFAULT_TARIFF, DEFAULT_TARIFF] })],
     ['invalid tiers', JSON.stringify({ ...DEFAULT_CONFIG, surchargeTiers: [{ fromDay: 5, amount: 0 }] })],
     ['a missing proration rule', JSON.stringify({ tariffs: [DEFAULT_TARIFF], surchargeTiers: DEFAULT_SURCHARGE_TIERS })],
+    ['a non-integer threshold', JSON.stringify({ ...DEFAULT_CONFIG, deregistrationThreshold: 1.5 })],
   ])('refuses a file with %s and leaves it untouched', async (_label, content) => {
     const { service, file } = await setup();
     await writeFile(file, content);
