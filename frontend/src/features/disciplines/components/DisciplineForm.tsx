@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { digitsOnly, moneyChars, MONEY_INPUT_MAX_LENGTH } from '../../../utils/input-limits';
 import type { FieldErrors } from '../../members/utils/member-validation';
 import type { DisciplineInput, TeacherOption } from '../types/discipline';
 import { validateDisciplineForm, type DisciplineFormValues } from '../utils/discipline-validation';
@@ -45,6 +46,53 @@ function NameField({ value, error, onChange }: NameFieldProps) {
         aria-describedby={error ? errorId : undefined}
         onChange={onChange}
       />
+      {error ? (
+        <p id={errorId} className="form-field__error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface TextFieldProps {
+  name: string;
+  label: string;
+  value: string;
+  hint?: string;
+  error?: string;
+  maxLength: number;
+  onChange: (value: string) => void;
+}
+
+/** A numeric text field: the caller cleans what is typed, so the value never holds anything but its characters. */
+function NumberField({ name, label, value, hint, error, maxLength, onChange }: TextFieldProps) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint ? hintId : undefined, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="form-field">
+      <label htmlFor={id} className="form-field__label">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={maxLength}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {hint ? (
+        <p id={hintId} className="member-form__hint">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} className="form-field__error">
           {error}
@@ -111,6 +159,16 @@ export function DisciplineForm({
   function selectLead(id: string) {
     setValues((current) => ({ ...current, leadId: id }));
     clearErrors('leadTeacher');
+  }
+
+  function handleTrialPriceChange(value: string) {
+    setValues((current) => ({ ...current, trialClassPrice: moneyChars(value) }));
+    clearErrors('trialClassPrice');
+  }
+
+  function handleTrialLimitChange(value: string) {
+    setValues((current) => ({ ...current, trialClassLimit: digitsOnly(value, 2) }));
+    clearErrors('trialClassLimit');
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -196,6 +254,27 @@ export function DisciplineForm({
           </p>
         ) : null}
       </fieldset>
+
+      <div className="discipline-form__step">
+        <p className="discipline-form__step-title"><span className="discipline-form__step-number" aria-hidden="true">3</span>Clase de prueba</p>
+        <NumberField
+          name="trialClassPrice"
+          label="Precio de la clase de prueba"
+          value={values.trialClassPrice}
+          hint="Sin precio no se pueden cobrar clases de prueba de esta disciplina."
+          error={errors.trialClassPrice}
+          maxLength={MONEY_INPUT_MAX_LENGTH}
+          onChange={handleTrialPriceChange}
+        />
+        <NumberField
+          name="trialClassLimit"
+          label="Clases de prueba por persona"
+          value={values.trialClassLimit}
+          error={errors.trialClassLimit}
+          maxLength={2}
+          onChange={handleTrialLimitChange}
+        />
+      </div>
 
       <div className="member-form__actions discipline-form__actions">
         <button type="submit" className="button button--primary" disabled={saving}>

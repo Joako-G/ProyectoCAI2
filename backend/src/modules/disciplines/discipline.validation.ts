@@ -1,9 +1,13 @@
 import { ValidationError } from '../../shared/errors.js';
+import { MAX_AMOUNT } from '../../shared/limits.js';
 import { foldText } from '../../shared/text.js';
 import type { DisciplineInput } from './discipline.types.js';
 
 export const MAX_NAME_LENGTH = 80;
 export const MAX_TEACHER_NAME_LENGTH = 100;
+export const DEFAULT_TRIAL_CLASS_LIMIT = 2;
+// A person tries a discipline a couple of times before joining; ten is generous without being open-ended.
+export const MAX_TRIAL_CLASS_LIMIT = 10;
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -20,6 +24,10 @@ function validateTeachers(value: unknown): { teachers: string[]; error?: string 
     return { teachers, error: 'Teachers must not be repeated' };
   }
   return { teachers };
+}
+
+function isWholeBetween(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 }
 
 export function validateDisciplineInput(raw: unknown): DisciplineInput {
@@ -39,7 +47,24 @@ export function validateDisciplineInput(raw: unknown): DisciplineInput {
   if (!wanted) errors.leadTeacher = 'Lead teacher is required';
   else if (!leadTeacher && !teachersError) errors.leadTeacher = 'Lead teacher must be one of the teachers';
 
+  // Absent or null means "not configured".
+  const { trialClassPrice, trialClassLimit = DEFAULT_TRIAL_CLASS_LIMIT } = input;
+  const hasPrice = trialClassPrice !== undefined && trialClassPrice !== null;
+  if (hasPrice && !isWholeBetween(trialClassPrice, 1, MAX_AMOUNT)) {
+    errors.trialClassPrice = `Trial class price must be a whole number of pesos between 1 and ${MAX_AMOUNT}`;
+  }
+  if (!isWholeBetween(trialClassLimit, 1, MAX_TRIAL_CLASS_LIMIT)) {
+    errors.trialClassLimit = `Trial class limit must be a whole number between 1 and ${MAX_TRIAL_CLASS_LIMIT}`;
+  }
+
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   const leadTeacherId = text(input.leadTeacherId);
-  return { name, teachers, leadTeacher, ...(leadTeacherId ? { leadTeacherId } : {}) };
+  return {
+    name,
+    teachers,
+    leadTeacher,
+    ...(leadTeacherId ? { leadTeacherId } : {}),
+    ...(hasPrice ? { trialClassPrice: trialClassPrice as number } : {}),
+    trialClassLimit: trialClassLimit as number,
+  };
 }
