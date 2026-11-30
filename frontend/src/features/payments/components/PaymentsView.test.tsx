@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
-import { buildAccount, buildCharge, buildPayment } from '../test/fixtures';
+import { buildAccount, buildCharge, buildPayment, buildTrialClass } from '../test/fixtures';
 import { PaymentsView } from './PaymentsView';
 
 afterEach(() => {
@@ -829,5 +829,59 @@ describe('PaymentsView months without activity', () => {
     });
     await openMember();
     hidden();
+  });
+});
+
+describe('PaymentsView trial classes', () => {
+  const trialApi = {
+    'GET /api/payments/trial-classes': () => jsonResponse([buildTrialClass()]),
+    'GET /api/disciplines': () => jsonResponse([buildDiscipline({ trialClassPrice: 3000 })]),
+  };
+  const trialForm = () => screen.getByRole('region', { name: 'Cobrar clase de prueba' });
+
+  it('opens the charge from the notice of an unknown DNI with that DNI already typed', async () => {
+    stubApi({ 'GET /api/members?search=28123456': () => jsonResponse([]), ...trialApi });
+    const user = userEvent.setup();
+    render(<PaymentsView canCollect canAnnul={false} />);
+    await searchByDni(user, '28123456');
+    await user.click(await screen.findByRole('button', { name: 'Cobrar clase de prueba a este DNI' }));
+
+    expect(screen.getByRole('tab', { name: 'Clases de prueba' })).toHaveAttribute('aria-selected', 'true');
+    expect(await within(trialForm()).findByLabelText('DNI')).toHaveValue('28123456');
+    expect(within(trialForm()).getByLabelText('Nombre')).toHaveValue('');
+  });
+
+  it('offers a member who is found a trial class in another discipline, with the name filled in', async () => {
+    stubApi(trialApi);
+    const user = userEvent.setup();
+    await openMember();
+    await user.click(screen.getByRole('button', { name: 'Cobrar clase de prueba a este socio' }));
+
+    expect(await within(trialForm()).findByLabelText('DNI')).toHaveValue('30123456');
+    expect(within(trialForm()).getByLabelText('Nombre')).toHaveValue('Lucía');
+    expect(within(trialForm()).getByLabelText('Apellido')).toHaveValue('Ríos');
+  });
+
+  it('does not offer to charge a trial class without payments:collect, but still shows the history tab', async () => {
+    stubApi({ 'GET /api/members?search=999': () => jsonResponse([]), ...trialApi });
+    const user = userEvent.setup();
+    render(<PaymentsView canCollect={false} canAnnul={false} />);
+    await searchByDni(user, '999');
+    await screen.findByText('No se encontró ningún socio con ese DNI.');
+    expect(screen.queryByRole('button', { name: 'Cobrar clase de prueba a este DNI' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Clases de prueba' }));
+    expect(await screen.findByText('Nora Díaz')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cobrar clase de prueba' })).not.toBeInTheDocument();
+  });
+
+  it('goes back to the member search keeping what was found', async () => {
+    stubApi(trialApi);
+    const user = userEvent.setup();
+    await openMember();
+    await user.click(screen.getByRole('tab', { name: 'Clases de prueba' }));
+    await user.click(screen.getByRole('tab', { name: 'Cobros a socios' }));
+
+    expect(await screen.findByRole('region', { name: 'Socio' })).toHaveTextContent('Lucía Ríos');
   });
 });

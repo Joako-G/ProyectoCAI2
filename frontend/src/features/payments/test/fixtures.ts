@@ -1,4 +1,5 @@
 import type { Charge, MemberAccount, Payment } from '../types/payment';
+import type { TrialClass } from '../types/trial-class';
 
 /** A debtor owing the social and the Básquet fee for September and October 2026. */
 export function buildAccount(overrides: Partial<MemberAccount> = {}): MemberAccount {
@@ -43,6 +44,28 @@ export function buildPayment(overrides: Partial<Payment> = {}): Payment {
     total: 15000,
     createdBy: 'user-1',
     createdAt: '2026-08-20T15:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** A trial class of Nora Díaz in Básquet, as the server stores it. */
+export function buildTrialClass(overrides: Partial<TrialClass> = {}): TrialClass {
+  return {
+    id: 'trial-1',
+    receiptNumber: 9,
+    requestId: 'request-0001',
+    dni: '28123456',
+    firstName: 'Nora',
+    lastName: 'Díaz',
+    disciplineId: 'disc-1',
+    disciplineName: 'Básquet',
+    teacherId: 'teacher-1',
+    teacherName: 'Marcos Peña',
+    amount: 3000,
+    method: 'cash',
+    date: '2026-10-26',
+    createdBy: 'user-1',
+    createdAt: '2026-10-26T15:00:00.000Z',
     ...overrides,
   };
 }
