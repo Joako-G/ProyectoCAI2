@@ -4,17 +4,16 @@ import { DeskCard } from '../../../components/desk/DeskCard';
 import { formatIsoDate } from '../../members/utils/member-format';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { useArqueo } from '../hooks/useArqueo';
-import { describeVariance } from '../utils/cashcount-format';
+import { describeVariance, formatCloseTime } from '../utils/cashcount-format';
 import { CloseDayForm } from './CloseDayForm';
 import { ClosedDay } from './ClosedDay';
 import { ExpectedTotals } from './ExpectedTotals';
 
-/** Container of the cash count: today's expected totals, the close of the day and the days already closed. */
+/** Container of the cash count: today's expected totals, the close of the day and every close, today's included. */
 export function ArqueoView() {
   const { state, closing, alreadyClosed, reload, close } = useArqueo();
-  const loaded = state.phase === 'loading' || state.phase === 'error' ? undefined : state;
-  const earlier = loaded ? loaded.history.filter((entry) => entry.businessDate !== loaded.preview.businessDate) : [];
-  const pager = usePagination(earlier);
+  const history = state.phase === 'loading' || state.phase === 'error' ? [] : state.history;
+  const pager = usePagination(history);
 
   if (state.phase === 'loading') {
     return <DeskCard label="Arqueo" ariaLabel="Arqueo"><p className="members-page__notice" role="status">Cargando el arqueo…</p></DeskCard>;
@@ -52,14 +51,14 @@ export function ArqueoView() {
         <ExpectedTotals expected={preview.expected} />
       </div>
 
-      {earlier.length > 0 ? (
-        <DeskCard label="Cierres anteriores">
+      {history.length > 0 ? (
+        <DeskCard label="Historial de cierres">
           <div className="desk-card__scroll">
             <table className="members-table members-table--stack">
-              <caption className="visually-hidden">Cierres anteriores</caption>
+              <caption className="visually-hidden">Historial de cierres</caption>
               <thead>
                 <tr className="table-head">
-                  <th scope="col">Fecha</th><th scope="col">Efectivo esperado</th><th scope="col">Efectivo contado</th>
+                  <th scope="col">Fecha</th><th scope="col">Hora</th><th scope="col">Efectivo esperado</th><th scope="col">Efectivo contado</th>
                   <th scope="col">Diferencia</th><th scope="col">Motivo</th>
                 </tr>
               </thead>
@@ -67,6 +66,7 @@ export function ArqueoView() {
                 {pager.pageItems.map((entry) => (
                   <tr key={entry.id}>
                     <td className="members-table__mono" data-label="Fecha">{formatIsoDate(entry.businessDate)}</td>
+                    <td className="members-table__mono" data-label="Hora">{formatCloseTime(entry.closedAt)}</td>
                     <td className="members-table__mono" data-label="Efectivo esperado">{formatPesos(entry.expected.cash)}</td>
                     <td className="members-table__mono" data-label="Efectivo contado">{formatPesos(entry.countedCash)}</td>
                     <td data-label="Diferencia">{describeVariance(entry.variance)}</td>
@@ -76,7 +76,7 @@ export function ArqueoView() {
               </tbody>
             </table>
           </div>
-          <Pagination page={pager.page} pageCount={pager.pageCount} total={pager.total} onPageChange={pager.setPage} label="Paginación de cierres anteriores" />
+          <Pagination page={pager.page} pageCount={pager.pageCount} total={pager.total} onPageChange={pager.setPage} label="Paginación del historial de cierres" />
         </DeskCard>
       ) : null}
     </div>

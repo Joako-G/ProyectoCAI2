@@ -1,9 +1,7 @@
 import { DeskStat } from '../../../components/desk/DeskStat';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import type { CashCount } from '../types/cashcount';
-import { describeVariance, varianceTone } from '../utils/cashcount-format';
-
-const timeFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' });
+import { describeVariance, formatCloseTime, varianceTone } from '../utils/cashcount-format';
 
 /** Presentational: the saved close of the day, read-only. */
 export function ClosedDay({ close }: { close: CashCount }) {
@@ -18,7 +16,7 @@ export function ClosedDay({ close }: { close: CashCount }) {
         <span>Diferencia</span> <strong data-testid="closed-variance">{describeVariance(close.variance)}</strong>
       </p>
       {close.varianceNote ? <p className="desk-note">Motivo: {close.varianceNote}</p> : null}
-      <p className="desk-note">Cerrado a las {timeFormat.format(new Date(close.closedAt))}</p>
+      <p className="desk-note">Cerrado a las {formatCloseTime(close.closedAt)}</p>
     </section>
   );
 }

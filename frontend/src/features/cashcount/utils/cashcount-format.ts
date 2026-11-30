@@ -10,6 +10,14 @@ export function parseCountedCash(text: string): number | null {
   return Number(value);
 }
 
+// The club's clock; mirrors CLUB_TIME_ZONE in backend/src/config/club.ts.
+const closeTime = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Tucuman' });
+
+/** The time a day was closed, on the club's clock, whatever the time zone of the computer showing it. */
+export function formatCloseTime(closedAt: string): string {
+  return closeTime.format(new Date(closedAt));
+}
+
 /** Counted minus expected cash, in words: a shortage when negative, a surplus when positive. */
 export function describeVariance(variance: number): string {
   if (variance === 0) return 'Sin diferencia';

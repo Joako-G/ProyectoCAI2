@@ -47,8 +47,25 @@ describe('ArqueoView: the open day', () => {
     expect(within(methods).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['Efectivo$ 4.000', 'QR$ 500']);
     const concepts = screen.getByRole('table', { name: 'Esperado por concepto' });
     expect(within(concepts).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['Cuotas sociales$ 1.500', 'Cuotas de actividades$ 3.000']);
-    const history = screen.getByRole('table', { name: 'Cierres anteriores' });
-    expect(within(history).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['04/10/2026$ 2.000$ 1.900Faltante de $ 100Vuelto mal dado']);
+    const history = screen.getByRole('table', { name: 'Historial de cierres' });
+    expect(within(history).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['04/10/202618:00$ 2.000$ 1.900Faltante de $ 100Vuelto mal dado']);
+  });
+
+  it('lists the close just made first in the history, with its time in the club time zone', async () => {
+    stubServer();
+    const user = userEvent.setup();
+    render(<ArqueoView />);
+    await user.type(await screen.findByLabelText('Efectivo contado'), '4000');
+    await user.click(screen.getByRole('button', { name: 'Cerrar el día' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmar cierre' }));
+
+    await screen.findByText('El día está cerrado.');
+    expect(screen.getByText('Cerrado a las 18:00')).toBeInTheDocument();
+    const history = screen.getByRole('table', { name: 'Historial de cierres' });
+    expect(within(history).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual([
+      '05/10/202618:00$ 4.000$ 4.000Sin diferencia',
+      '04/10/202618:00$ 2.000$ 1.900Faltante de $ 100Vuelto mal dado',
+    ]);
   });
 
   it('shows the difference as the cash is typed, and asks for a reason only when there is one', async () => {
