@@ -21,36 +21,38 @@ export function MemberTrialClasses({ dni }: { dni: string }) {
 
       {state.phase === 'error' ? <p className="member-card__note member-card__note--error">{state.message}</p> : null}
       {state.phase === 'ready' ? (
-        <table className="members-table members-table--stack">
-          <caption className="visually-hidden">Clases de prueba del socio</caption>
-          <thead>
-            <tr className="table-head">
-              <th scope="col">Fecha</th>
-              <th scope="col">Disciplina</th>
-              <th scope="col">Profesor</th>
-              <th scope="col">Importe</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Recibo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...state.trialClasses].sort((a, b) => b.date.localeCompare(a.date) || b.receiptNumber - a.receiptNumber).map((trialClass) => (
-              <tr key={trialClass.id}>
-                <td className="members-table__mono" data-label="Fecha">{formatIsoDate(trialClass.date)}</td>
-                <td data-label="Disciplina">{trialClass.disciplineName}</td>
-                <td data-label="Profesor">{trialClass.teacherName}</td>
-                <td data-label="Importe">{formatPesos(trialClass.amount)}</td>
-                <td data-label="Estado">
-                  {trialClass.annulment ? 'Anulada' : 'Vigente'}
-                  {trialClass.annulment ? <p className="payments-meta">Motivo: {trialClass.annulment.reason}</p> : null}
-                </td>
-                <td data-label="Recibo">
-                  <ReceiptPdfLink href={trialClassReceiptPdfUrl(trialClass.id)} />
-                </td>
+        <div className="desk-card__scroll">
+          <table className="members-table members-table--stack">
+            <caption className="visually-hidden">Clases de prueba del socio</caption>
+            <thead>
+              <tr className="table-head">
+                <th scope="col">Fecha</th>
+                <th scope="col">Disciplina</th>
+                <th scope="col">Profesor</th>
+                <th scope="col">Importe</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Recibo</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {[...state.trialClasses].sort((a, b) => b.date.localeCompare(a.date) || b.receiptNumber - a.receiptNumber).map((trialClass) => (
+                <tr key={trialClass.id}>
+                  <td className="members-table__mono" data-label="Fecha">{formatIsoDate(trialClass.date)}</td>
+                  <td data-label="Disciplina">{trialClass.disciplineName}</td>
+                  <td data-label="Profesor">{trialClass.teacherName}</td>
+                  <td data-label="Importe">{formatPesos(trialClass.amount)}</td>
+                  <td data-label="Estado">
+                    {trialClass.annulment ? 'Anulada' : 'Vigente'}
+                    {trialClass.annulment ? <p className="payments-meta">Motivo: {trialClass.annulment.reason}</p> : null}
+                  </td>
+                  <td data-label="Recibo">
+                    <ReceiptPdfLink href={trialClassReceiptPdfUrl(trialClass.id)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );

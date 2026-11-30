@@ -120,38 +120,40 @@ function AgreementsList({ agreements, tenants, spaces, canManage, reload }: Agre
         />
       ) : null}
       {agreements.length === 0 ? <p className="members-page__notice">Todavía no hay convenios registrados.</p> : (
-        <table className="members-table members-table--stack">
-          <caption className="visually-hidden">Listado de convenios</caption>
-          <thead>
-            <tr className="table-head">
-              <th scope="col">Inquilino</th>
-              <th scope="col">Espacio</th>
-              <th scope="col">Importe mensual</th>
-              <th scope="col">Estado</th>
-              {canManage ? <th scope="col">Acciones</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {agreements.map((agreement) => (
-              <tr key={agreement.id}>
-                <td><span className="members-table__name">{tenantName(agreement.tenantId)}</span></td>
-                <td data-label="Espacio">{spaceName(agreement.spaceId)}</td>
-                <td data-label="Importe mensual">{formatPesos(agreement.monthlyAmount)}</td>
-                <td data-label="Estado"><ActiveChip active={agreement.active} /></td>
-                {canManage ? (
-                  <td>
-                    <RowActions
-                      label={label(agreement)}
-                      active={agreement.active}
-                      onEdit={() => setEditing(agreement)}
-                      onToggle={() => void toggle(() => (agreement.active ? deactivateAgreement(agreement.id) : reactivateAgreement(agreement.id)))}
-                    />
-                  </td>
-                ) : null}
+        <div className="desk-card__scroll">
+          <table className="members-table members-table--stack">
+            <caption className="visually-hidden">Listado de convenios</caption>
+            <thead>
+              <tr className="table-head">
+                <th scope="col">Inquilino</th>
+                <th scope="col">Espacio</th>
+                <th scope="col">Importe mensual</th>
+                <th scope="col">Estado</th>
+                {canManage ? <th scope="col">Acciones</th> : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {agreements.map((agreement) => (
+                <tr key={agreement.id}>
+                  <td><span className="members-table__name">{tenantName(agreement.tenantId)}</span></td>
+                  <td data-label="Espacio">{spaceName(agreement.spaceId)}</td>
+                  <td data-label="Importe mensual">{formatPesos(agreement.monthlyAmount)}</td>
+                  <td data-label="Estado"><ActiveChip active={agreement.active} /></td>
+                  {canManage ? (
+                    <td>
+                      <RowActions
+                        label={label(agreement)}
+                        active={agreement.active}
+                        onEdit={() => setEditing(agreement)}
+                        onToggle={() => void toggle(() => (agreement.active ? deactivateAgreement(agreement.id) : reactivateAgreement(agreement.id)))}
+                      />
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );

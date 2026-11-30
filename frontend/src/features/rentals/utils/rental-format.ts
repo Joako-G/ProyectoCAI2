@@ -101,3 +101,8 @@ export function describeRentalError(error: unknown): RentalFailure {
   }
   return failure('No se pudo completar la operación. Intente de nuevo.');
 }
+
+/** An 11-digit CUIT/CUIL as `XX-XXXXXXXX-X`; a DNI or anything else is shown as typed. */
+export function formatTaxId(taxId: string): string {
+  return /^\d{11}$/.test(taxId) ? `${taxId.slice(0, 2)}-${taxId.slice(2, 10)}-${taxId.slice(10)}` : taxId;
+}

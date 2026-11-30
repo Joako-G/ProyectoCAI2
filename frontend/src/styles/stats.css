@@ -5,9 +5,12 @@
   gap: 4px;
   margin-bottom: 18px;
   border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
 }
 
 .report-tabs__tab {
+  flex: none;
+  white-space: nowrap;
   margin-bottom: -1px;
   padding: 10px 18px;
   background: none;

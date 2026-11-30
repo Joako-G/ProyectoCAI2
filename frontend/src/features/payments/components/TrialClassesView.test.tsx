@@ -71,6 +71,7 @@ describe('TrialClassesView history', () => {
     render(<TrialClassesView canCollect={false} canAnnul={false} />);
 
     const table = await within(historyRegion()).findByRole('table', { name: 'Clases de prueba' });
+    expect(table.parentElement).toHaveClass('desk-card__scroll');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['10', '26/10/2026', 'Pablo Sosa', '30111222', 'Básquet', 'Marcos Peña', '$ 3.500', 'QR', 'Vigente', 'Descargar PDF']);

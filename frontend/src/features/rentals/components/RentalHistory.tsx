@@ -105,61 +105,63 @@ export function RentalHistory({ canAnnul }: { canAnnul: boolean }) {
       ) : null}
       {state.phase === 'ready' && state.charges.length === 0 ? <p className="members-page__notice">Todavía no hay alquileres registrados.</p> : null}
       {state.phase === 'ready' && state.charges.length > 0 ? (
-        <table className="members-table members-table--stack">
-          <caption className="visually-hidden">Alquileres</caption>
-          <thead>
-            <tr className="table-head">
-              <th scope="col">N.º recibo</th>
-              <th scope="col">Fecha</th>
-              <th scope="col">Inquilino</th>
-              <th scope="col">Espacio</th>
-              <th scope="col">Mes</th>
-              <th scope="col">Importe</th>
-              <th scope="col">Medio</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.charges.map((charge) => (
-              <tr key={charge.id}>
-                <td className="members-table__mono" data-label="N.º recibo">{charge.receiptNumber}</td>
-                <td className="members-table__mono" data-label="Fecha">{formatIsoDate(charge.date)}</td>
-                <td data-label="Inquilino">{charge.tenantName}</td>
-                <td data-label="Espacio">{charge.spaceName}</td>
-                <td className="members-table__mono" data-label="Mes">{formatPeriod(charge.period)}</td>
-                <td data-label="Importe">{formatPesos(charge.amount)}</td>
-                <td data-label="Medio">
-                  {methodLabel(charge.method)}
-                  {transferDetails(charge) ? <p className="payments-meta">{transferDetails(charge)}</p> : null}
-                </td>
-                <td data-label="Estado">{charge.annulment ? 'Anulado' : 'Vigente'}</td>
-                <td>
-                  <ReceiptPdfLink href={rentalReceiptPdfUrl(charge.id)} />
-                  {charge.annulment ? <p className="payments-meta">Motivo: {charge.annulment.reason}</p> : null}
-                  {canAnnul && !charge.annulment ? (
-                    <button type="button" className="button button--secondary" aria-label={`Anular alquiler ${charge.receiptNumber}`} onClick={() => open(charge.id)}>
-                      Anular
-                    </button>
-                  ) : null}
-                  {canAnnul && !charge.annulment && annulling === charge.id ? (
-                    <form className="member-form" noValidate onSubmit={(event) => handleAnnul(event, charge)}>
-                      <label>
-                        Motivo de la anulación
-                        <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
-                      </label>
-                      {reasonError ? <p className="form-alert" role="alert">{reasonError}</p> : null}
-                      <div className="member-form__actions">
-                        <button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Anulando…' : 'Confirmar anulación'}</button>
-                        <button type="button" className="button button--secondary" disabled={busy} onClick={() => setAnnulling(undefined)}>Cancelar</button>
-                      </div>
-                    </form>
-                  ) : null}
-                </td>
+        <div className="desk-card__scroll">
+          <table className="members-table members-table--stack">
+            <caption className="visually-hidden">Alquileres</caption>
+            <thead>
+              <tr className="table-head">
+                <th scope="col">N.º recibo</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Inquilino</th>
+                <th scope="col">Espacio</th>
+                <th scope="col">Mes</th>
+                <th scope="col">Importe</th>
+                <th scope="col">Medio</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.charges.map((charge) => (
+                <tr key={charge.id}>
+                  <td className="members-table__mono" data-label="N.º recibo">{charge.receiptNumber}</td>
+                  <td className="members-table__mono" data-label="Fecha">{formatIsoDate(charge.date)}</td>
+                  <td data-label="Inquilino">{charge.tenantName}</td>
+                  <td data-label="Espacio">{charge.spaceName}</td>
+                  <td className="members-table__mono" data-label="Mes">{formatPeriod(charge.period)}</td>
+                  <td data-label="Importe">{formatPesos(charge.amount)}</td>
+                  <td data-label="Medio">
+                    {methodLabel(charge.method)}
+                    {transferDetails(charge) ? <p className="payments-meta">{transferDetails(charge)}</p> : null}
+                  </td>
+                  <td data-label="Estado">{charge.annulment ? 'Anulado' : 'Vigente'}</td>
+                  <td>
+                    <ReceiptPdfLink href={rentalReceiptPdfUrl(charge.id)} />
+                    {charge.annulment ? <p className="payments-meta">Motivo: {charge.annulment.reason}</p> : null}
+                    {canAnnul && !charge.annulment ? (
+                      <button type="button" className="button button--secondary" aria-label={`Anular alquiler ${charge.receiptNumber}`} onClick={() => open(charge.id)}>
+                        Anular
+                      </button>
+                    ) : null}
+                    {canAnnul && !charge.annulment && annulling === charge.id ? (
+                      <form className="member-form" noValidate onSubmit={(event) => handleAnnul(event, charge)}>
+                        <label>
+                          Motivo de la anulación
+                          <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+                        </label>
+                        {reasonError ? <p className="form-alert" role="alert">{reasonError}</p> : null}
+                        <div className="member-form__actions">
+                          <button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Anulando…' : 'Confirmar anulación'}</button>
+                          <button type="button" className="button button--secondary" disabled={busy} onClick={() => setAnnulling(undefined)}>Cancelar</button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );
