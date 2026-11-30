@@ -1,7 +1,7 @@
 import type { AuthUser, Capability } from '../features/auth/types/auth';
 import { can } from '../features/auth/utils/can';
 
-export type Section = 'members' | 'disciplines' | 'payments' | 'notices' | 'debtors' | 'access' | 'cashcount' | 'reports' | 'expenses' | 'users' | 'roster' | 'pricing' | 'audit' | 'backup';
+export type Section = 'members' | 'disciplines' | 'payments' | 'rentals' | 'notices' | 'debtors' | 'access' | 'cashcount' | 'reports' | 'expenses' | 'users' | 'roster' | 'pricing' | 'audit' | 'backup';
 
 /**
  * Navigation order; each section lives at its own URL and needs one capability to be reachable.
@@ -11,6 +11,7 @@ export const SECTIONS: ReadonlyArray<{ id: Section; label: string; subtitle: str
   { id: 'members', label: 'Socios', subtitle: 'Búsqueda por N° de socio, DNI o nombre', path: '/socios', capability: 'members:read' },
   { id: 'disciplines', label: 'Disciplinas', subtitle: 'Catálogo de disciplinas y sus profesores', path: '/disciplinas', capability: 'disciplines:read' },
   { id: 'payments', label: 'Cobros', subtitle: 'Cobro de cuotas por DNI, comprobantes y anulaciones', path: '/cobros', capability: 'payments:read' },
+  { id: 'rentals', label: 'Alquileres', subtitle: 'Cobro de alquileres de espacios, inquilinos y convenios', path: '/alquileres', capability: 'payments:read' },
   { id: 'notices', label: 'Avisos', subtitle: 'Avisos de deuda por WhatsApp, uno por socio', path: '/avisos', capability: 'notices:read' },
   { id: 'debtors', label: 'Morosos', subtitle: 'Socios morosos y dados de baja, desde cuándo y cuánto deben', path: '/morosos', capability: 'notices:read' },
   { id: 'access', label: 'Ingreso', subtitle: 'Control de ingreso por DNI: verde, amarillo o rojo', path: '/ingreso', capability: 'access:check' },

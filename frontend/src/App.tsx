@@ -16,6 +16,7 @@ import { DebtorsView } from './features/standings/components/DebtorsView';
 import { NoticesView } from './features/notices/components/NoticesView';
 import { PaymentsRoute } from './features/payments/components/PaymentsRoute';
 import { PricingView } from './features/pricing/components/PricingView';
+import { RentalsView } from './features/rentals/components/RentalsView';
 import { ReportsView } from './features/reports/components/ReportsView';
 import { RosterView } from './features/roster/components/RosterView';
 import { MembersRoute } from './features/members/components/MembersRoute';
@@ -35,6 +36,7 @@ function pageFor(section: Section, user: AuthUser) {
     />;
     case 'disciplines': return <DisciplinesView canWrite={can(user, 'disciplines:write')} />;
     case 'payments': return <PaymentsRoute canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} />;
+    case 'rentals': return <RentalsView canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} canManage={can(user, 'rentals:manage')} />;
     case 'notices': return <NoticesView />;
     case 'debtors': return <DebtorsView canRefresh={can(user, 'standings:refresh')} />;
     case 'access': return <AccessPage />;
