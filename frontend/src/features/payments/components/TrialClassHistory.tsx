@@ -101,60 +101,62 @@ export function TrialClassHistory({ state, disciplines, canAnnul, annulError, on
       ) : null}
       {state.phase === 'ready' && state.trialClasses.length === 0 ? <p className="members-page__notice">Todavía no hay clases de prueba registradas.</p> : null}
       {state.phase === 'ready' && state.trialClasses.length > 0 ? (
-        <table className="members-table members-table--stack">
-          <caption className="visually-hidden">Clases de prueba</caption>
-          <thead>
-            <tr className="table-head">
-              <th scope="col">N.º recibo</th>
-              <th scope="col">Fecha</th>
-              <th scope="col">Nombre</th>
-              <th scope="col">DNI</th>
-              <th scope="col">Disciplina</th>
-              <th scope="col">Profesor</th>
-              <th scope="col">Importe</th>
-              <th scope="col">Medio</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.trialClasses.map((trialClass) => (
-              <tr key={trialClass.id}>
-                <td className="members-table__mono" data-label="N.º recibo">{trialClass.receiptNumber}</td>
-                <td className="members-table__mono" data-label="Fecha">{formatIsoDate(trialClass.date)}</td>
-                <td data-label="Nombre">{trialClass.firstName} {trialClass.lastName}</td>
-                <td className="members-table__mono" data-label="DNI">{trialClass.dni}</td>
-                <td data-label="Disciplina">{trialClass.disciplineName}</td>
-                <td data-label="Profesor">{trialClass.teacherName}</td>
-                <td data-label="Importe">{formatPesos(trialClass.amount)}</td>
-                <td data-label="Medio">{methodLabel(trialClass.method)}</td>
-                <td data-label="Estado">{trialClass.annulment ? 'Anulada' : 'Vigente'}</td>
-                <td>
-                  <ReceiptPdfLink href={trialClassReceiptPdfUrl(trialClass.id)} />
-                  {trialClass.annulment ? <p className="payments-meta">Motivo: {trialClass.annulment.reason}</p> : null}
-                  {canAnnul && !trialClass.annulment ? (
-                    <button type="button" className="button button--secondary" aria-label={`Anular clase de prueba ${trialClass.receiptNumber}`} onClick={() => open(trialClass.id)}>
-                      Anular
-                    </button>
-                  ) : null}
-                  {canAnnul && !trialClass.annulment && annulling === trialClass.id ? (
-                    <form className="member-form" noValidate onSubmit={(event) => handleAnnul(event, trialClass)}>
-                      <label>
-                        Motivo de la anulación
-                        <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
-                      </label>
-                      {reasonError ? <p className="form-alert" role="alert">{reasonError}</p> : null}
-                      <div className="member-form__actions">
-                        <button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Anulando…' : 'Confirmar anulación'}</button>
-                        <button type="button" className="button button--secondary" disabled={busy} onClick={() => setAnnulling(undefined)}>Cancelar</button>
-                      </div>
-                    </form>
-                  ) : null}
-                </td>
+        <div className="desk-card__scroll">
+          <table className="members-table members-table--stack">
+            <caption className="visually-hidden">Clases de prueba</caption>
+            <thead>
+              <tr className="table-head">
+                <th scope="col">N.º recibo</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">DNI</th>
+                <th scope="col">Disciplina</th>
+                <th scope="col">Profesor</th>
+                <th scope="col">Importe</th>
+                <th scope="col">Medio</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acciones</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.trialClasses.map((trialClass) => (
+                <tr key={trialClass.id}>
+                  <td className="members-table__mono" data-label="N.º recibo">{trialClass.receiptNumber}</td>
+                  <td className="members-table__mono" data-label="Fecha">{formatIsoDate(trialClass.date)}</td>
+                  <td data-label="Nombre">{trialClass.firstName} {trialClass.lastName}</td>
+                  <td className="members-table__mono" data-label="DNI">{trialClass.dni}</td>
+                  <td data-label="Disciplina">{trialClass.disciplineName}</td>
+                  <td data-label="Profesor">{trialClass.teacherName}</td>
+                  <td data-label="Importe">{formatPesos(trialClass.amount)}</td>
+                  <td data-label="Medio">{methodLabel(trialClass.method)}</td>
+                  <td data-label="Estado">{trialClass.annulment ? 'Anulada' : 'Vigente'}</td>
+                  <td>
+                    <ReceiptPdfLink href={trialClassReceiptPdfUrl(trialClass.id)} />
+                    {trialClass.annulment ? <p className="payments-meta">Motivo: {trialClass.annulment.reason}</p> : null}
+                    {canAnnul && !trialClass.annulment ? (
+                      <button type="button" className="button button--secondary" aria-label={`Anular clase de prueba ${trialClass.receiptNumber}`} onClick={() => open(trialClass.id)}>
+                        Anular
+                      </button>
+                    ) : null}
+                    {canAnnul && !trialClass.annulment && annulling === trialClass.id ? (
+                      <form className="member-form" noValidate onSubmit={(event) => handleAnnul(event, trialClass)}>
+                        <label>
+                          Motivo de la anulación
+                          <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+                        </label>
+                        {reasonError ? <p className="form-alert" role="alert">{reasonError}</p> : null}
+                        <div className="member-form__actions">
+                          <button type="submit" className="button button--primary" disabled={busy}>{busy ? 'Anulando…' : 'Confirmar anulación'}</button>
+                          <button type="button" className="button button--secondary" disabled={busy} onClick={() => setAnnulling(undefined)}>Cancelar</button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
     </section>
   );

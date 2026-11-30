@@ -140,14 +140,17 @@ export function RentalChargeForm({ tenants, spaces, agreements, fixedMethod, onC
         {fixedMethod ? (
           <p className="payments-meta">Medio de pago: <strong>{methodLabel(fixedMethod)}</strong></p>
         ) : (
-          <div className="segmented" role="radiogroup" aria-label="Medio de pago">
-            {PAYMENT_METHODS.map((option) => (
-              <label key={option.value} className="segmented__option">
-                <input type="radio" name={methodGroup} value={option.value} checked={method === option.value} onChange={() => edit(() => chooseMethod(option.value))} />
-                <span>{option.label}</span>
-              </label>
-            ))}
-          </div>
+          <>
+            <span className="form-field__label">Medio de pago</span>
+            <div className="segmented" role="radiogroup" aria-label="Medio de pago">
+              {PAYMENT_METHODS.map((option) => (
+                <label key={option.value} className="segmented__option">
+                  <input type="radio" name={methodGroup} value={option.value} checked={method === option.value} onChange={() => edit(() => chooseMethod(option.value))} />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </>
         )}
         {errorOf('method') ? <p className="form-field__error">{errorOf('method')}</p> : null}
         {method === 'transfer' ? (

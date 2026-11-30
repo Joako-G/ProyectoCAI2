@@ -121,6 +121,13 @@ describe('RentalsView charge form', () => {
     await user.click(form().getByRole('button', { name: 'Confirmar cobro' }));
   }
 
+  it('labels the payment method group', async () => {
+    await openForm();
+
+    expect(form().getByText('Medio de pago')).toBeInTheDocument();
+    expect(form().getByRole('radiogroup', { name: 'Medio de pago' })).toBeInTheDocument();
+  });
+
   it('offers only the active tenants and spaces and the months from a year back to three ahead, on the current one', async () => {
     await openForm();
 
@@ -432,7 +439,7 @@ describe('RentalsView tenants', () => {
 
     const rows = panel().getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').slice(0, 4).map((cell) => cell.textContent))).toEqual([
-      ['Café del Club', '1155550000', '30712345678', 'Activo'],
+      ['Café del Club', '1155550000', '30-71234567-8', 'Activo'],
       ['Escuela Norte', 'escuela@example.com', '20123456', 'Activo'],
       ['Gimnasio Sur', '—', '—', 'Inactivo'],
     ]);

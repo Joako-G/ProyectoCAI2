@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../members/services/members-api';
 import { buildAgreement } from '../test/fixtures';
-import { agreementFor, chargePeriods, currentPeriod, describeRentalError, parseAmount, todayIso } from './rental-format';
+import { agreementFor, chargePeriods, currentPeriod, describeRentalError, formatTaxId, parseAmount, todayIso } from './rental-format';
 
 const conflict = (message: string) => new ApiError(409, 'conflict', message);
 
@@ -85,5 +85,17 @@ describe('describeRentalError', () => {
     expect(describeRentalError(new ApiError(404, 'not_found', 'x')).message).toBe('No se encontró el registro. Actualice la pantalla.');
     expect(describeRentalError(new TypeError('Failed to fetch')).message).toBe('No se pudo conectar con el servidor.');
     expect(describeRentalError(new ApiError(500, 'x', 'x')).message).toBe('No se pudo completar la operación. Intente de nuevo.');
+  });
+});
+
+describe('formatTaxId', () => {
+  it('groups an 11-digit CUIT/CUIL as XX-XXXXXXXX-X', () => {
+    expect(formatTaxId('20111111112')).toBe('20-11111111-2');
+  });
+
+  it('leaves a DNI and anything else as typed', () => {
+    expect(formatTaxId('30123456')).toBe('30123456');
+    expect(formatTaxId('20-11111111-2')).toBe('20-11111111-2');
+    expect(formatTaxId('abc')).toBe('abc');
   });
 });

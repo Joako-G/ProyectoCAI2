@@ -602,6 +602,7 @@ a:hover {
 
 .members-table__mono {
   font-family: var(--font-mono);
+  white-space: nowrap;
   color: rgba(0, 0, 0, 0.6);
 }
 
@@ -1212,6 +1213,13 @@ legend.discipline-form__step-title {
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+}
+
+.payments-controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .payments-period {

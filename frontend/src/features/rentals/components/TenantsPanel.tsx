@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useCatalogActions } from '../hooks/useCatalogActions';
 import { createTenant, deactivateTenant, reactivateTenant, updateTenant } from '../services/rentals-api';
 import type { RentalTenant, TenantInput } from '../types/rental';
-import type { RentalFailure } from '../utils/rental-format';
+import { formatTaxId, type RentalFailure } from '../utils/rental-format';
 import { ActiveChip, CatalogForm, CatalogFrame, RowActions } from './CatalogParts';
 import { FormField } from './FormField';
 
@@ -77,38 +77,40 @@ function TenantsList({ tenants, canManage, reload }: { tenants: RentalTenant[]; 
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {editing ? <TenantForm key={editing === 'new' ? 'new' : editing.id} tenant={editing === 'new' ? undefined : editing} onSave={handleSave} onCancel={() => setEditing(undefined)} /> : null}
       {tenants.length === 0 ? <p className="members-page__notice">Todavía no hay inquilinos registrados.</p> : (
-        <table className="members-table members-table--stack">
-          <caption className="visually-hidden">Listado de inquilinos</caption>
-          <thead>
-            <tr className="table-head">
-              <th scope="col">Inquilino</th>
-              <th scope="col">Contacto</th>
-              <th scope="col">CUIT/DNI</th>
-              <th scope="col">Estado</th>
-              {canManage ? <th scope="col">Acciones</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {tenants.map((tenant) => (
-              <tr key={tenant.id}>
-                <td><span className="members-table__name">{tenant.name}</span></td>
-                <td data-label="Contacto">{tenant.contact ?? '—'}</td>
-                <td className="members-table__mono" data-label="CUIT/DNI">{tenant.taxId ?? '—'}</td>
-                <td data-label="Estado"><ActiveChip active={tenant.active} /></td>
-                {canManage ? (
-                  <td>
-                    <RowActions
-                      label={tenant.name}
-                      active={tenant.active}
-                      onEdit={() => setEditing(tenant)}
-                      onToggle={() => void toggle(() => (tenant.active ? deactivateTenant(tenant.id) : reactivateTenant(tenant.id)))}
-                    />
-                  </td>
-                ) : null}
+        <div className="desk-card__scroll">
+          <table className="members-table members-table--stack">
+            <caption className="visually-hidden">Listado de inquilinos</caption>
+            <thead>
+              <tr className="table-head">
+                <th scope="col">Inquilino</th>
+                <th scope="col">Contacto</th>
+                <th scope="col">CUIT/DNI</th>
+                <th scope="col">Estado</th>
+                {canManage ? <th scope="col">Acciones</th> : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {tenants.map((tenant) => (
+                <tr key={tenant.id}>
+                  <td><span className="members-table__name">{tenant.name}</span></td>
+                  <td data-label="Contacto">{tenant.contact ?? '—'}</td>
+                  <td className="members-table__mono" data-label="CUIT/DNI">{tenant.taxId ? formatTaxId(tenant.taxId) : '—'}</td>
+                  <td data-label="Estado"><ActiveChip active={tenant.active} /></td>
+                  {canManage ? (
+                    <td>
+                      <RowActions
+                        label={tenant.name}
+                        active={tenant.active}
+                        onEdit={() => setEditing(tenant)}
+                        onToggle={() => void toggle(() => (tenant.active ? deactivateTenant(tenant.id) : reactivateTenant(tenant.id)))}
+                      />
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
