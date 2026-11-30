@@ -157,6 +157,29 @@ describe('URL routing', () => {
     expect(within(screen.getByRole('navigation', { name: 'Navegación principal' })).queryByRole('link', { name: /Respaldo/ })).not.toBeInTheDocument();
   });
 
+  it('opens Morosos at /morosos for a reader of the notices, offering the refresh only to whoever holds standings:refresh', async () => {
+    const user = { id: '1', name: 'Demo', email: 'demo@example.com', role: 'head_secretary' };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/auth/me') return json({ user, capabilities: ['members:read', 'notices:read', 'standings:refresh'] });
+      if (input === '/api/standings/debtors') return json({ evaluatedAt: null, rows: [] });
+      return json([]);
+    }));
+    renderApp('/morosos');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Morosos' })).toBeInTheDocument();
+    expect(await screen.findByText('No hay socios morosos.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Actualizar ahora' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', { name: /Morosos/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows a forbidden page for /morosos, without loading the list, when notices:read is missing', async () => {
+    stubSession('secretary', SECRETARY);
+    renderApp('/morosos');
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sin acceso' })).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith('/api/standings/debtors', expect.anything());
+  });
+
   it('shows a not-found page for an unknown URL, keeping the shell', async () => {
     stubSession('head_secretary', HEAD);
     renderApp('/no-existe');

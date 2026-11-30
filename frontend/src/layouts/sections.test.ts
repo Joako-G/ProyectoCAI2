@@ -37,14 +37,20 @@ describe('sectionsFor', () => {
   });
 
   it('gives the notices section to notices:read holders, after payments, and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'notices:read']))).toEqual(['members', 'notices']);
-    expect(sectionsFor(userWith(['payments:read', 'notices:read', 'members:read']))).toEqual(['members', 'payments', 'notices']);
+    expect(sectionsFor(userWith(['members:read', 'notices:read']))).toEqual(['members', 'notices', 'debtors']);
+    expect(sectionsFor(userWith(['payments:read', 'notices:read', 'members:read']))).toEqual(['members', 'payments', 'notices', 'debtors']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('notices');
+  });
+
+  it('gives Morosos to the same holders as Avisos, right after it, and never to a teacher', () => {
+    expect(sectionsFor(userWith(['notices:read', 'access:check']))).toEqual(['notices', 'debtors', 'access']);
+    expect(sectionsFor(userWith(['standings:refresh']))).toEqual([]);
+    expect(sectionsFor(userWith(['roster:read']))).not.toContain('debtors');
   });
 
   it('gives the entrance check to access:check holders, after notices, and never to a teacher', () => {
     expect(sectionsFor(userWith(['members:read', 'access:check']))).toEqual(['members', 'access']);
-    expect(sectionsFor(userWith(['notices:read', 'access:check', 'members:read']))).toEqual(['members', 'notices', 'access']);
+    expect(sectionsFor(userWith(['notices:read', 'access:check', 'members:read']))).toEqual(['members', 'notices', 'debtors', 'access']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('access');
   });
 
