@@ -49,7 +49,7 @@ The club agreement says a member who does not attend for a month pays only the s
 - Writer checks: backend 1560/1561 (one known `audit.coverage` 5 s timeout; 32/32 alone), `tests/database` 4 passed, 20 skipped; frontend 963/963; both typechecks clean.
 - Parent spot check: backend `tests/payments` plus audit labels 398/398; frontend `src/features/payments` 71/71.
 - Decisions beyond the document: an inactive member cannot be marked; undo is allowed even if the member became deregistered since; the audit entry does not name the discipline.
-- Not done: browser check (pending a demo sign-in in the browser pane). Review not run (untracked-files blocker).
+- Not done: browser check. Two attempts on 2026-11-30 found the browser pane hidden and still on the login screen, so no session reached it. Review not run (untracked-files blocker).
 
 ## Next step
-Browser check in Cobros.
+Browser check in Cobros when a demo session is available in the browser pane; otherwise the user checks it in their own browser.
