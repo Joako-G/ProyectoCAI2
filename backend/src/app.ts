@@ -37,6 +37,7 @@ import { createPaymentRouter } from './modules/payments/payment.routes.js';
 import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
 import type { TrialClassService } from './modules/trialclasses/trial-class.service.js';
+import { createRentalReceiptService } from './modules/rentals/rental.receipt.js';
 import { createRentalRouter } from './modules/rentals/rental.routes.js';
 import type { RentalService } from './modules/rentals/rental.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
@@ -141,7 +142,7 @@ if (options.trialClassService) {
 }
 if (options.rentalService) {
   // Reading needs payments:read; the catalog writes add rentals:manage, a charge payments:collect and an annulment payments:annul themselves.
-  app.use('/api/rentals', requireCapability(authenticate, 'payments:read'), createRentalRouter(options.rentalService, authenticate));
+  app.use('/api/rentals', requireCapability(authenticate, 'payments:read'), createRentalRouter(options.rentalService, authenticate, createRentalReceiptService({ charges: options.rentalService.charges, tenants: options.rentalService.catalog, users: repository })));
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.

@@ -54,6 +54,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['GET', '/api/rentals/agreements', both],
   ['GET', '/api/rentals/charges', both],
   ['GET', '/api/rentals/charges/missing', both],
+  ['GET', '/api/rentals/charges/missing/receipt.pdf', both],
   ['POST', '/api/rentals/spaces', headOnly],
   ['PUT', '/api/rentals/spaces/missing', headOnly],
   ['POST', '/api/rentals/spaces/missing/deactivate', headOnly],

@@ -2,7 +2,7 @@ import type { PaymentMethod } from '../../payments/types/payment';
 
 export type ReportGranularity = 'daily' | 'weekly' | 'monthly';
 
-export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement' | 'trialClass';
+export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement' | 'trialClass' | 'rental';
 
 /** Mirrors `RevenueReport` in backend/src/modules/reports/report.types.ts. */
 export interface RevenueReport {

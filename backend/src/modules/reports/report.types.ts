@@ -6,10 +6,10 @@ export const REPORT_GRANULARITIES = ['daily', 'weekly', 'monthly'] as const;
 export type ReportGranularity = (typeof REPORT_GRANULARITIES)[number];
 
 /**
- * Every concept income can have: the payment lines plus the trial class, which is a separate record and never a
- * payment line. The reports and the Arqueo iterate this list so their concept rows still add up to the total.
+ * Every concept income can have: the payment lines plus the trial class and the rental, which are separate records and
+ * never payment lines. The reports and the Arqueo iterate this list so their concept rows still add up to the total.
  */
-export const INCOME_CONCEPTS = [...CHARGE_LINE_KINDS, 'trialClass'] as const;
+export const INCOME_CONCEPTS = [...CHARGE_LINE_KINDS, 'trialClass', 'rental'] as const;
 export type IncomeConcept = (typeof INCOME_CONCEPTS)[number];
 
 /**
@@ -21,9 +21,9 @@ export interface IncomeEntry {
   /** Club-local date the money was taken. */
   date: ClubDate;
   method: PaymentMethod;
-  /** Absent for income that does not come from a member, such as a trial class. */
+  /** Absent for income that does not come from a member, such as a trial class or a rental. */
   memberId?: string;
-  /** Who paid when there is no member to point to; trial classes are charged by name and DNI. */
+  /** Who paid when there is no member to point to; trial classes are charged by name and DNI, rentals to a tenant. */
   payer?: { fullName: string };
   concept: IncomeConcept;
   /** The month the amount is for, which can differ from the month it was paid. */

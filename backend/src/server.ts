@@ -55,6 +55,7 @@ import { createTrialClassService } from './modules/trialclasses/trial-class.serv
 import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
 import { createJsonRentalRepository } from './modules/rentals/json-rental.repository.js';
 import { createRentalService } from './modules/rentals/rental.service.js';
+import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createReceiptSeries, highestReceiptNumberOf } from './shared/receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
@@ -71,7 +72,7 @@ import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
 import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
-import { combineIncomeSources, createPaymentIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
+import { combineIncomeSources, createPaymentIncomeSource, createRentalIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
@@ -150,6 +151,8 @@ const receiptSeries = createReceiptSeries([
   highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
 ]);
 const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries });
+// What the revenue report reads to count rentals as income.
+const rentalSource: RentalSource = { list: async () => (await rentalRepository.read()).charges };
 // What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
@@ -175,7 +178,7 @@ const receiptPdfService = createReceiptPdfService({ payments: paymentService, me
 const rosterService = createRosterService({ memberships: membershipService, members: memberService, disciplines: disciplineService });
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
-  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource)),
+  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource), createRentalIncomeSource(rentalSource)),
   standing: createAccountStandingSource({
     members: memberService,
     memberships: membershipService,

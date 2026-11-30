@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { requireCapability } from '../../middlewares/require-role.js';
 import type { Authenticator } from '../auth/auth.session.js';
+import type { RentalReceiptService } from './rental.receipt.js';
 import type { RentalService } from './rental.service.js';
 
 // Mounted at /api/rentals behind requireCapability('payments:read'); each write route adds its own capability: the
 // catalogs need rentals:manage (head secretary), a charge payments:collect and an annulment payments:annul.
 // The user who changes anything is always the signed-in one, never a value from the request body; the names, the default
 // amount, the date and the receipt number of a charge are decided by the service from the catalog and the clock.
-export function createRentalRouter(service: RentalService, authenticate: Authenticator): Router {
+export function createRentalRouter(service: RentalService, authenticate: Authenticator, receipts?: Pick<RentalReceiptService, 'render'>): Router {
   const router = Router();
   const manage = requireCapability(authenticate, 'rentals:manage');
   const collect = requireCapability(authenticate, 'payments:collect');
@@ -34,6 +35,19 @@ export function createRentalRouter(service: RentalService, authenticate: Authent
   router.post('/agreements/:id/reactivate', manage, async (request, response) => void response.json(await catalog.reactivateAgreement(String(request.params.id), actor(request))));
 
   router.get('/charges', async (request, response) => void response.json(await charges.list(request.query)));
+  // Registered before '/charges/:id' so the extension is never read as part of an id. An annulled charge still has a receipt, marked ANULADO.
+  if (receipts) {
+    router.get('/charges/:id/receipt.pdf', async (request, response) => {
+      const pdf = await receipts.render(String(request.params.id));
+      response.status(200);
+      response.setHeader('Content-Type', 'application/pdf');
+      response.setHeader('Content-Disposition', `attachment; filename="${pdf.filename}"`);
+      response.setHeader('Content-Length', String(pdf.content.length));
+      response.setHeader('Cache-Control', 'no-store');
+      response.end(pdf.content);
+    });
+  }
+
   router.get('/charges/:id', async (request, response) => void response.json(await charges.getById(String(request.params.id))));
 
   // 201 for a replayed request too, like POST /api/payments: the client gets the one record either way.

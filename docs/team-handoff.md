@@ -107,8 +107,8 @@ Answers to the requirements gap review. They are owner clarifications, not yet r
 | | **Implemented (revenue, Arqueo and member record, T5).** Trial classes are income: the revenue report reads them through `createTrialClassIncomeSource` (over the `TrialClassSource` port, combined with the payment source in `server.ts`) as concept `trialClass`, shown as "Clases de prueba" in the concept table, the receipts detail (the person's name, no DNI), the xlsx/PDF exports and the Arqueo expected totals, so a cash trial class no longer shows as a shortage. Income is counted on the trial class date; an annulled one is listed apart like an annulled payment. The teacher settlement and the discipline income are untouched: trial income does not enter them yet (pending for Joaquín, see the Work split). The member record shows a read-only "Clases de prueba" section with the trial classes of the member's DNI (date, discipline, teacher, amount, status, PDF link). |
 | RF-26 automatic status | Add a scheduled process that marks members as debtor (moroso) when they owe, so the status does not depend on a screen reading it. **Implemented (backend):** see [Scheduled standing (RF-26)](#scheduled-standing-rf-26). |
 | RF-21 due-soon notice | Add a section to send a WhatsApp message to a member whose fee is about to fall due ("próximo vencimiento"). Mass WhatsApp sending is left for the club to decide. |
-| RF-16 rentals | Now in scope (overrides "Opcional" and the earlier "out of phase"). Record rental charges per tenant and month, in a section for charging tenants. |
-| Rental transfers | In Cobros, add a form to record money received by bank transfer for rentals. |
+| RF-16 rentals | Now in scope (overrides "Opcional" and the earlier "out of phase"). Record rental charges per tenant and month, in a section for charging tenants. **Implemented (backend), 2026-11-30**, see [Rentals (RF-16)](#rentals-rf-16); the section to charge tenants is still to build. |
+| Rental transfers | In Cobros, add a form to record money received by bank transfer for rentals. **Backend implemented, 2026-11-30**: a rental charge accepts method `transfer` with an optional bank reference and transfer date (see [Rentals (RF-16)](#rentals-rf-16)); the Cobros tab is still to build. |
 | RNF-09 consent | Record consent when a member is registered, not only at face enrollment. Two forms: a virtual consent accepted in the system, and the paper consent the club already uses. Needs a database migration. Draft text: [`member-consent-draft.md`](member-consent-draft.md). The club's own paper form is [`club-member-agreement.md`](club-member-agreement.md): it holds club rules and a liability waiver but not the Ley 25.326 information, so the data clause from the draft is added to it. |
 | RF-28 Excel import | Required, as a read-only historical lookup, for the club's own use. |
 | RNF-04 storage | Migrate every module from JSON to PostgreSQL. |
@@ -143,6 +143,31 @@ Decided 2026-11-30 by the project owners (user, option A with the proposed defau
 | Notifications | Becoming a debtor sends nothing automatically; mass WhatsApp stays the club's decision. Deregistration does not set the member inactive. |
 | Screen | Section "Morosos": N.º de socio, Socio, Estado, Moroso desde, Meses vencidos, Total adeudado, Último pago, WhatsApp; "Actualizado el ..." and, for the head secretary, "Actualizar ahora"; a member's history opens from the row. |
 
+### Rentals (RF-16)
+
+Decided 2026-11-30 by the project owners (user, all ten proposed rules); feature document `odd/tasks/rentals.md`. Backend done; the screens are still to build.
+
+| Topic | Rule |
+| --- | --- |
+| Store | `backend/data/rentals.json` (`RENTALS_FILE`, part of the backup): `{ spaces, tenants, agreements, charges }` in one file, so a charge and the catalog it reads are written together. A malformed file is refused and never overwritten. |
+| Endpoints | All under `/api/rentals`, behind `payments:read`. Catalogs: `GET`, `POST` (201), `PUT /:id`, `POST /:id/deactivate` and `/:id/reactivate` on `/spaces`, `/tenants` and `/agreements`; the writes need the new capability `rentals:manage` (head secretary only). Charges: `GET /charges?tenantId=&spaceId=&period=` (newest first), `GET /charges/:id`, `GET /charges/:id/receipt.pdf`, `POST /charges` (`payments:collect`, 201; a repeated `requestId` with the same body returns the same record, another body is 409) and `POST /charges/:id/annul` `{ reason }` (`payments:annul`, head secretary). |
+| Charge body | `{ tenantId, spaceId, period: 'YYYY-MM', amount?, method, transferReference?, transferDate?, requestId }`. `period` is the rented month, from 12 months back to 3 ahead of the club month. `amount` defaults to the active agreement's monthly amount and can be corrected; without an agreement it is required. `transferReference` (at most 100 characters) and `transferDate` (a real date, not in the future) are only allowed with method `transfer`. The tenant and the space must be active. |
+
+The ten rules:
+
+1. Spaces are an editable list (name unique ignoring case and accents, active), managed by the head secretary.
+2. Tenants: name required; contact and CUIT/DNI optional (stored as digits); not members; managed by the head secretary.
+3. Agreements: tenant + space + monthly amount, one active agreement per tenant and space; the charge takes the amount from it and it can be corrected.
+4. No rent debt: only the charge is recorded and nothing is owed.
+5. One receipt per tenant, space and month (a second non-annulled charge is 409); two months are two receipts.
+6. The same four payment methods as member payments.
+7. The receipt number comes from the series shared with member payments and trial classes (in-process lock, one backend process); PDF "Comprobante de alquiler".
+8. Annulment by the head secretary only, with a reason; never deleted, and an annulled charge frees the month.
+9. Cobros gets an "Alquileres" tab for transfers: method fixed to transfer, optional bank reference and transfer date. No automatic matching.
+10. Rentals appear in the revenue report and the Arqueo as concept `rental` ("Alquileres"), on the day they were charged; a transfer does not change the expected cash, cash does; they never enter the teacher settlement.
+
+For Joaquín (reports): the revenue report gained the concept `rental` in `INCOME_CONCEPTS`, with the tenant's name as `payer` (no `memberId`, no `disciplineId`); the report screen labels it "Alquileres" and names the payer "(alquiler)". The teacher settlement and the discipline income ignore it.
+
 ### Backup (RNF-03)
 
 | Parameter | Owner answer |
@@ -169,7 +194,7 @@ Each person owns different modules, so the two branches do not edit the same fil
 2. "Mes sin actividad": manual mark by any secretary, only during the month.
 3. RF-26: scheduled process that stores the debtor status.
 4. RF-09 trial class: the two discipline-form fields, the charge in Cobros, and the history.
-5. RF-16 rentals: charges per tenant and month, plus the transfer form in Cobros.
+5. RF-16 rentals: charges per tenant and month, plus the transfer form in Cobros. Backend done 2026-11-30; screens pending.
 6. Cash count: the history shows the latest close and its time. Done 2026-11-30.
 
 ### Joaquín (branch `JoakoG`): members, reports and notices
