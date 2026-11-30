@@ -67,6 +67,7 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   expense: 'Gastos',
   backup: 'Respaldos',
   face_profile: 'Perfiles faciales',
+  activity_pause: 'Meses sin actividad',
 };
 
 /** Every entity type in the order the filter offers them. */

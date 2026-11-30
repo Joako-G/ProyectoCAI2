@@ -70,6 +70,15 @@ describe('error copy', () => {
     expect(describePaymentError(api(409, 'A re-registration payment cannot be annulled'))).toBe('El pago de una reinscripción no se puede anular.');
   });
 
+  it('explains each refusal to mark or undo a month without activity', () => {
+    expect(describePaymentError(api(409, 'A deregistered member cannot be marked without activity'))).toBe('El socio está dado de baja: no se puede marcar sin actividad.');
+    expect(describePaymentError(api(409, 'Inactive members have no activity fee to mark'))).toBe('El socio está dado de baja: no se puede marcar sin actividad.');
+    expect(describePaymentError(api(409, 'The member has no active membership in that discipline this month'))).toBe('El socio no cursa esa disciplina este mes.');
+    expect(describePaymentError(api(409, 'The activity fee of this month is already paid'))).toBe('La cuota de actividad de este mes ya está pagada: no se puede marcar sin actividad.');
+    expect(describePaymentError(api(409, 'That discipline is already marked without activity this month'))).toBe('Esa disciplina ya estaba marcada sin actividad este mes.');
+    expect(describePaymentError(api(409, 'No mark without activity to undo for that discipline this month'))).toBe('No había una marca sin actividad para deshacer este mes.');
+  });
+
   it('explains an inactive member, an annulled payment, permissions, a missing record and a network failure', () => {
     expect(describePaymentError(api(409, 'Inactive members cannot make payments'))).toBe('El socio está dado de baja y no puede registrar pagos.');
     expect(describePaymentError(api(409, 'Payment is already annulled'))).toBe('El pago ya estaba anulado.');

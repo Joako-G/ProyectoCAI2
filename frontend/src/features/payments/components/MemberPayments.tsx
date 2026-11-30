@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { catalogDisciplines, useDisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import type { Member } from '../../members/types/member';
 import { useMemberAccount } from '../hooks/useMemberAccount';
-import { annulPayment, previewCharge, registerPayment } from '../services/payments-api';
+import { annulPayment, markActivityPause, previewCharge, registerPayment, undoActivityPause } from '../services/payments-api';
 import type { Payment, PreviewRequest, RegisterDraft } from '../types/payment';
 import { conceptKey, describePaymentError, isAmbiguousWriteFailure, newRequestId } from '../utils/payment-format';
 import { AccountSummary } from './AccountSummary';
+import { ActivityPauses, markableDisciplineIds } from './ActivityPauses';
 import { PaymentForm } from './PaymentForm';
 import { PaymentHistory } from './PaymentHistory';
 import { ReceiptView } from './ReceiptView';
@@ -26,6 +27,7 @@ export function MemberPayments({ member, canCollect, canAnnul }: MemberPaymentsP
   const [receipt, setReceipt] = useState<Payment>();
   const [paymentError, setPaymentError] = useState<string>();
   const [annulError, setAnnulError] = useState<string>();
+  const [pauseError, setPauseError] = useState<string>();
   // Bumped after a confirmed payment so the form starts clean even if the re-read fails.
   const [epoch, setEpoch] = useState(0);
   // The idempotency key of the cobro being prepared. It lives here, not in the form, so it survives the
@@ -84,6 +86,16 @@ export function MemberPayments({ member, canCollect, canAnnul }: MemberPaymentsP
     }
   }
 
+  // Marks or undoes the current month without activity of one discipline; the account is re-read either way.
+  async function handlePause(disciplineId: string, write: (memberId: string, disciplineId: string) => Promise<unknown>) {
+    setPauseError(undefined);
+    try {
+      await writeAndRefresh(write(member.id, disciplineId));
+    } catch (error) {
+      setPauseError(describePaymentError(error));
+    }
+  }
+
   async function handleAnnul(payment: Payment, reason: string): Promise<boolean> {
     setAnnulError(undefined);
     try {
@@ -114,6 +126,16 @@ export function MemberPayments({ member, canCollect, canAnnul }: MemberPaymentsP
         <p className="form-alert" role="status">Este socio está dado de baja: no puede registrar pagos.</p>
       ) : null}
       {receipt ? <ReceiptView payment={receipt} member={member} disciplines={disciplines} onClose={() => setReceipt(undefined)} /> : null}
+      {/* Only the current month, only for a member who still pays: a deregistered one has a frozen debt. */}
+      {canPay && account.standing !== 'deregistered' && (markableDisciplineIds(account).length > 0 || account.activityPauses.length > 0) ? (
+        <ActivityPauses
+          account={account}
+          disciplines={disciplines}
+          error={pauseError}
+          onMark={(disciplineId) => handlePause(disciplineId, markActivityPause)}
+          onUndo={(disciplineId) => handlePause(disciplineId, undoActivityPause)}
+        />
+      ) : null}
       {canPay ? (
         <PaymentForm
           key={formKey}

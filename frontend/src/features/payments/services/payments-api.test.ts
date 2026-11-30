@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../members/services/members-api';
 import { jsonResponse } from '../../members/test/fixtures';
 import { buildAccount, buildCharge, buildPayment } from '../test/fixtures';
-import { annulPayment, fetchAccount, fetchHistory, previewCharge, receiptPdfUrl, registerPayment } from './payments-api';
+import { annulPayment, fetchAccount, fetchHistory, markActivityPause, previewCharge, receiptPdfUrl, registerPayment, undoActivityPause } from './payments-api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,6 +29,16 @@ describe('payments api', () => {
     const fetchMock = stubFetch(jsonResponse([buildPayment()]));
     expect(await fetchHistory('a/b')).toEqual([buildPayment()]);
     expect(fetchMock).toHaveBeenCalledWith('/api/payments/members/a%2Fb', { signal: undefined });
+  });
+
+  it('marks a month without activity with POST and undoes it with DELETE, encoding the ids', async () => {
+    const pause = { id: 'p1', memberId: 'a/b', disciplineId: 'disc-1', period: '2026-10', markedBy: 'u1', markedAt: '2026-10-26T15:00:00.000Z' };
+    const marked = stubFetch(jsonResponse(pause, 201));
+    expect(await markActivityPause('a/b', 'disc-1')).toEqual(pause);
+    expect(marked).toHaveBeenCalledWith('/api/payments/members/a%2Fb/activity-pauses', jsonInit({ disciplineId: 'disc-1' }));
+    const undone = stubFetch(new Response(null, { status: 204 }));
+    expect(await undoActivityPause('a/b', 'disc/1')).toBeUndefined();
+    expect(undone).toHaveBeenCalledWith('/api/payments/members/a%2Fb/activity-pauses/disc%2F1', { method: 'DELETE' });
   });
 
   it('previews a charge with POST', async () => {

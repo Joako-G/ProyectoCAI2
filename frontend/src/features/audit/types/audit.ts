@@ -12,7 +12,8 @@ export type AuditEntityType =
   | 'cash_count'
   | 'expense'
   | 'backup'
-  | 'face_profile';
+  | 'face_profile'
+  | 'activity_pause';
 
 /** Audit writes that failed since the server last started; it resets on restart. */
 export interface AuditFailedWrites {

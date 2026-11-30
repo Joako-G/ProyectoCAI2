@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../members/services/members-api';
-import { actionLabel, changedFieldsLabel, describeLoadError, formatInstant } from './audit-format';
+import { actionLabel, changedFieldsLabel, describeLoadError, entityTypeLabel, formatInstant } from './audit-format';
+import { memberNumberOf } from './audit-filters';
 
 describe('audit-format', () => {
   it('writes the instant in the club time zone as day/month/year and 24-hour time', () => {
@@ -14,6 +15,12 @@ describe('audit-format', () => {
     expect(['create', 'update', 'deactivate', 'reactivate', 'delete', 'annul', 'close'].map(actionLabel)).toEqual([
       'Alta', 'Modificación', 'Baja', 'Reactivación', 'Eliminación', 'Anulación', 'Cierre',
     ]);
+  });
+
+  it('names a month without activity in the filter and takes the member number from its label', () => {
+    expect(entityTypeLabel('activity_pause')).toBe('Meses sin actividad');
+    expect(memberNumberOf({ entityType: 'activity_pause', entityLabel: 'Sin actividad del socio 0007' })).toBe('0007');
+    expect(memberNumberOf({ entityType: 'activity_pause', entityLabel: 'Sin actividad ea722372…' })).toBeUndefined();
   });
 
   it('lists changed fields with friendly names, keeps unknown ones as they are and shows a dash for none', () => {

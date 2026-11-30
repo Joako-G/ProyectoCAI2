@@ -1235,6 +1235,36 @@ legend.discipline-form__step-title {
   font-size: 13px;
 }
 
+.payments-pauses {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.payments-pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.payments-pause__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.payments-pause__confirm p {
+  margin: 0;
+  flex-basis: 100%;
+}
+
 .payments-preview {
   margin-top: 16px;
 }

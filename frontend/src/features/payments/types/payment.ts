@@ -68,6 +68,23 @@ export interface MemberAccount {
   reregistration?: OwedPeriod;
   /** The next month's fees, present only when an up-to-date member may pay it in advance. */
   advance?: OwedPeriod;
+  /** The current month's marks of months without activity: those disciplines owe no activity fee this month. */
+  activityPauses: ActivityPauseMark[];
+}
+
+/** A discipline marked as without activity for a month: that month owes its social fee but not its activity fee. */
+export interface ActivityPauseMark {
+  disciplineId: string;
+  period: Period;
+}
+
+/** What `POST /api/payments/members/:id/activity-pauses` stores and answers. */
+export interface ActivityPause extends ActivityPauseMark {
+  id: string;
+  memberId: string;
+  markedBy: string;
+  /** ISO instant. */
+  markedAt: string;
 }
 
 /** Body of `POST /api/payments/preview`; `registration: {}` marks a first-time registration. */
