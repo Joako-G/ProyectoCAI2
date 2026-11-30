@@ -37,6 +37,9 @@ import { createPaymentRouter } from './modules/payments/payment.routes.js';
 import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
 import type { TrialClassService } from './modules/trialclasses/trial-class.service.js';
+import { createRentalReceiptService } from './modules/rentals/rental.receipt.js';
+import { createRentalRouter } from './modules/rentals/rental.routes.js';
+import type { RentalService } from './modules/rentals/rental.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
 import type { PaymentService } from './modules/payments/payment.service.js';
 import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
@@ -61,6 +64,8 @@ export interface AppDependencies {
   paymentService?: PaymentService;
   // Trial classes charged by DNI, served under /api/payments/trial-classes.
   trialClassService?: TrialClassService;
+  // Rentals of club spaces (RF-16), served under /api/rentals.
+  rentalService?: RentalService;
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
@@ -134,6 +139,10 @@ if (options.pricingConfigService) {
 if (options.trialClassService) {
   // Mounted before the payments router so "trial-classes" is never read as a payment id. Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
   app.use('/api/payments/trial-classes', requireCapability(authenticate, 'payments:read'), createTrialClassRouter(options.trialClassService, authenticate, createTrialClassReceiptService({ trialClasses: options.trialClassService, users: repository })));
+}
+if (options.rentalService) {
+  // Reading needs payments:read; the catalog writes add rentals:manage, a charge payments:collect and an annulment payments:annul themselves.
+  app.use('/api/rentals', requireCapability(authenticate, 'payments:read'), createRentalRouter(options.rentalService, authenticate, createRentalReceiptService({ charges: options.rentalService.charges, tenants: options.rentalService.catalog, users: repository })));
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.

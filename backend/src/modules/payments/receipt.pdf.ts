@@ -116,6 +116,52 @@ export function renderTrialClassReceiptPdf(receipt: TrialClassReceiptDocument, o
   );
 }
 
+/** Everything the rental receipt prints. The tenant is not a member, so there is no member number. */
+export interface RentalReceiptDocument {
+  receiptNumber: number;
+  /** Club-local date the charge was recorded, `YYYY-MM-DD`. */
+  date: string;
+  tenantName: string;
+  /** CUIT or DNI, digits; the line is left out when unknown. */
+  taxId?: string;
+  spaceName: string;
+  /** The rented month in words, e.g. "noviembre 2026". */
+  period: string;
+  method: PaymentMethod;
+  amount: number;
+  transferReference?: string;
+  /** `YYYY-MM-DD`. */
+  transferDate?: string;
+  /** Name of the user who charged it; the line is left out when unknown. */
+  chargedBy?: string;
+  annulment?: { reason: string };
+}
+
+/** Renders the receipt of a rental with the same layout as a payment receipt. */
+export function renderRentalReceiptPdf(receipt: RentalReceiptDocument, options: RenderOptions = {}): Promise<Buffer> {
+  return renderLayout(
+    {
+      kind: 'Comprobante de alquiler',
+      receiptNumber: receipt.receiptNumber,
+      meta: [
+        ['Fecha', formatClubDate(receipt.date)],
+        ['Inquilino', receipt.tenantName],
+        ...(receipt.taxId ? [['CUIT / DNI', receipt.taxId] as [string, string]] : []),
+        ['Espacio', receipt.spaceName],
+        ['Mes', receipt.period],
+        ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
+        ...(receipt.transferReference ? [['Referencia', receipt.transferReference] as [string, string]] : []),
+        ...(receipt.transferDate ? [['Fecha de transf.', formatClubDate(receipt.transferDate)] as [string, string]] : []),
+        ...(receipt.chargedBy ? [['Cobrado por', receipt.chargedBy] as [string, string]] : []),
+      ],
+      lines: [{ label: `Alquiler · ${receipt.spaceName} · ${receipt.period}`, amount: receipt.amount }],
+      total: receipt.amount,
+      ...(receipt.annulment ? { annulment: receipt.annulment } : {}),
+    },
+    options,
+  );
+}
+
 function renderLayout(receipt: ReceiptLayout, { compress = true }: RenderOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const number = formatReceiptNumber(receipt.receiptNumber);

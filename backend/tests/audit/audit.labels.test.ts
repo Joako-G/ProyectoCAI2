@@ -19,6 +19,13 @@ const sources = () => ({
   cashCounts: vi.fn(async () => [{ id: 'cash-0000-1111', businessDate: '2026-11-01' }]),
   // A trial class has a DNI and a name that must never reach a label.
   trialClasses: vi.fn(async () => [{ id: 'trial-0000-1111', receiptNumber: 12, dni: '30123456', firstName: 'Nora', lastName: 'Díaz' }]),
+  // A tenant has a tax id and a contact, and a charge a transfer reference, that must never reach a label.
+  rentals: vi.fn(async () => ({
+    spaces: [{ id: 'space-0000-1111', name: 'Salón' }],
+    tenants: [{ id: 'tenant-0000-1111', name: 'Buffet Sol', taxId: '20123456789', contact: '351 555 0000' }],
+    agreements: [{ id: 'agree-0000-1111', tenantId: 'tenant-0000-1111', spaceId: 'space-0000-1111', monthlyAmount: 50000 }],
+    charges: [{ id: 'rent-0000-1111', receiptNumber: 12, transferReference: 'Op 98765' }],
+  })),
 }) satisfies AuditLabelSources;
 
 async function setup(labels?: AuditLabelSources) {
@@ -60,6 +67,22 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'trial_class', 'unknown-trial-1234')).toBe('Clase de prueba unknown-…');
   });
 
+  it('names the rental records by what they are, never by a tax id, contact, amount or reference', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'rental_space', 'space-0000-1111')).toBe('Espacio Salón');
+    expect(await labelOf(service, 'rental_tenant', 'tenant-0000-1111')).toBe('Inquilino Buffet Sol');
+    expect(await labelOf(service, 'rental_agreement', 'agree-0000-1111')).toBe('Convenio de Buffet Sol en Salón');
+    expect(await labelOf(service, 'rental', 'rent-0000-1111')).toBe('Alquiler N.º 12');
+    expect(await labelOf(service, 'rental', 'unknown-rent-1234')).toBe('Alquiler unknown-…');
+    expect(await labelOf(service, 'rental_tenant', 'unknown-tenant-1234')).toBe('Inquilino unknown-…');
+  });
+
+  it('falls back for rental records when no rentals source is given', async () => {
+    const { rentals: _omitted, ...without } = sources();
+    const { service } = await setup(without);
+    expect(await labelOf(service, 'rental', 'rent-0000-1111')).toBe('Alquiler rent-000…');
+  });
+
   it('falls back for a trial class when no trial class source is given', async () => {
     const { trialClasses: _omitted, ...without } = sources();
     const { service } = await setup(without);
@@ -94,6 +117,7 @@ describe('audit labels', () => {
     expect(all.payments).not.toHaveBeenCalled();
     expect(all.cashCounts).not.toHaveBeenCalled();
     expect(all.trialClasses).not.toHaveBeenCalled();
+    expect(all.rentals).not.toHaveBeenCalled();
   });
 
   it('falls back to a short readable form for a record that no longer resolves, and never fails the list', async () => {

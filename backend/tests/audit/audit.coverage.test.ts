@@ -29,6 +29,8 @@ import { createPaymentService } from '../../src/modules/payments/payment.service
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
 import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
+import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
+import { createRentalService } from '../../src/modules/rentals/rental.service.js';
 import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
@@ -64,7 +66,7 @@ const WRITES_NOTHING = [
 const SELF_LOGGING = ['POST /api/access/check', 'POST /api/faces/recognize'];
 
 // Free text and personal data the scenarios send. None of it may reach the audit file.
-const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'passwordHash', '3000000', '0.4242424242'];
+const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'Tenant Secreto', '20999888777', '351 000 0000', 'REF-SECRETA-7', 'passwordHash', '3000000', '0.4242424242'];
 
 interface ApiResponse {
   status: number;
@@ -125,6 +127,30 @@ async function createTrialDiscipline(api: Api): Promise<string> {
 
 async function chargeTrialClass(api: Api, disciplineId: string) {
   return api.call('POST', '/api/payments/trial-classes', { dni: String(30_000_000 + next()), firstName: 'Tomasito', lastName: 'Pruebín', disciplineId, method: 'cash', requestId: `request-${next()}` });
+}
+
+// Rental records. The tenant carries a name, a tax id and a contact, and the charge a bank reference, that must stay out of the audit log.
+async function createSpace(api: Api): Promise<string> {
+  return (await api.call('POST', '/api/rentals/spaces', { name: `Espacio ${next()}` })).body.id!;
+}
+
+async function createTenant(api: Api): Promise<string> {
+  return (await api.call('POST', '/api/rentals/tenants', { name: `Tenant Secreto ${next()}`, taxId: '20-99988877-7', contact: '351 000 0000' })).body.id!;
+}
+
+async function createAgreement(api: Api): Promise<string> {
+  const response = await api.call('POST', '/api/rentals/agreements', { tenantId: await createTenant(api), spaceId: await createSpace(api), monthlyAmount: 777777 });
+  expect(response.status).toBe(201);
+  return response.body.id!;
+}
+
+// The tenant and the space are created first, so that the charge is the only write the scenario sends.
+async function rentalIds(api: Api) {
+  return { tenantId: await createTenant(api), spaceId: await createSpace(api) };
+}
+
+function chargeRental(api: Api, ids: { tenantId: string; spaceId: string }) {
+  return api.call('POST', '/api/rentals/charges', { ...ids, amount: 5000, period: '2026-10', method: 'transfer', transferReference: 'REF-SECRETA-7', requestId: `request-${next()}` });
 }
 
 async function createUser(api: Api): Promise<string> {
@@ -269,6 +295,84 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'annul', entityType: 'trial_class', entityId: id, changedFields: [] }),
     };
   },
+  'POST /api/rentals/spaces': async (api) => ({
+    send: () => api.call('POST', '/api/rentals/spaces', { name: `Espacio ${next()}` }),
+    expected: (response) => ({ action: 'create', entityType: 'rental_space', entityId: response.body.id!, changedFields: [] }),
+  }),
+  'PUT /api/rentals/spaces/missing': async (api) => {
+    const id = await createSpace(api);
+    return {
+      send: () => api.call('PUT', `/api/rentals/spaces/${id}`, { name: `Espacio ${next()}` }),
+      expected: () => ({ action: 'update', entityType: 'rental_space', entityId: id, changedFields: ['name'] }),
+    };
+  },
+  'POST /api/rentals/spaces/missing/deactivate': async (api) => {
+    const id = await createSpace(api);
+    return { send: () => api.call('POST', `/api/rentals/spaces/${id}/deactivate`), expected: () => ({ action: 'deactivate', entityType: 'rental_space', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/spaces/missing/reactivate': async (api) => {
+    const id = await createSpace(api);
+    await api.call('POST', `/api/rentals/spaces/${id}/deactivate`);
+    return { send: () => api.call('POST', `/api/rentals/spaces/${id}/reactivate`), expected: () => ({ action: 'reactivate', entityType: 'rental_space', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/tenants': async (api) => ({
+    send: () => api.call('POST', '/api/rentals/tenants', { name: `Tenant Secreto ${next()}`, taxId: '20-99988877-7', contact: '351 000 0000' }),
+    expected: (response) => ({ action: 'create', entityType: 'rental_tenant', entityId: response.body.id!, changedFields: [] }),
+  }),
+  'PUT /api/rentals/tenants/missing': async (api) => {
+    const id = await createTenant(api);
+    return {
+      send: () => api.call('PUT', `/api/rentals/tenants/${id}`, { name: `Tenant Secreto ${next()}` }),
+      expected: () => ({ action: 'update', entityType: 'rental_tenant', entityId: id, changedFields: ['contact', 'name', 'taxId'] }),
+    };
+  },
+  'POST /api/rentals/tenants/missing/deactivate': async (api) => {
+    const id = await createTenant(api);
+    return { send: () => api.call('POST', `/api/rentals/tenants/${id}/deactivate`), expected: () => ({ action: 'deactivate', entityType: 'rental_tenant', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/tenants/missing/reactivate': async (api) => {
+    const id = await createTenant(api);
+    await api.call('POST', `/api/rentals/tenants/${id}/deactivate`);
+    return { send: () => api.call('POST', `/api/rentals/tenants/${id}/reactivate`), expected: () => ({ action: 'reactivate', entityType: 'rental_tenant', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/agreements': async (api) => {
+    const tenantId = await createTenant(api);
+    const spaceId = await createSpace(api);
+    return {
+      send: () => api.call('POST', '/api/rentals/agreements', { tenantId, spaceId, monthlyAmount: 777777 }),
+      expected: (response) => ({ action: 'create', entityType: 'rental_agreement', entityId: response.body.id!, changedFields: [] }),
+    };
+  },
+  'PUT /api/rentals/agreements/missing': async (api) => {
+    const id = await createAgreement(api);
+    return {
+      send: () => api.call('PUT', `/api/rentals/agreements/${id}`, { monthlyAmount: 888888 }),
+      expected: () => ({ action: 'update', entityType: 'rental_agreement', entityId: id, changedFields: ['monthlyAmount'] }),
+    };
+  },
+  'POST /api/rentals/agreements/missing/deactivate': async (api) => {
+    const id = await createAgreement(api);
+    return { send: () => api.call('POST', `/api/rentals/agreements/${id}/deactivate`), expected: () => ({ action: 'deactivate', entityType: 'rental_agreement', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/agreements/missing/reactivate': async (api) => {
+    const id = await createAgreement(api);
+    await api.call('POST', `/api/rentals/agreements/${id}/deactivate`);
+    return { send: () => api.call('POST', `/api/rentals/agreements/${id}/reactivate`), expected: () => ({ action: 'reactivate', entityType: 'rental_agreement', entityId: id, changedFields: [] }) };
+  },
+  'POST /api/rentals/charges': async (api) => {
+    const ids = await rentalIds(api);
+    return {
+      send: () => chargeRental(api, ids),
+      expected: (response) => ({ action: 'create', entityType: 'rental', entityId: response.body.id!, changedFields: [] }),
+    };
+  },
+  'POST /api/rentals/charges/missing/annul': async (api) => {
+    const id = (await chargeRental(api, await rentalIds(api))).body.id!;
+    return {
+      send: () => api.call('POST', `/api/rentals/charges/${id}/annul`, { reason: 'Cobro duplicado' }),
+      expected: () => ({ action: 'annul', entityType: 'rental', entityId: id, changedFields: [] }),
+    };
+  },
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -346,7 +450,13 @@ async function startApp(failingAudit = false) {
   const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
   const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
   const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
-  const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => paymentRepository.list()), highestReceiptNumberOf(() => trialClassRepository.list())]);
+  const rentalRepository = createJsonRentalRepository(join(dir, 'rentals.json'));
+  const receiptSeries = createReceiptSeries([
+    highestReceiptNumberOf(() => paymentRepository.list()),
+    highestReceiptNumberOf(() => trialClassRepository.list()),
+    highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
+  ]);
+  const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries, now });
   const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
   const paymentService = createPaymentService({ receiptSeries, activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
@@ -381,6 +491,7 @@ async function startApp(failingAudit = false) {
     pricingConfigService,
     paymentService,
     trialClassService,
+    rentalService,
     reportService,
     cashCountService,
     expenseService,
@@ -445,7 +556,8 @@ describe('audit coverage of the write routes', () => {
     expect(error.mock.calls.length).toBeGreaterThanOrEqual(Object.keys(scenarios).length);
     // The members created while the audit was failing are still there.
     expect((await api.call('GET', '/api/members')).body).not.toHaveLength(0);
-  });
+    // Every write route has a scenario, so the loop grows with the API: the default 5 s is too tight under load.
+  }, 30_000);
 
   it('never stores reasons, notes, passwords, hashes, names, emails or DNIs', async () => {
     const { api, auditFile } = await startApp();
@@ -453,7 +565,7 @@ describe('audit coverage of the write routes', () => {
     const stored = await readFile(auditFile, 'utf8');
     expect(JSON.parse(stored).length).toBeGreaterThan(Object.keys(scenarios).length);
     for (const forbidden of FORBIDDEN) expect(stored, forbidden).not.toContain(forbidden);
-  });
+  }, 30_000);
 
   it('records a repeated payment request once, because the replay writes nothing', async () => {
     const { api } = await startApp();

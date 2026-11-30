@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
+import { buildAgreement, buildRentalCharge, buildSpace, buildTenant } from '../../rentals/test/fixtures';
 import { buildAccount, buildCharge, buildPayment, buildTrialClass } from '../test/fixtures';
 import { PaymentsView } from './PaymentsView';
 
@@ -883,5 +885,100 @@ describe('PaymentsView trial classes', () => {
     await user.click(screen.getByRole('tab', { name: 'Cobros a socios' }));
 
     expect(await screen.findByRole('region', { name: 'Socio' })).toHaveTextContent('Lucía Ríos');
+  });
+});
+
+describe('PaymentsView rentals by transfer', () => {
+  const RENTALS = '/api/rentals';
+  const rentalsApi = {
+    [`GET ${RENTALS}/spaces`]: () => jsonResponse([buildSpace()]),
+    [`GET ${RENTALS}/tenants`]: () => jsonResponse([buildTenant()]),
+    [`GET ${RENTALS}/agreements`]: () => jsonResponse([buildAgreement()]),
+  };
+  const rentalForm = () => screen.getByRole('region', { name: 'Cobrar alquiler por transferencia' });
+
+  beforeEach(() => {
+    // Only the clock is faked: it decides the current month and the latest transfer date.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 15, 12, 0, 0));
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function renderRentals(props: { canCollect?: boolean } = {}) {
+    render(<MemoryRouter><PaymentsView canCollect={props.canCollect ?? true} canAnnul={false} /></MemoryRouter>);
+    return userEvent.setup();
+  }
+
+  it('adds a third tab, Alquileres, after the trial classes', async () => {
+    stubApi(rentalsApi);
+    renderRentals();
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Cobros a socios', 'Clases de prueba', 'Alquileres']);
+  });
+
+  it('opens the rental charge with the method fixed to a transfer and its reference and date fields, and links to Alquileres', async () => {
+    stubApi(rentalsApi);
+    const user = renderRentals();
+    await user.click(screen.getByRole('tab', { name: 'Alquileres' }));
+
+    expect(screen.getByRole('tab', { name: 'Alquileres' })).toHaveAttribute('aria-selected', 'true');
+    await within(rentalForm()).findByRole('option', { name: 'Café del Club' });
+    expect(within(rentalForm()).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(rentalForm()).getByText('Transferencia')).toBeInTheDocument();
+    expect(within(rentalForm()).getByLabelText('Referencia bancaria')).toBeInTheDocument();
+    expect(within(rentalForm()).getByLabelText('Fecha de la transferencia')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver alquileres' })).toHaveAttribute('href', '/alquileres');
+  });
+
+  it('records the rent as a transfer with its bank reference and date, and shows the receipt', async () => {
+    const fetchMock = stubApi({
+      ...rentalsApi,
+      [`POST ${RENTALS}/charges`]: () => jsonResponse(buildRentalCharge({ id: 'charge-3', receiptNumber: 15, method: 'transfer' }), 201),
+    });
+    const user = renderRentals();
+    await user.click(screen.getByRole('tab', { name: 'Alquileres' }));
+    await within(rentalForm()).findByRole('option', { name: 'Café del Club' });
+
+    await user.selectOptions(within(rentalForm()).getByLabelText('Inquilino'), 'tenant-1');
+    await user.selectOptions(within(rentalForm()).getByLabelText('Espacio'), 'space-1');
+    await user.type(within(rentalForm()).getByLabelText('Referencia bancaria'), 'TR-998');
+    await user.type(within(rentalForm()).getByLabelText('Fecha de la transferencia'), '2026-11-10');
+    await user.click(within(rentalForm()).getByRole('button', { name: 'Cobrar alquiler' }));
+    expect(within(rentalForm()).getByText('Se cobrarán $ 80.000 a Café del Club por el alquiler de Buffet de 11/2026, en Transferencia.')).toBeInTheDocument();
+    await user.click(within(rentalForm()).getByRole('button', { name: 'Confirmar cobro' }));
+
+    const status = await within(rentalForm()).findByRole('status');
+    expect(status).toHaveTextContent('Alquiler cobrado. Comprobante N.º 15.');
+    expect(within(status).getByRole('link', { name: 'Descargar PDF' })).toHaveAttribute('href', `${RENTALS}/charges/charge-3/receipt.pdf`);
+    expect(bodyOf(fetchMock, `POST ${RENTALS}/charges`)).toEqual({
+      tenantId: 'tenant-1',
+      spaceId: 'space-1',
+      period: '2026-11',
+      amount: 80000,
+      method: 'transfer',
+      transferReference: 'TR-998',
+      transferDate: '2026-11-10',
+      requestId: expect.stringMatching(/.{8,}/),
+    });
+  });
+
+  it('shows the link but no charge form without payments:collect', async () => {
+    stubApi(rentalsApi);
+    const user = renderRentals({ canCollect: false });
+    await user.click(screen.getByRole('tab', { name: 'Alquileres' }));
+
+    expect(await screen.findByText('Su usuario no puede registrar cobros de alquileres.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cobrar alquiler por transferencia' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver alquileres' })).toBeInTheDocument();
+  });
+
+  it('goes back to the member search from the rentals tab', async () => {
+    stubApi(rentalsApi);
+    const user = renderRentals();
+    await user.click(screen.getByRole('tab', { name: 'Alquileres' }));
+    await user.click(screen.getByRole('tab', { name: 'Cobros a socios' }));
+
+    expect(screen.getByLabelText('DNI del socio')).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, paymentsFilePath, pricingConfigFilePath, standingsFilePath, trialClassesFilePath } from '../../src/config/paths.js';
+import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../src/config/paths.js';
 
 describe('membersFilePath', () => {
   it('defaults to backend/data/members.json when MEMBERS_FILE is unset', () => {
@@ -125,5 +125,17 @@ describe('standingsFilePath', () => {
     const absolute = resolve('/var/club/standings.json');
     expect(standingsFilePath({ STANDINGS_FILE: absolute })).toBe(absolute);
     expect(standingsFilePath({ STANDINGS_FILE: 'tmp/morosos.json' })).toBe(resolve(process.cwd(), 'tmp/morosos.json'));
+  });
+});
+
+describe('rentalsFilePath', () => {
+  it('defaults to backend/data/rentals.json when RENTALS_FILE is unset', () => {
+    expect(rentalsFilePath({})).toBe(resolve(__dirname, '../../data/rentals.json'));
+  });
+
+  it('passes an absolute RENTALS_FILE through and resolves a relative one against the cwd', () => {
+    const absolute = resolve('/var/club/rentals.json');
+    expect(rentalsFilePath({ RENTALS_FILE: absolute })).toBe(absolute);
+    expect(rentalsFilePath({ RENTALS_FILE: 'tmp/alquileres.json' })).toBe(resolve(process.cwd(), 'tmp/alquileres.json'));
   });
 });

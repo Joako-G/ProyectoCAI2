@@ -81,6 +81,32 @@ describe('ReportsView: revenue', () => {
     expect(within(receipts).getAllByRole('row').map((row) => row.textContent)).toContain('305/10/2026Nora Díaz (clase de prueba)Clases de pruebaEfectivo$ 3.000,00');
   });
 
+  it('shows rentals as the Alquileres concept and names the tenant of a rental receipt as such, not as a trial class', async () => {
+    stubApi({
+      revenue: buildRevenue({
+        total: 54500,
+        byConcept: [{ concept: 'socialFee', total: 1500 }, { concept: 'activityFee', total: 3000 }, { concept: 'rental', total: 50000 }],
+        operationsByConcept: [{ concept: 'socialFee', count: 1 }, { concept: 'activityFee', count: 1 }, { concept: 'rental', count: 1 }],
+        byMethod: [{ method: 'cash', total: 4500 }, { method: 'transfer', total: 50000 }],
+        receipts: [
+          { receiptNumber: 1, date: '2026-10-05', method: 'cash', total: 4500, concepts: ['socialFee', 'activityFee'], member: { memberNumber: '0001', fullName: 'Lucía Ríos' } },
+          { receiptNumber: 3, date: '2026-10-05', method: 'transfer', total: 50000, concepts: ['rental'], payer: { fullName: 'Buffet Sol' } },
+        ],
+        issued: { first: 1, last: 3, count: 2 },
+      }),
+    });
+    const user = userEvent.setup();
+    render(<ReportsView />);
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-10-05' } });
+    await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
+
+    const concepts = await screen.findByRole('table', { name: 'Recaudación por concepto' });
+    expect(within(concepts).getAllByRole('row').map((row) => row.textContent)).toContain('Alquileres191,7 %$ 50.000,00');
+    const receipts = screen.getByRole('table', { name: 'Comprobantes del período' });
+    expect(within(receipts).getAllByRole('row').map((row) => row.textContent)).toContain('305/10/2026Buffet Sol (alquiler)AlquileresTransferencia$ 50.000,00');
+  });
+
   it('requests the period chosen and shows the range the server worked out', async () => {
     const fetchMock = stubApi({ revenue: buildRevenue({ granularity: 'weekly', from: '2026-10-05', to: '2026-10-11' }) });
     const user = userEvent.setup();

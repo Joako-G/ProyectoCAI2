@@ -15,10 +15,20 @@ export interface AuditLabelSources {
   cashCounts(): Promise<ReadonlyArray<{ id: string; businessDate: string }>>;
   /** Only the receipt number is read: a trial class is named by it, never by the person's name or DNI. Optional: without it the short fallback is shown. */
   trialClasses?(): Promise<ReadonlyArray<{ id: string; receiptNumber: number }>>;
+  /**
+   * The rental catalog and charges. Only names and the receipt number are read: a tax id, a contact, an amount or a bank
+   * reference never reaches a label. Optional: without it the short fallback is shown.
+   */
+  rentals?(): Promise<{
+    spaces: ReadonlyArray<{ id: string; name: string }>;
+    tenants: ReadonlyArray<{ id: string; name: string }>;
+    agreements: ReadonlyArray<{ id: string; tenantId: string; spaceId: string }>;
+    charges: ReadonlyArray<{ id: string; receiptNumber: number }>;
+  }>;
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -36,6 +46,10 @@ const kindLabels: Record<AuditEntityType, string> = {
   face_profile: 'Perfil facial',
   activity_pause: 'Sin actividad',
   trial_class: 'Clase de prueba',
+  rental_space: 'Espacio de alquiler',
+  rental_tenant: 'Inquilino',
+  rental_agreement: 'Convenio de alquiler',
+  rental: 'Alquiler',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
@@ -54,6 +68,19 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   // A month without activity is keyed by its member's id, so it is named by the member number, never by a name.
   activity_pause: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Sin actividad del socio ${value}` },
   trial_class: { read: async (s) => ((await s.trialClasses?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Clase de prueba N.º ${value}` },
+  rental_space: { read: async (s) => ((await s.rentals?.())?.spaces ?? []).map((row) => [row.id, row.name]), text: (value) => `Espacio ${value}` },
+  rental_tenant: { read: async (s) => ((await s.rentals?.())?.tenants ?? []).map((row) => [row.id, row.name]), text: (value) => `Inquilino ${value}` },
+  rental_agreement: {
+    read: async (s) => {
+      const data = await s.rentals?.();
+      if (!data) return [];
+      const tenantName = new Map(data.tenants.map((row) => [row.id, row.name]));
+      const spaceName = new Map(data.spaces.map((row) => [row.id, row.name]));
+      return data.agreements.map((row): [string, string] => [row.id, `${tenantName.get(row.tenantId) ?? '?'} en ${spaceName.get(row.spaceId) ?? '?'}`]);
+    },
+    text: (value) => `Convenio de ${value}`,
+  },
+  rental: { read: async (s) => ((await s.rentals?.())?.charges ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Alquiler N.º ${value}` },
   cash_count: { read: async (s) => (await s.cashCounts()).map((row) => [row.id, row.businessDate]), text: (value) => `Arqueo del ${dayMonthYear(value)}` },
 };
 

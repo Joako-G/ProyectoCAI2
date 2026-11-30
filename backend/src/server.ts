@@ -12,6 +12,7 @@ import {
   membersFilePath,
   paymentsFilePath,
   pricingConfigFilePath,
+  rentalsFilePath,
   standingsFilePath,
   trialClassesFilePath,
 } from './config/paths.js';
@@ -52,6 +53,9 @@ import { createPaymentService } from './modules/payments/payment.service.js';
 import { createJsonTrialClassRepository } from './modules/trialclasses/json-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
 import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
+import { createJsonRentalRepository } from './modules/rentals/json-rental.repository.js';
+import { createRentalService } from './modules/rentals/rental.service.js';
+import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createReceiptSeries, highestReceiptNumberOf } from './shared/receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
@@ -68,7 +72,7 @@ import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
 import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
-import { combineIncomeSources, createPaymentIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
+import { combineIncomeSources, createPaymentIncomeSource, createRentalIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
@@ -91,6 +95,7 @@ const auditLabels: AuditLabelSources = {
   payments: async () => paymentRepository.list(),
   cashCounts: async () => cashCountRepository.list(),
   trialClasses: async () => trialClassRepository.list(),
+  rentals: async () => rentalRepository.read(),
 };
 const auditService = createAuditService({
   repository: createJsonAuditRepository(auditFilePath()),
@@ -136,9 +141,18 @@ const deregistrationService = createDeregistrationService({
   activityPauses: activityPauseRepository,
 });
 // Trial classes are charged to people who need not be members, so they have their own file. They share one receipt series
-// with the payments; the series serializes the number allocation of both services inside this process.
+// with the payments and the rentals; the series serializes the number allocation of both services inside this process.
 const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
-const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => paymentRepository.list()), highestReceiptNumberOf(() => trialClassRepository.list())]);
+// Rentals keep the spaces, tenants, agreements and charges together in their own file, and their charges draw from the same series.
+const rentalRepository = createJsonRentalRepository(rentalsFilePath());
+const receiptSeries = createReceiptSeries([
+  highestReceiptNumberOf(() => paymentRepository.list()),
+  highestReceiptNumberOf(() => trialClassRepository.list()),
+  highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
+]);
+const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries });
+// What the revenue report reads to count rentals as income.
+const rentalSource: RentalSource = { list: async () => (await rentalRepository.read()).charges };
 // What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
@@ -164,7 +178,7 @@ const receiptPdfService = createReceiptPdfService({ payments: paymentService, me
 const rosterService = createRosterService({ memberships: membershipService, members: memberService, disciplines: disciplineService });
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
-  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource)),
+  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource), createRentalIncomeSource(rentalSource)),
   standing: createAccountStandingSource({
     members: memberService,
     memberships: membershipService,
@@ -268,7 +282,7 @@ facesReady.then((available) => {
   }
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
   return bootstrap({
     memberService,
     membershipService,

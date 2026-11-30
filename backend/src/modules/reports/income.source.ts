@@ -1,4 +1,5 @@
 import type { PaymentRepository } from '../payments/payment.repository.js';
+import type { RentalSource } from '../rentals/rental.types.js';
 import type { TrialClassSource } from '../trialclasses/trial-class.types.js';
 import type { IncomeSource } from './report.types.js';
 
@@ -40,6 +41,28 @@ export function createTrialClassIncomeSource(trialClasses: TrialClassSource): In
         amount: trial.amount,
         annulled: trial.annulment !== undefined,
         payer: { fullName: `${trial.firstName} ${trial.lastName}` },
+      }));
+    },
+  };
+}
+
+/**
+ * Income entries from the rentals: one per charge, on the day it was recorded (so the Arqueo of that day expects it),
+ * for the month that was rented, flagged when annulled. The payer is the tenant's name; the tax id and the bank
+ * reference are never copied into a report. A rental belongs to no discipline, so no teacher settlement reads it.
+ */
+export function createRentalIncomeSource(rentals: RentalSource): IncomeSource {
+  return {
+    async list() {
+      return (await rentals.list()).map((charge) => ({
+        receiptNumber: charge.receiptNumber,
+        date: charge.date,
+        method: charge.method,
+        concept: 'rental' as const,
+        period: charge.period,
+        amount: charge.amount,
+        annulled: charge.annulment !== undefined,
+        payer: { fullName: charge.tenantName },
       }));
     },
   };

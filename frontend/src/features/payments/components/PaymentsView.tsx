@@ -5,6 +5,7 @@ import type { Member } from '../../members/types/member';
 import { describeReadError } from '../utils/payment-format';
 import type { TrialClassPrefill } from '../types/trial-class';
 import { MemberPayments } from './MemberPayments';
+import { RentalTransfers } from './RentalTransfers';
 import { TrialClassesView } from './TrialClassesView';
 
 interface PaymentsViewProps {
@@ -27,7 +28,7 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
   const [dni, setDni] = useState(initialDni);
   const [search, setSearch] = useState<SearchState>({ phase: 'idle' });
   const [chosen, setChosen] = useState<Member>();
-  const [tab, setTab] = useState<'members' | 'trial'>('members');
+  const [tab, setTab] = useState<'members' | 'trial' | 'rentals'>('members');
   // What the charge form opens with; a new object remounts the form, so a second entry point refills it.
   const [prefill, setPrefill] = useState<TrialClassPrefill>();
 
@@ -69,9 +70,10 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
       <div className="report-tabs" role="tablist" aria-label="Secciones de cobros">
         <button type="button" role="tab" id="payments-tab-members" aria-selected={tab === 'members'} aria-controls="payments-panel" className="report-tabs__tab" onClick={() => setTab('members')}>Cobros a socios</button>
         <button type="button" role="tab" id="payments-tab-trial" aria-selected={tab === 'trial'} aria-controls="payments-panel" className="report-tabs__tab" onClick={() => (tab === 'trial' ? undefined : openTrial(chosen))}>Clases de prueba</button>
+        <button type="button" role="tab" id="payments-tab-rentals" aria-selected={tab === 'rentals'} aria-controls="payments-panel" className="report-tabs__tab" onClick={() => setTab('rentals')}>Alquileres</button>
       </div>
-      <div id="payments-panel" role="tabpanel" aria-labelledby={tab === 'members' ? 'payments-tab-members' : 'payments-tab-trial'} className="payments-view">
-      {tab === 'trial' ? <TrialClassesView key={`${prefill?.dni}|${prefill?.firstName}|${prefill?.lastName}`} canCollect={canCollect} canAnnul={canAnnul} prefill={prefill} /> : (
+      <div id="payments-panel" role="tabpanel" aria-labelledby={`payments-tab-${tab}`} className="payments-view">
+      {tab === 'rentals' ? <RentalTransfers canCollect={canCollect} /> : tab === 'trial' ? <TrialClassesView key={`${prefill?.dni}|${prefill?.firstName}|${prefill?.lastName}`} canCollect={canCollect} canAnnul={canAnnul} prefill={prefill} /> : (
       <>
       <section className="card payments-section" aria-label="Cobros">
         <form className="members-toolbar__search" role="search" onSubmit={handleSubmit}>

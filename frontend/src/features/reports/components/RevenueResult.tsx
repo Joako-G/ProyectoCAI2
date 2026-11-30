@@ -22,10 +22,11 @@ function TotalRow({ cells, span = 1, labels = [] }: { cells: React.ReactNode[]; 
   );
 }
 
-/** Presentational: the revenue of one period with the figures that add up to its total, ready to print and sign. */
-const receiptPerson = ({ member, payer }: RevenueReport['receipts'][number]) =>
-  member ? `${member.fullName} (N° ${member.memberNumber})` : payer ? `${payer.fullName} (clase de prueba)` : '—';
+// A receipt without a member is paid by a person for a trial class or by a tenant for a rental.
+const receiptPerson = ({ member, payer, concepts }: RevenueReport['receipts'][number]) =>
+  member ? `${member.fullName} (N° ${member.memberNumber})` : payer ? `${payer.fullName} (${concepts.includes('rental') ? 'alquiler' : 'clase de prueba'})` : '—';
 
+/** Presentational: the revenue of one period with the figures that add up to its total, ready to print and sign. */
 export function RevenueResult({ report, issuedBy, cashCount }: { report: RevenueReport; issuedBy?: string; cashCount?: CashCount }) {
   const issuedAt = useMemo(() => new Date(), [report]);
   const mismatches = revenueMismatches(report);

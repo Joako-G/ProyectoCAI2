@@ -162,6 +162,52 @@ describe('role-based navigation', () => {
     });
   });
 
+  describe('Alquileres', () => {
+    const COLLECTOR: Capability[] = [...SECRETARY, 'payments:read', 'payments:collect'];
+
+    function stubRentals(capabilities: Capability[]) {
+      stubSession('secretary', capabilities);
+      const base = fetch as unknown as (input: RequestInfo | URL) => Promise<Response>;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        if (input === '/api/rentals/tenants') return json([{ id: 'tenant-1', name: 'Café del Club', active: true, createdAt: '2026-11-01T15:00:00.000Z' }]);
+        if (String(input).startsWith('/api/rentals/')) return json([]);
+        return base(input);
+      }));
+    }
+
+    it('shows Alquileres to payments:read holders at /alquileres, charging for a secretary without the catalog actions', async () => {
+      stubRentals(COLLECTOR);
+      const user = userEvent.setup();
+      renderApp();
+      await user.click(await screen.findByRole('link', { name: /Alquileres/ }));
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Alquileres' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Ruta actual')).toHaveTextContent('/alquileres');
+      expect(await screen.findByRole('region', { name: 'Cobrar alquiler' })).toBeInTheDocument();
+      await user.click(screen.getByRole('tab', { name: 'Inquilinos' }));
+      expect(await screen.findByText('Café del Club')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Nuevo inquilino' })).not.toBeInTheDocument();
+    });
+
+    it('lets only rentals:manage holders create tenants, and only payments:collect holders charge', async () => {
+      stubRentals([...SECRETARY, 'payments:read', 'rentals:manage']);
+      const user = userEvent.setup();
+      renderApp('/alquileres');
+
+      expect(await screen.findByRole('tab', { name: 'Historial' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('tab', { name: 'Cobrar' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('tab', { name: 'Inquilinos' }));
+      expect(await screen.findByRole('button', { name: 'Nuevo inquilino' })).toBeInTheDocument();
+    });
+
+    it('hides Alquileres from a teacher', async () => {
+      stubSession('teacher', ['roster:read']);
+      renderApp();
+      await screen.findByRole('heading', { level: 1, name: 'Mis disciplinas' });
+      expect(screen.queryByRole('link', { name: /Alquileres/ })).not.toBeInTheDocument();
+    });
+  });
+
   it('shows a role without capabilities no sections, a neutral notice, and keeps the session panel', async () => {
     stubSession('unassigned', []);
     renderApp();
