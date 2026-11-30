@@ -54,6 +54,33 @@ describe('ReportsView: revenue', () => {
     expect(within(receipts).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['105/10/2026Lucía Ríos (N° 0001)Cuotas sociales, Cuotas de actividadesEfectivo$ 4.000,00', '205/10/2026Ana Gómez (N° 0002)Cuotas socialesQR$ 500,00', 'TOTAL$ 4.500,00']);
   });
 
+  it('shows trial classes as their own concept and names the payer of a receipt that has no member', async () => {
+    stubApi({
+      revenue: buildRevenue({
+        total: 7500,
+        byConcept: [{ concept: 'socialFee', total: 1500 }, { concept: 'activityFee', total: 3000 }, { concept: 'trialClass', total: 3000 }],
+        operationsByConcept: [{ concept: 'socialFee', count: 1 }, { concept: 'activityFee', count: 1 }, { concept: 'trialClass', count: 1 }],
+        byMethod: [{ method: 'cash', total: 7000 }, { method: 'qr', total: 500 }],
+        receipts: [
+          { receiptNumber: 1, date: '2026-10-05', method: 'cash', total: 4000, concepts: ['socialFee', 'activityFee'], member: { memberNumber: '0001', fullName: 'Lucía Ríos' } },
+          { receiptNumber: 2, date: '2026-10-05', method: 'qr', total: 500, concepts: ['socialFee'], member: { memberNumber: '0002', fullName: 'Ana Gómez' } },
+          { receiptNumber: 3, date: '2026-10-05', method: 'cash', total: 3000, concepts: ['trialClass'], payer: { fullName: 'Nora Díaz' } },
+        ],
+        issued: { first: 1, last: 3, count: 3 },
+      }),
+    });
+    const user = userEvent.setup();
+    render(<ReportsView />);
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-10-05' } });
+    await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
+
+    const concepts = await screen.findByRole('table', { name: 'Recaudación por concepto' });
+    expect(within(concepts).getAllByRole('row').map((row) => row.textContent)).toContain('Clases de prueba140,0 %$ 3.000,00');
+    const receipts = screen.getByRole('table', { name: 'Comprobantes del período' });
+    expect(within(receipts).getAllByRole('row').map((row) => row.textContent)).toContain('305/10/2026Nora Díaz (clase de prueba)Clases de pruebaEfectivo$ 3.000,00');
+  });
+
   it('requests the period chosen and shows the range the server worked out', async () => {
     const fetchMock = stubApi({ revenue: buildRevenue({ granularity: 'weekly', from: '2026-10-05', to: '2026-10-11' }) });
     const user = userEvent.setup();

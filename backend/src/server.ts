@@ -64,7 +64,7 @@ import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
 import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
-import { createPaymentIncomeSource } from './modules/reports/income.source.js';
+import { combineIncomeSources, createPaymentIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
@@ -135,7 +135,7 @@ const deregistrationService = createDeregistrationService({
 // with the payments; the series serializes the number allocation of both services inside this process.
 const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
 const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => paymentRepository.list()), highestReceiptNumberOf(() => trialClassRepository.list())]);
-// What the revenue report will read; nothing consumes it yet.
+// What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
   receiptSeries,
@@ -160,7 +160,7 @@ const receiptPdfService = createReceiptPdfService({ payments: paymentService, me
 const rosterService = createRosterService({ memberships: membershipService, members: memberService, disciplines: disciplineService });
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
-  income: createPaymentIncomeSource(paymentRepository),
+  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource)),
   standing: createAccountStandingSource({
     members: memberService,
     memberships: membershipService,

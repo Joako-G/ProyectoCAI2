@@ -1,11 +1,16 @@
-import type { ChargeLineKind, ClubDate } from '../payments/charge.types.js';
+import { CHARGE_LINE_KINDS, type ClubDate } from '../payments/charge.types.js';
 import type { PaymentMethod } from '../payments/payment.types.js';
 import type { Money, Period } from '../payments/pricing.types.js';
 
 export const REPORT_GRANULARITIES = ['daily', 'weekly', 'monthly'] as const;
 export type ReportGranularity = (typeof REPORT_GRANULARITIES)[number];
 
-export type IncomeConcept = ChargeLineKind;
+/**
+ * Every concept income can have: the payment lines plus the trial class, which is a separate record and never a
+ * payment line. The reports and the Arqueo iterate this list so their concept rows still add up to the total.
+ */
+export const INCOME_CONCEPTS = [...CHARGE_LINE_KINDS, 'trialClass'] as const;
+export type IncomeConcept = (typeof INCOME_CONCEPTS)[number];
 
 /**
  * One amount of income as reports see it, whatever stored it. Reports read only this shape, so a future
@@ -16,7 +21,10 @@ export interface IncomeEntry {
   /** Club-local date the money was taken. */
   date: ClubDate;
   method: PaymentMethod;
-  memberId: string;
+  /** Absent for income that does not come from a member, such as a trial class. */
+  memberId?: string;
+  /** Who paid when there is no member to point to; trial classes are charged by name and DNI. */
+  payer?: { fullName: string };
   concept: IncomeConcept;
   /** The month the amount is for, which can differ from the month it was paid. */
   period: Period;
@@ -59,6 +67,8 @@ export interface RevenueReport {
     concepts: IncomeConcept[];
     /** Absent when the member no longer exists in the list; never guessed. */
     member?: { memberNumber: string; fullName: string };
+    /** The person paying, for a receipt that has no member (a trial class). */
+    payer?: { fullName: string };
   }>;
   /** Annulled payments of the range, shown apart and never netted into the figures above. */
   annulled: { count: number; total: Money };

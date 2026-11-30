@@ -1,6 +1,6 @@
 import { createJsonStore } from '../../database/json-store.js';
-import { CHARGE_LINE_KINDS } from '../payments/charge.types.js';
 import { PAYMENT_METHODS } from '../payments/payment.types.js';
+import { INCOME_CONCEPTS } from '../reports/report.types.js';
 import type { CashCountRepository } from './cashcount.repository.js';
 import type { CashCount } from './cashcount.types.js';
 
@@ -25,7 +25,7 @@ function isWellShaped(value: unknown): value is CashCount {
     isMoney(expected.total) &&
     isMoney(expected.cash) &&
     isRows(expected.byMethod, 'method', PAYMENT_METHODS) &&
-    isRows(expected.byConcept, 'concept', CHARGE_LINE_KINDS)
+    isRows(expected.byConcept, 'concept', INCOME_CONCEPTS)
   );
 }
 

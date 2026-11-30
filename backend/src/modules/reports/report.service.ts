@@ -1,8 +1,8 @@
-import { CHARGE_LINE_KINDS } from '../payments/charge.types.js';
 import type { ClubDate } from '../payments/charge.types.js';
 import { PAYMENT_METHODS } from '../payments/payment.types.js';
 import { NotFoundError, ValidationError } from '../../shared/errors.js';
 import {
+  INCOME_CONCEPTS,
   REPORT_GRANULARITIES,
   type DisciplineIncome,
   type DisciplineIncomeQuery,
@@ -72,10 +72,10 @@ function revenueReport(entries: readonly IncomeEntry[], query: RevenueQuery, mem
     from,
     to,
     total: sum(valid),
-    byConcept: CHARGE_LINE_KINDS
+    byConcept: INCOME_CONCEPTS
       .map((concept) => ({ concept, total: sum(valid.filter((entry) => entry.concept === concept)) }))
       .filter((row) => valid.some((entry) => entry.concept === row.concept)),
-    operationsByConcept: CHARGE_LINE_KINDS
+    operationsByConcept: INCOME_CONCEPTS
       .map((concept) => ({ concept, count: valid.filter((entry) => entry.concept === concept).length }))
       .filter((row) => row.count > 0),
     byMethod: PAYMENT_METHODS
@@ -84,14 +84,16 @@ function revenueReport(entries: readonly IncomeEntry[], query: RevenueQuery, mem
     receipts: [...receipts.entries()]
       .sort(([a], [b]) => a - b)
       .map(([receiptNumber, lines]) => {
-        const member = members.get(lines[0]!.memberId);
+        const first = lines[0]!;
+        const member = first.memberId === undefined ? undefined : members.get(first.memberId);
         return {
           receiptNumber,
           date: lines[0]!.date,
           method: lines[0]!.method,
           total: sum(lines),
-          concepts: CHARGE_LINE_KINDS.filter((concept) => lines.some((line) => line.concept === concept)),
+          concepts: INCOME_CONCEPTS.filter((concept) => lines.some((line) => line.concept === concept)),
           ...(member ? { member: { memberNumber: member.memberNumber, fullName: `${member.firstName} ${member.lastName}` } } : {}),
+          ...(first.payer ? { payer: first.payer } : {}),
         };
       }),
     annulled: { count: new Set(annulled.map((entry) => entry.receiptNumber)).size, total: sum(annulled) },
@@ -189,7 +191,7 @@ export function createReportService({ income, standing, members, disciplines }: 
       const fees = entries.filter((entry) => entry.concept === 'activityFee');
       const memberById = new Map((await members.list()).map((member) => [member.id, member]));
       const upToDate = await standing.upToDate(period);
-      const students = [...new Set(fees.map((entry) => entry.memberId))]
+      const students = [...new Set(fees.flatMap((entry) => (entry.memberId === undefined ? [] : [entry.memberId])))]
         .filter((memberId) => upToDate.has(memberId))
         .flatMap((memberId) => {
           const member = memberById.get(memberId);

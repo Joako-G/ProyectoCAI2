@@ -2,7 +2,7 @@ import type { PaymentMethod } from '../../payments/types/payment';
 
 export type ReportGranularity = 'daily' | 'weekly' | 'monthly';
 
-export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement';
+export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement' | 'trialClass';
 
 /** Mirrors `RevenueReport` in backend/src/modules/reports/report.types.ts. */
 export interface RevenueReport {
@@ -22,6 +22,8 @@ export interface RevenueReport {
     concepts: IncomeConcept[];
     /** Absent when the server could not find the member. */
     member?: { memberNumber: string; fullName: string };
+    /** The person paying a receipt that has no member (a trial class). */
+    payer?: { fullName: string };
   }>;
   annulled: { count: number; total: number };
   /** Receipt numbers issued in the range, annulled ones included. */
