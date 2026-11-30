@@ -16,6 +16,8 @@ function stubApi(member: Member, history: () => Response | Promise<Response>) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url === HISTORY_URL) return history();
     if (url === ACCOUNT_URL) return jsonResponse(buildAccount());
+    // The member of the fixtures has no trial classes; the record reads them by DNI.
+    if (url.startsWith('/api/payments/trial-classes')) return jsonResponse([]);
     return jsonResponse(member);
   });
   vi.stubGlobal('fetch', fetchMock);

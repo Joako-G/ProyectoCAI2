@@ -19,6 +19,8 @@ function stubApi(member: Member, accountResponse: () => Response | Promise<Respo
     if (url === ACCOUNT_URL) return accountResponse();
     // The payment history under the sheet has its own tests; here it is just an empty one.
     if (url === HISTORY_URL) return jsonResponse([]);
+    // The member of the fixtures has no trial classes; the record reads them by DNI.
+    if (url.startsWith('/api/payments/trial-classes')) return jsonResponse([]);
     return jsonResponse(member);
   });
   vi.stubGlobal('fetch', fetchMock);

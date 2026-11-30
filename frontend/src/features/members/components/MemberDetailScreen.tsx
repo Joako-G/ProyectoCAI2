@@ -9,6 +9,7 @@ import { MemberAccountCard } from './MemberAccountCard';
 import { MemberDetail } from './MemberDetail';
 import { DeactivateDialog, ReactivateDialog } from './MemberDialogs';
 import { MemberPaymentHistory } from './MemberPaymentHistory';
+import { MemberTrialClasses } from './MemberTrialClasses';
 
 interface MemberDetailScreenProps {
   id: string;
@@ -133,6 +134,7 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
         ) : null}
       </div>
       {canReadPayments ? <MemberPaymentHistory memberId={member.id} disciplines={catalogDisciplines(catalog)} /> : null}
+      {canReadPayments ? <MemberTrialClasses dni={member.dni} /> : null}
       {dialog === 'deactivate' ? (
         <DeactivateDialog
           memberName={memberName}
