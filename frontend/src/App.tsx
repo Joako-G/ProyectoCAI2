@@ -12,6 +12,7 @@ import { ArqueoView } from './features/cashcount/components/ArqueoView';
 import { DisciplinesView } from './features/disciplines/components/DisciplinesView';
 import { ExpensesView } from './features/expenses/components/ExpensesView';
 import { EnrollmentScreen } from './features/enrollment/components/EnrollmentScreen';
+import { DebtorsView } from './features/standings/components/DebtorsView';
 import { NoticesView } from './features/notices/components/NoticesView';
 import { PaymentsRoute } from './features/payments/components/PaymentsRoute';
 import { PricingView } from './features/pricing/components/PricingView';
@@ -35,6 +36,7 @@ function pageFor(section: Section, user: AuthUser) {
     case 'disciplines': return <DisciplinesView canWrite={can(user, 'disciplines:write')} />;
     case 'payments': return <PaymentsRoute canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} />;
     case 'notices': return <NoticesView />;
+    case 'debtors': return <DebtorsView canRefresh={can(user, 'standings:refresh')} />;
     case 'access': return <AccessPage />;
     case 'cashcount': return <ArqueoView />;
     case 'reports': return <ReportsView issuedBy={user.name} canReadCashCount={can(user, 'cashcount:run')} />;

@@ -33,6 +33,8 @@ export const permissions = {
   'audit:read': ['head_secretary'],
   // The daily backup (RNF-03): see when the last copy ran and make one now. Provisional: the club has yet to confirm who may.
   'backup:run': ['head_secretary'],
+  // "Actualizar ahora" in Morosos (RF-26): the daily run on demand. Reading the section uses notices:read.
+  'standings:refresh': ['head_secretary'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof permissions;

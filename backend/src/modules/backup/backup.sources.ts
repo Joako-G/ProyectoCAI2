@@ -11,6 +11,7 @@ import {
   membersFilePath,
   paymentsFilePath,
   pricingConfigFilePath,
+  standingsFilePath,
   trialClassesFilePath,
 } from '../../config/paths.js';
 import { defaultUsersFilePath } from '../users/user.repository.js';
@@ -31,6 +32,7 @@ export function backupSources(env: NodeJS.ProcessEnv = process.env, usersFile: s
     { name: 'trial-classes.json', path: trialClassesFilePath(env) },
     { name: 'deregistrations.json', path: deregistrationsFilePath(env) },
     { name: 'activity-pauses.json', path: activityPausesFilePath(env) },
+    { name: 'standings.json', path: standingsFilePath(env) },
     { name: 'audit.json', path: auditFilePath(env) },
     { name: 'cashcounts.json', path: cashCountsFilePath(env) },
     { name: 'expenses.json', path: expensesFilePath(env) },

@@ -12,6 +12,7 @@ import {
   membersFilePath,
   paymentsFilePath,
   pricingConfigFilePath,
+  standingsFilePath,
   trialClassesFilePath,
 } from './config/paths.js';
 import { databaseUrl } from './config/database.js';
@@ -39,6 +40,9 @@ import { backupSources } from './modules/backup/backup.sources.js';
 import { createJsonAuditRepository } from './modules/audit/json-audit.repository.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
 import { createJsonPricingConfigRepository } from './modules/payments/json-pricing-config.repository.js';
+import { createStandingRefresh } from './modules/standings/standing.checks.js';
+import { createJsonStandingRepository } from './modules/standings/json-standing.repository.js';
+import { createStandingService } from './modules/standings/standing.service.js';
 import { createJsonPaymentRepository } from './modules/payments/json-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
@@ -197,6 +201,23 @@ const noticeService = createNoticeService({
   // Which welcome emails are running, sent or uncertain; in memory, so it is lost when the server restarts.
   sendState: createMailSendStore(),
 });
+// RF-26: the stored standing of every active member and its history, a read model for the Morosos section. The amounts and
+// the WhatsApp links come from the debt notices. The run is the scheduler's, and "Actualizar ahora" calls the same two steps.
+const standingService = createStandingService({
+  repository: createJsonStandingRepository(standingsFilePath()),
+  members: memberService,
+  memberships: membershipService,
+  payments: paymentRepository,
+  pricing: pricingConfigService,
+  deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
+  notices: noticeService,
+});
+const standingApi = {
+  debtors: standingService.debtors,
+  history: standingService.history,
+  refresh: createStandingRefresh({ deregistrations: deregistrationService, standings: standingService, log: (message) => console.error(message) }),
+};
 // The members screen's stat cards read the same four sources once per request.
 const memberSummaryService = createMemberSummaryService({
   members: memberService,
@@ -247,7 +268,7 @@ facesReady.then((available) => {
   }
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
   return bootstrap({
     memberService,
     membershipService,
@@ -257,8 +278,8 @@ facesReady.then((available) => {
         console.log(`Server listening on port ${port}`);
         // Checks now and then every hour; a copy is made when the last good one is a day old.
         startBackupScheduler({ service: backupService });
-        // Records the members who reached deregistration, now and then once a day, so their debt stays frozen.
-        startDeregistrationScheduler({ service: deregistrationService });
+        // Records the members who reached deregistration and then stores every standing, now and then once a day, so their debt stays frozen and Morosos is current.
+        startDeregistrationScheduler({ service: deregistrationService, standings: standingService });
       });
     },
     log: (message, error) => console.error(message, error),

@@ -53,6 +53,8 @@ const WRITES_NOTHING = [
   'POST /api/faces/enrollments',
   'POST /api/faces/enrollments/missing/progress',
   'POST /api/faces/enrollments/missing/cancel',
+  // Rewrites the standings read model, derived state like the deregistration records: no user decision, so no entry (RF-26).
+  'POST /api/standings/refresh',
 ];
 
 // Routes that write, but into their own record instead of the audit log. An entrance check is written to the

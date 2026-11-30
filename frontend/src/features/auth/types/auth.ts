@@ -20,7 +20,8 @@ export type Capability =
   | 'config:read'
   | 'config:manage'
   | 'audit:read'
-  | 'backup:run';
+  | 'backup:run'
+  | 'standings:refresh';
 
 /** The signed-in account as returned by `POST /auth/login`, with the capabilities of its role. */
 export interface AuthUser {

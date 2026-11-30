@@ -79,3 +79,51 @@ describe('deregistration scheduler', () => {
     spy.mockRestore();
   });
 });
+
+describe('deregistration scheduler with the standing step', () => {
+  function setupBoth({ deregistration = async () => ({ recorded: [] as DeregistrationRecord[] }), standing = async () => ({ evaluatedAt: '2026-11-28T10:00:00.000Z', changed: 0 }) } = {}) {
+    const order: string[] = [];
+    const service = { evaluate: vi.fn(async () => { order.push('deregistrations'); return deregistration(); }) };
+    const standings = { evaluate: vi.fn(async () => { order.push('standings'); return standing(); }) };
+    const log = vi.fn();
+    const scheduler = startDeregistrationScheduler({ service, standings, log });
+    return { service, standings, log, scheduler, order };
+  }
+
+  it('runs the deregistrations first and then the standings, at start and every day', async () => {
+    const { standings, scheduler, order } = setupBoth();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(order).toEqual(['deregistrations', 'standings']);
+    await vi.advanceTimersByTimeAsync(DAY);
+    expect(standings.evaluate).toHaveBeenCalledTimes(2);
+    scheduler.stop();
+  });
+
+  it('reports both steps', async () => {
+    const { scheduler, log } = setupBoth({ deregistration: async () => ({ recorded: [record] }), standing: async () => ({ evaluatedAt: 'x', changed: 4 }) });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await scheduler.tick()).toEqual({ outcome: 'ran', recorded: 1, standings: { outcome: 'ran', changed: 4 } });
+    expect(log).not.toHaveBeenCalled();
+    scheduler.stop();
+  });
+
+  it('still updates the standings when the deregistration check fails, with a fixed message', async () => {
+    const { standings, scheduler, log } = setupBoth({ deregistration: async () => { throw new Error('secret path'); } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await scheduler.tick()).toEqual({ outcome: 'failed', recorded: 0, standings: { outcome: 'ran', changed: 0 } });
+    expect(standings.evaluate).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith('The scheduled deregistration check failed');
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('secret'));
+    scheduler.stop();
+  });
+
+  it('still records the deregistrations when the standing update fails, with a fixed message', async () => {
+    const { service, scheduler, log } = setupBoth({ standing: async () => { throw new Error('secret path'); } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await scheduler.tick()).toEqual({ outcome: 'ran', recorded: 0, standings: { outcome: 'failed', changed: 0 } });
+    expect(service.evaluate).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith('The scheduled standing update failed');
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('secret'));
+    scheduler.stop();
+  });
+});

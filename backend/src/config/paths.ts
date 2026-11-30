@@ -56,6 +56,10 @@ export function activityPausesFilePath(env: NodeJS.ProcessEnv = process.env): st
   return dataFilePath(env, 'ACTIVITY_PAUSES_FILE', 'activity-pauses.json');
 }
 
+export function standingsFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  return dataFilePath(env, 'STANDINGS_FILE', 'standings.json');
+}
+
 export function trialClassesFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return dataFilePath(env, 'TRIAL_CLASSES_FILE', 'trial-classes.json');
 }

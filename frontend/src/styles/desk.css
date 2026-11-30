@@ -62,6 +62,15 @@
   overflow-x: auto;
 }
 
+/* A note and the action that refreshes it, side by side and wrapping on a narrow screen. */
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .desk-note {
   margin: 0;
   font-size: 13px;

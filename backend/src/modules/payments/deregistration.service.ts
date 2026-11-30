@@ -1,7 +1,8 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
-import { accountStanding, owedConcepts, type AccountMember } from './account.js';
+import type { AccountMember } from './account.js';
 import { firstPeriodFor, reconstructDeregistrationDate } from './deregistration.js';
+import { deriveMemberAccount } from './member-account.js';
 import type { DeregistrationRepository } from './deregistration.repository.js';
 import type { ActivityPauseSource } from './activity-pause.repository.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
@@ -39,8 +40,9 @@ export function createDeregistrationService({ repository, members, memberships, 
       if (member.status !== 'active' || alreadyOpen.has(member.id) || !pick(member)) continue;
       // Months spent deregistered before a re-registration are never owed, so they cannot deregister the member again.
       const floor = firstPeriodFor(existing, member.id, firstPeriod);
-      const owed = owedConcepts({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, activityPauses: pauses });
-      if (accountStanding(owed, asOf, config) !== 'deregistered') continue;
+      // The shared derivation, as the notices and the stored standings use it; a member with an open record never gets here.
+      const { standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records: existing, activityPauses: pauses, rules: config, tariffFloor: firstPeriod, asOf });
+      if (standing !== 'deregistered') continue;
       const deregisteredOn = reconstructDeregistrationDate({ member, memberships: history, payments: paid, firstPeriod: floor, asOf, rules: config, activityPauses: pauses });
       const record: DeregistrationRecord = {
         memberId: member.id,
