@@ -103,7 +103,8 @@ export function createStandingService({ repository, members, memberships, paymen
     /**
      * Debtors and deregistered members as the last run stored them, active ones only, deregistered first and then the
      * oldest `since`. The months, the dates and the last payment are the run's; the amount and the link are read now, from the
-     * debt notices, so they are never older than the screen. A member who paid since the run still shows until the next run.
+     * debt notices, so they are never older than the screen. A debtor who paid since the run (no longer in the debt
+     * notices) is hidden right away; a deregistered member stays listed until re-registering, even with the old debt paid.
      */
     async debtors(): Promise<DebtorList> {
       const [data, allMembers, noticeList] = await Promise.all([repository.read(), members.list(), notices?.debtNotices() ?? { rows: [] }]);
@@ -114,6 +115,7 @@ export function createStandingService({ repository, members, memberships, paymen
         const member = byId.get(memberId);
         if (!member || member.status !== 'active' || stored.standing === 'up_to_date') continue;
         const notice = noticeOf.get(memberId);
+        if (stored.standing === 'debtor' && !notice) continue;
         rows.push({
           memberId,
           memberNumber: member.memberNumber,

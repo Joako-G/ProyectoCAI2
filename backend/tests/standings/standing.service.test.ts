@@ -184,7 +184,7 @@ describe('the debtors list', () => {
     const memberships = members.map((member) => basket(member.id, '2026-07-01'));
     const payments = [paid('a', '2026-09-05', ['2026-07', '2026-08', '2026-09']), paid('b', '2026-08-04', ['2026-07', '2026-08']), paid('c', '2026-10-05', ['2026-07', '2026-08', '2026-09', '2026-10'])];
     const context = await setup(members, memberships, payments, '2026-11-28T15:00:00Z');
-    const rows = [notice('a', 80000, 'https://wa.me/1?text=a'), notice('b', 120000, null)];
+    const rows = [notice('a', 80000, 'https://wa.me/1?text=a'), notice('b', 120000, null), notice('c', 40000, null)];
     const withNotices = createStandingService({
       repository: context.repository,
       members: { list: async () => context.state.members },
@@ -197,8 +197,17 @@ describe('the debtors list', () => {
     });
     await context.deregistrations.evaluate();
     await withNotices.evaluate();
-    return { ...context, service: withNotices };
+    return { ...context, service: withNotices, noticeRows: rows };
   }
+
+  it('hides a debtor who has paid since the last run, but keeps a deregistered member listed', async () => {
+    const context = await debtorsContext();
+    // c (debtor) and a (deregistered) pay everything after the run: the live debt notices no longer list them.
+    context.noticeRows.splice(0, context.noticeRows.length, ...context.noticeRows.filter((row) => row.memberId !== 'c' && row.memberId !== 'a'));
+    const shown = (await context.service.debtors()).rows.map((row) => row.memberNumber);
+    expect(shown).not.toContain('3');
+    expect(shown).toContain('1');
+  });
 
   it('lists debtors and deregistered members with the decided columns, deregistered first, then by since', async () => {
     const context = await debtorsContext();
