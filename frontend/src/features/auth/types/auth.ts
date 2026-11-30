@@ -21,7 +21,8 @@ export type Capability =
   | 'config:manage'
   | 'audit:read'
   | 'backup:run'
-  | 'standings:refresh';
+  | 'standings:refresh'
+  | 'rentals:manage';
 
 /** The signed-in account as returned by `POST /auth/login`, with the capabilities of its role. */
 export interface AuthUser {

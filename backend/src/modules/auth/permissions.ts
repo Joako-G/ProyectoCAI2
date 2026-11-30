@@ -35,6 +35,8 @@ export const permissions = {
   'backup:run': ['head_secretary'],
   // "Actualizar ahora" in Morosos (RF-26): the daily run on demand. Reading the section uses notices:read.
   'standings:refresh': ['head_secretary'],
+  // Rentals (RF-16): the head secretary manages the spaces, tenants and agreements. Charging uses payments:collect, annulling payments:annul.
+  'rentals:manage': ['head_secretary'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof permissions;

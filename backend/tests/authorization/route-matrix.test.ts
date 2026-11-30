@@ -10,6 +10,7 @@ import { createTestContext as createMemberships } from '../memberships/helpers.j
 import { createTestContext as createPricing } from '../payments/pricing-config.helpers.js';
 import { createTestContext as createPayments } from '../payments/payment.helpers.js';
 import { createTestContext as createTrialClasses } from '../trialclasses/helpers.js';
+import { createTestContext as createRentals } from '../rentals/helpers.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createGreetingBus } from '../../src/modules/access/greeting.bus.js';
 import { createMemberSummaryService } from '../../src/modules/members/member-summary.service.js';
@@ -38,7 +39,8 @@ beforeAll(async () => {
   const audit = await createAudit();
   const expenses = await createExpenses();
   const trialClasses = await createTrialClasses();
-  cleanups.push(trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
+  const rentals = await createRentals();
+  cleanups.push(rentals.cleanup, trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
   server = await listenOnFetchSafePort(createApp({
     storePath: users.storePath,
     memberService: members.service,
@@ -48,6 +50,7 @@ beforeAll(async () => {
     pricingConfigService: pricing.service,
     paymentService: payments.service,
     trialClassService: trialClasses.service,
+    rentalService: rentals.service,
     receiptPdfService: { render: async () => { throw new NotFoundError('Payment not found'); } },
     reportService: cashCount.reports,
     cashCountService: cashCount.cashCount,

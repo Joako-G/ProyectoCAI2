@@ -28,6 +28,15 @@ describe('audit-format', () => {
     expect(memberNumberOf({ entityType: 'trial_class', entityLabel: 'Clase de prueba N.º 12' })).toBeUndefined();
   });
 
+  it('names the rental records in the filter, and takes no member number from their labels', () => {
+    expect(entityTypeLabel('rental')).toBe('Alquileres');
+    expect(entityTypeLabel('rental_space')).toBe('Espacios de alquiler');
+    expect(entityTypeLabel('rental_tenant')).toBe('Inquilinos');
+    expect(entityTypeLabel('rental_agreement')).toBe('Convenios de alquiler');
+    expect(memberNumberOf({ entityType: 'rental', entityLabel: 'Alquiler N.º 12' })).toBeUndefined();
+    expect(changedFieldsLabel(['contact', 'taxId', 'monthlyAmount'])).toBe('Contacto, CUIT o DNI, Importe mensual');
+  });
+
   it('lists changed fields with friendly names, keeps unknown ones as they are and shows a dash for none', () => {
     expect(changedFieldsLabel(['category', 'whatsapp'])).toBe('Categoría, WhatsApp');
     expect(changedFieldsLabel(['password'])).toBe('Contraseña');

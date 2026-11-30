@@ -64,6 +64,10 @@ export function trialClassesFilePath(env: NodeJS.ProcessEnv = process.env): stri
   return dataFilePath(env, 'TRIAL_CLASSES_FILE', 'trial-classes.json');
 }
 
+export function rentalsFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  return dataFilePath(env, 'RENTALS_FILE', 'rentals.json');
+}
+
 export function auditFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return dataFilePath(env, 'AUDIT_FILE', 'audit.json');
 }

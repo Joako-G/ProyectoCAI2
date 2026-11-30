@@ -14,7 +14,11 @@ export type AuditEntityType =
   | 'backup'
   | 'face_profile'
   | 'activity_pause'
-  | 'trial_class';
+  | 'trial_class'
+  | 'rental_space'
+  | 'rental_tenant'
+  | 'rental_agreement'
+  | 'rental';
 
 /** Audit writes that failed since the server last started; it resets on restart. */
 export interface AuditFailedWrites {

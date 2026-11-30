@@ -69,6 +69,10 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   face_profile: 'Perfiles faciales',
   activity_pause: 'Meses sin actividad',
   trial_class: 'Clases de prueba',
+  rental_space: 'Espacios de alquiler',
+  rental_tenant: 'Inquilinos',
+  rental_agreement: 'Convenios de alquiler',
+  rental: 'Alquileres',
 };
 
 /** Every entity type in the order the filter offers them. */
@@ -108,6 +112,9 @@ const fieldLabels: Record<string, string> = {
   surchargeTiers: 'Recargos',
   afterDay: 'Día de corte',
   activityPercent: 'Porcentaje de actividad',
+  contact: 'Contacto',
+  taxId: 'CUIT o DNI',
+  monthlyAmount: 'Importe mensual',
 };
 
 /** The names of the changed fields in Spanish; a dash when the operation changes none. */

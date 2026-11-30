@@ -16,6 +16,10 @@ export const AUDIT_ENTITY_TYPES = [
   'face_profile',
   'activity_pause',
   'trial_class',
+  'rental_space',
+  'rental_tenant',
+  'rental_agreement',
+  'rental',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
