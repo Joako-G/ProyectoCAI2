@@ -25,7 +25,7 @@ describe('backupSources', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
       'activity-pauses.json', 'audit.json', 'cashcounts.json', 'deregistrations.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
-      'memberships.json', 'payments.json', 'pricing-config.json', 'trial-classes.json', 'users.json',
+      'memberships.json', 'payments.json', 'pricing-config.json', 'standings.json', 'trial-classes.json', 'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
     expect(sources.find(({ name }) => name === 'members.json')?.path).toBe(resolve(__dirname, '../../data/members.json'));
@@ -41,6 +41,12 @@ describe('backupSources', () => {
     const file = resolve('/srv/club/sin-actividad.json');
     expect(backupSources({}, usersFile).find(({ name }) => name === 'activity-pauses.json')?.path).toBe(resolve(__dirname, '../../data/activity-pauses.json'));
     expect(backupSources({ ACTIVITY_PAUSES_FILE: file }, usersFile).find(({ name }) => name === 'activity-pauses.json')?.path).toBe(file);
+  });
+
+  it('copies the standings file, wherever the operator keeps it', () => {
+    const file = resolve('/srv/club/morosos.json');
+    expect(backupSources({}, usersFile).find(({ name }) => name === 'standings.json')?.path).toBe(resolve(__dirname, '../../data/standings.json'));
+    expect(backupSources({ STANDINGS_FILE: file }, usersFile).find(({ name }) => name === 'standings.json')?.path).toBe(file);
   });
 
   it('copies the trial classes file, wherever the operator keeps it', () => {

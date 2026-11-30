@@ -59,6 +59,7 @@ beforeAll(async () => {
       welcomeNotice: async () => ({ memberId: 'm1', recipient: 'member', recipientName: 'A B', link: null, numberIssue: true, email: { available: false, reason: 'mail_not_configured' } }),
       sendWelcomeEmail: async () => { throw new MailNotConfiguredError(); },
     },
+    standingService: { debtors: async () => ({ evaluatedAt: null, rows: [] }), history: async () => [], refresh: async () => ({ evaluatedAt: '2026-11-01T15:00:00.000Z', changed: 0 }) },
     accessService: { check: async () => ({ result: 'red', reason: 'not_found' }) },
     greetings: createGreetingBus(),
     faceService: { enroll: async () => undefined, remove: async () => undefined, discardForDeactivatedMember: async () => undefined, status: async () => ({ enrolled: false }), summary: async () => ({ enrolled: 0 }), recognize: async () => ({ result: 'red', reason: 'not_recognized' }) },

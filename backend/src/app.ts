@@ -32,6 +32,7 @@ import { createMembershipsRouter } from './modules/memberships/membership.routes
 import type { MembershipService } from './modules/memberships/membership.service.js';
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
+import { createStandingRouter, type StandingApi } from './modules/standings/standing.routes.js';
 import { createPaymentRouter } from './modules/payments/payment.routes.js';
 import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
@@ -67,6 +68,8 @@ export interface AppDependencies {
   expenseService?: ExpenseService;
   rosterService?: RosterService;
   noticeService?: Pick<NoticeService, 'debtNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>;
+  // RF-26: the stored standings. Reading needs notices:read, the refresh standings:refresh.
+  standingService?: StandingApi;
   accessService?: Pick<AccessService, 'check'>;
   // Set when there is a database: without it GET /api/access/entries answers 503 entries_unavailable.
   accessEntries?: Pick<EntriesService, 'list'>;
@@ -154,6 +157,10 @@ if (options.rosterService) {
 if (options.noticeService) {
   // notices:read for every request. The router stores nothing; its only side effect is the welcome email.
   app.use('/api/notices', requireCapability(authenticate, 'notices:read'), createNoticeRouter(options.noticeService));
+}
+if (options.standingService) {
+  // The Morosos section: read by whoever reads the debt notices; only the head secretary refreshes it now.
+  app.use('/api/standings', requireCapabilityByMethod(authenticate, { read: 'notices:read', write: 'standings:refresh' }), createStandingRouter(options.standingService));
 }
 if (options.accessService) {
   // The check and the day's entries share one capability; the check writes to the entry log, not to the audit log.
