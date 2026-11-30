@@ -106,6 +106,9 @@ export function revenueExport(report: RevenueReport, issuedAt: Date = new Date()
 // Lowercase, accents removed, anything else a single dash: safe as a file name on any computer.
 const slug = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+/** The amount and the list answer different questions, so both the screen and the workbook say so. */
+export const SETTLEMENT_AMOUNT_NOTE = 'El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.';
+
 // The club decided the list never carries the DNI: only name, member number and month.
 export function settlementExport(report: DisciplineSettlement, issuedAt: Date = new Date()): ReportExport {
   const month = formatPeriod(report.period);
@@ -117,8 +120,10 @@ export function settlementExport(report: DisciplineSettlement, issuedAt: Date = 
     blank(),
     headline('CUOTAS DE LA DISCIPLINA', report.feeTotal),
     blank(),
-    [text('Recargos por pago tardío (aparte)', LINE), money(report.surchargeTotal, LINE)],
-    [text('Cuotas cobradas', LINE), count(report.students.length, LINE)],
+    [text('Recargos por pago tardío (para el club)', LINE), money(report.surchargeTotal, LINE)],
+    [text('Socios al día', LINE), count(report.students.length, LINE)],
+    blank(),
+    [text(SETTLEMENT_AMOUNT_NOTE, { columnSpan: 2, wrap: true, textColor: MUTED, fontStyle: 'italic', height: 32 }), null],
   ];
   const students: Cell[][] = [
     [columnHead('Nombre'), columnHead('N° de socio', 'center'), columnHead('Mes', 'center')],

@@ -129,8 +129,10 @@ describe('settlementExport', () => {
       [null, null],
       ['CUOTAS DE LA DISCIPLINA', 3000],
       [null, null],
-      ['Recargos por pago tardío (aparte)', 300],
-      ['Cuotas cobradas', 1],
+      ['Recargos por pago tardío (para el club)', 300],
+      ['Socios al día', 1],
+      [null, null],
+      ['El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.', null],
     ]);
     expect(rows(sheetNamed(sheets, 'Socios'))).toEqual([['Nombre', 'N° de socio', 'Mes'], ['Lucía Ríos', '0001', '10/2026']]);
   });

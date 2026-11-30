@@ -33,6 +33,7 @@ export async function createTestContext(entries: IncomeEntry[] = [incomeEntry()]
   const repository = createJsonCashCountRepository(join(dir, 'cashcounts.json'));
   const reports = createReportService({
     income: { list: async () => entries },
+    standing: { upToDate: async () => new Set(MEMBERS.map((member) => member.id)) },
     members: { list: async () => MEMBERS },
     disciplines: { findByIds: async (ids) => DISCIPLINES.filter((discipline) => ids.includes(discipline.id)) },
   });

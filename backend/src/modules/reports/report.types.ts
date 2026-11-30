@@ -29,6 +29,11 @@ export interface IncomeSource {
   list(): Promise<IncomeEntry[]>;
 }
 
+export interface StandingSource {
+  /** Ids of the members who are up to date ("al día") through that month. */
+  upToDate(period: Period): Promise<ReadonlySet<string>>;
+}
+
 export interface RevenueQuery {
   granularity: ReportGranularity;
   /** Any club-local date inside the day, week (Monday to Sunday) or month to report. */
@@ -69,8 +74,12 @@ export interface DisciplineSettlementQuery {
 export interface DisciplineSettlement {
   period: Period;
   discipline: { id: string; name: string };
-  /** Name, member number and month only: the club decided the list never shows the DNI. */
+  /**
+   * Up-to-date members who paid this discipline's fee for the month. Name, member number and month only:
+   * the club decided the list never shows the DNI.
+   */
   students: Array<{ memberNumber: string; fullName: string; period: Period }>;
+  /** Every fee collected for the discipline and month, including from members who are not listed. */
   feeTotal: Money;
   /** Late-payment surcharges linked to the discipline, kept out of `feeTotal`. */
   surchargeTotal: Money;

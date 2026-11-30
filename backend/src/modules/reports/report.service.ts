@@ -12,11 +12,13 @@ import {
   type IncomeSource,
   type RevenueQuery,
   type RevenueReport,
+  type StandingSource,
 } from './report.types.js';
 
 // Ports owned by the reports module; the members and disciplines services satisfy them as they are.
 export interface ReportServiceDeps {
   income: IncomeSource;
+  standing: StandingSource;
   members: { list(): Promise<Array<{ id: string; memberNumber: string; firstName: string; lastName: string }>> };
   disciplines: { findByIds(ids: readonly string[]): Promise<Array<{ id: string; name: string }>> };
 }
@@ -131,7 +133,7 @@ function incomeRange({ from, to }: DisciplineIncomeQuery): string[] {
   return months;
 }
 
-export function createReportService({ income, members, disciplines }: ReportServiceDeps) {
+export function createReportService({ income, standing, members, disciplines }: ReportServiceDeps) {
   return {
     // Valid income of a day, week or month by concept and payment method; annulled payments are listed apart.
     async revenue(query: RevenueQuery): Promise<RevenueReport> {
@@ -171,10 +173,8 @@ export function createReportService({ income, members, disciplines }: ReportServ
       return { from: query.from, to: query.to, months, total: sum(entries), disciplines: rows };
     },
 
-    // PROVISIONAL(S3c): "al día" is read as "paid that month's fee for this discipline", like the current
-    // planilla, so a member who still owes an earlier month is listed. The club has yet to confirm this
-    // against the alternative of listing only members whose whole account is up to date.
-    // Fees count by the month they are for, not the day they were paid.
+    // RF-19: lists the up-to-date members who paid this discipline's fee. The amount is every fee collected,
+    // listed payer or not. Fees count by the month they are for, not the day they were paid.
     async disciplineSettlement({ period, disciplineId }: DisciplineSettlementQuery): Promise<DisciplineSettlement> {
       if (typeof period !== 'string' || !PERIOD.test(period)) {
         throw new ValidationError({ period: 'Must be a valid month (YYYY-MM)' });
@@ -188,7 +188,9 @@ export function createReportService({ income, members, disciplines }: ReportServ
       );
       const fees = entries.filter((entry) => entry.concept === 'activityFee');
       const memberById = new Map((await members.list()).map((member) => [member.id, member]));
+      const upToDate = await standing.upToDate(period);
       const students = [...new Set(fees.map((entry) => entry.memberId))]
+        .filter((memberId) => upToDate.has(memberId))
         .flatMap((memberId) => {
           const member = memberById.get(memberId);
           return member ? [{ memberNumber: member.memberNumber, fullName: `${member.firstName} ${member.lastName}`, period }] : [];

@@ -39,6 +39,7 @@ async function setup(entries: IncomeEntry[] = [entry({ amount: 1000 }), entry({ 
   const repository = createJsonCashCountRepository(file);
   const reports = createReportService({
     income: { list: async () => entries },
+    standing: { upToDate: async () => new Set<string>() },
     members: { list: async () => [] },
     disciplines: { findByIds: async () => [] },
   });
