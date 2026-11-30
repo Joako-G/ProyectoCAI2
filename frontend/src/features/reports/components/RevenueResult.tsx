@@ -23,6 +23,9 @@ function TotalRow({ cells, span = 1, labels = [] }: { cells: React.ReactNode[]; 
 }
 
 /** Presentational: the revenue of one period with the figures that add up to its total, ready to print and sign. */
+const receiptPerson = ({ member, payer }: RevenueReport['receipts'][number]) =>
+  member ? `${member.fullName} (N° ${member.memberNumber})` : payer ? `${payer.fullName} (clase de prueba)` : '—';
+
 export function RevenueResult({ report, issuedBy, cashCount }: { report: RevenueReport; issuedBy?: string; cashCount?: CashCount }) {
   const issuedAt = useMemo(() => new Date(), [report]);
   const mismatches = revenueMismatches(report);
@@ -123,7 +126,7 @@ export function RevenueResult({ report, issuedBy, cashCount }: { report: Revenue
                   <tr key={receipt.receiptNumber}>
                     <td className="report-mono" data-label="N° de recibo">{receipt.receiptNumber}</td>
                     <td className="report-mono" data-label="Fecha">{formatIsoDate(receipt.date)}</td>
-                    <td data-label="Socio">{receipt.member ? `${receipt.member.fullName} (N° ${receipt.member.memberNumber})` : '—'}</td>
+                    <td data-label="Socio">{receiptPerson(receipt)}</td>
                     <td data-label="Concepto">{receipt.concepts.map(conceptTotalLabel).join(', ')}</td>
                     <td data-label="Medio de pago">{methodLabel(receipt.method)}</td>
                     <td className="report-mono report-amount" data-label="Importe">{formatAmount(receipt.total)}</td>

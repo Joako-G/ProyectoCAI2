@@ -15,6 +15,10 @@ export interface DisciplineInput {
   teacherIds: string[];
   /** The teacher in charge; always one of `teacherIds`. */
   leadTeacherId: string;
+  /** What a trial class costs, in whole pesos; `null` means not configured, so none can be charged. */
+  trialClassPrice: number | null;
+  /** Trial classes one person may take in this discipline (1 to 10). */
+  trialClassLimit: number;
 }
 
 export interface Discipline {
@@ -27,6 +31,9 @@ export interface Discipline {
   /** The accounts behind `teachers`; empty for names typed in before teachers were accounts. */
   teacherIds: string[];
   leadTeacherId: string | null;
+  /** Absent when no price is set. */
+  trialClassPrice?: number;
+  trialClassLimit: number;
   status: DisciplineStatus;
   createdAt?: string;
   /** Club-calendar date (`YYYY-MM-DD`) of the deactivation. */

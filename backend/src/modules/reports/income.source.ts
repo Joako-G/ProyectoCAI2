@@ -1,4 +1,5 @@
 import type { PaymentRepository } from '../payments/payment.repository.js';
+import type { TrialClassSource } from '../trialclasses/trial-class.types.js';
 import type { IncomeSource } from './report.types.js';
 
 /** Income entries from the payment receipts: one per receipt line, flagged when the payment was annulled. */
@@ -18,6 +19,37 @@ export function createPaymentIncomeSource(payments: Pick<PaymentRepository, 'lis
           annulled: payment.annulment !== undefined,
         })),
       );
+    },
+  };
+}
+
+/**
+ * Income entries from the trial classes: one per record, on its club date, flagged when annulled. The payer is the
+ * person's name, since there is no member; the DNI is never copied into a report.
+ */
+export function createTrialClassIncomeSource(trialClasses: TrialClassSource): IncomeSource {
+  return {
+    async list() {
+      return (await trialClasses.list()).map((trial) => ({
+        receiptNumber: trial.receiptNumber,
+        date: trial.date,
+        method: trial.method,
+        concept: 'trialClass' as const,
+        period: trial.date.slice(0, 7),
+        disciplineId: trial.disciplineId,
+        amount: trial.amount,
+        annulled: trial.annulment !== undefined,
+        payer: { fullName: `${trial.firstName} ${trial.lastName}` },
+      }));
+    },
+  };
+}
+
+/** One income source out of several, in the order given. */
+export function combineIncomeSources(...sources: IncomeSource[]): IncomeSource {
+  return {
+    async list() {
+      return (await Promise.all(sources.map((source) => source.list()))).flat();
     },
   };
 }

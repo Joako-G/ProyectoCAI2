@@ -12,6 +12,7 @@ import {
   membersFilePath,
   paymentsFilePath,
   pricingConfigFilePath,
+  trialClassesFilePath,
 } from './config/paths.js';
 import { databaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -44,6 +45,11 @@ import { startDeregistrationScheduler } from './modules/payments/deregistration.
 import { createJsonActivityPauseRepository } from './modules/payments/json-activity-pause.repository.js';
 import { createJsonDeregistrationRepository } from './modules/payments/json-deregistration.repository.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
+import { createJsonTrialClassRepository } from './modules/trialclasses/json-trial-class.repository.js';
+import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
+import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
+import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
+import { createReceiptSeries, highestReceiptNumberOf } from './shared/receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
@@ -58,7 +64,7 @@ import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
 import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
-import { createPaymentIncomeSource } from './modules/reports/income.source.js';
+import { combineIncomeSources, createPaymentIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
@@ -80,6 +86,7 @@ const auditLabels: AuditLabelSources = {
   users: async () => userRepository.list(),
   payments: async () => paymentRepository.list(),
   cashCounts: async () => cashCountRepository.list(),
+  trialClasses: async () => trialClassRepository.list(),
 };
 const auditService = createAuditService({
   repository: createJsonAuditRepository(auditFilePath()),
@@ -124,7 +131,14 @@ const deregistrationService = createDeregistrationService({
   pricing: pricingConfigService,
   activityPauses: activityPauseRepository,
 });
+// Trial classes are charged to people who need not be members, so they have their own file. They share one receipt series
+// with the payments; the series serializes the number allocation of both services inside this process.
+const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
+const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => paymentRepository.list()), highestReceiptNumberOf(() => trialClassRepository.list())]);
+// What the revenue report reads to count trial classes as income.
+const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
+  receiptSeries,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
   repository: paymentRepository,
@@ -133,13 +147,20 @@ const paymentService = createPaymentService({
   pricing: pricingConfigService,
   audit: auditService,
 });
+// Trial classes read the discipline as the API shows it: price, limit and lead teacher with their current names.
+const trialClassService = createTrialClassService({
+  repository: trialClassRepository,
+  disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }),
+  audit: auditService,
+  receiptSeries,
+});
 // The receipt PDF is rendered on demand from the stored receipt, its member and the discipline names.
 const receiptPdfService = createReceiptPdfService({ payments: paymentService, members: memberService, disciplines: disciplineService });
 // A teacher's roster is composed from the three services through the roster module's own ports.
 const rosterService = createRosterService({ memberships: membershipService, members: memberService, disciplines: disciplineService });
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
-  income: createPaymentIncomeSource(paymentRepository),
+  income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource)),
   standing: createAccountStandingSource({
     members: memberService,
     memberships: membershipService,
@@ -226,7 +247,7 @@ facesReady.then((available) => {
   }
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, accessService, accessEntries, greetings, auditService, backupService, userRepository });
   return bootstrap({
     memberService,
     membershipService,

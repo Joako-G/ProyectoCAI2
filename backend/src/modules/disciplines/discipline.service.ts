@@ -44,6 +44,7 @@ export function createDisciplineService({ repository, audit, now = () => new Dat
         assertNameAvailable(disciplines, input.name);
         const discipline: Discipline = {
           ...input,
+          trialClassLimit: input.trialClassLimit!,
           id: randomUUID(),
           status: 'active',
           createdAt: now().toISOString(),
@@ -61,7 +62,9 @@ export function createDisciplineService({ repository, audit, now = () => new Dat
         const index = findIndex(disciplines, id);
         before = disciplines[index]!;
         assertNameAvailable(disciplines, input.name, id);
-        const discipline: Discipline = { ...disciplines[index]!, ...input };
+        // The price is optional: an update without it clears it instead of keeping the old one.
+        const { trialClassPrice: _trialClassPrice, ...current } = disciplines[index]!;
+        const discipline: Discipline = { ...current, ...input, trialClassLimit: input.trialClassLimit! };
         return { disciplines: replaceAt(disciplines, index, discipline), result: discipline };
       });
       await audit.record({

@@ -118,6 +118,8 @@ describe('DisciplinesView create and edit', () => {
       name: 'Básquet',
       teacherIds: ['teacher-1', 'teacher-2'],
       leadTeacherId: 'teacher-2',
+      trialClassPrice: null,
+      trialClassLimit: 2,
     });
   });
 
@@ -204,7 +206,7 @@ describe('DisciplinesView create and edit', () => {
 
     expect(await screen.findByText('Ana Gómez')).toBeInTheDocument();
     expect(requests()[2]).toBe('PUT /api/disciplines/disc-1');
-    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ name: 'Básquet', teacherIds: ['teacher-2'], leadTeacherId: 'teacher-2' });
+    expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ name: 'Básquet', teacherIds: ['teacher-2'], leadTeacherId: 'teacher-2', trialClassPrice: null, trialClassLimit: 2 });
   });
 
   it('keeps the status tab and search when coming back from the form', async () => {

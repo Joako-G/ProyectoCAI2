@@ -15,6 +15,7 @@ export const AUDIT_ENTITY_TYPES = [
   'backup',
   'face_profile',
   'activity_pause',
+  'trial_class',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 

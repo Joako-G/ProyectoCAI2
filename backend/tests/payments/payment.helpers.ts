@@ -11,6 +11,7 @@ import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import { NotFoundError } from '../../src/shared/errors.js';
+import type { ReceiptSeries } from '../../src/shared/receipt-series.js';
 import { noAudit } from '../audit/helpers.js';
 
 /** 2026-10-05 in the club time zone: day 5 has no surcharge. */
@@ -38,7 +39,7 @@ export function membership(disciplineId: string, startDate: string, endDate?: st
 }
 
 export async function createTestContext(
-  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[]; withDeregistrations?: boolean; audit?: AuditRecorder } = {},
+  options: { now?: () => Date; members?: FakeMember[]; memberships?: Membership[]; withDeregistrations?: boolean; audit?: AuditRecorder; receiptSeries?: ReceiptSeries } = {},
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'payments-'));
   const file = join(dir, 'payments.json');
@@ -65,6 +66,7 @@ export async function createTestContext(
     ...(deregistrations ? { deregistrations } : {}),
     activityPauses,
     audit: options.audit ?? noAudit,
+    ...(options.receiptSeries ? { receiptSeries: options.receiptSeries } : {}),
     repository,
     now,
     pricing,

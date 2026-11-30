@@ -3,7 +3,9 @@ import { DNI_INPUT_MAX_LENGTH, dniChars } from '../../../utils/input-limits';
 import { fetchMembers } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
 import { describeReadError } from '../utils/payment-format';
+import type { TrialClassPrefill } from '../types/trial-class';
 import { MemberPayments } from './MemberPayments';
+import { TrialClassesView } from './TrialClassesView';
 
 interface PaymentsViewProps {
   /** Whether the user may register payments (`payments:collect`). */
@@ -25,6 +27,15 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
   const [dni, setDni] = useState(initialDni);
   const [search, setSearch] = useState<SearchState>({ phase: 'idle' });
   const [chosen, setChosen] = useState<Member>();
+  const [tab, setTab] = useState<'members' | 'trial'>('members');
+  // What the charge form opens with; a new object remounts the form, so a second entry point refills it.
+  const [prefill, setPrefill] = useState<TrialClassPrefill>();
+
+  // A member may take a trial class in a discipline they are not in, so the name comes from the member (rule 7).
+  function openTrial(member?: Member) {
+    setPrefill(member ? { dni: member.dni, firstName: member.firstName, lastName: member.lastName } : { dni, firstName: '', lastName: '' });
+    setTab('trial');
+  }
 
   async function searchFor(typed: string) {
     const term = typed.trim();
@@ -55,6 +66,13 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
 
   return (
     <div className="payments-view">
+      <div className="report-tabs" role="tablist" aria-label="Secciones de cobros">
+        <button type="button" role="tab" id="payments-tab-members" aria-selected={tab === 'members'} aria-controls="payments-panel" className="report-tabs__tab" onClick={() => setTab('members')}>Cobros a socios</button>
+        <button type="button" role="tab" id="payments-tab-trial" aria-selected={tab === 'trial'} aria-controls="payments-panel" className="report-tabs__tab" onClick={() => (tab === 'trial' ? undefined : openTrial(chosen))}>Clases de prueba</button>
+      </div>
+      <div id="payments-panel" role="tabpanel" aria-labelledby={tab === 'members' ? 'payments-tab-members' : 'payments-tab-trial'} className="payments-view">
+      {tab === 'trial' ? <TrialClassesView key={`${prefill?.dni}|${prefill?.firstName}|${prefill?.lastName}`} canCollect={canCollect} canAnnul={canAnnul} prefill={prefill} /> : (
+      <>
       <section className="card payments-section" aria-label="Cobros">
         <form className="members-toolbar__search" role="search" onSubmit={handleSubmit}>
           <label className="members-toolbar__search-field">
@@ -72,6 +90,11 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
         {search.phase === 'done' && search.members.length === 0 ? (
           <p className="members-page__notice">No se encontró ningún socio con ese DNI.</p>
         ) : null}
+        {search.phase === 'done' && search.members.length === 0 && canCollect ? (
+          <div className="member-form__actions">
+            <button type="button" className="button button--secondary" onClick={() => openTrial()}>Cobrar clase de prueba a este DNI</button>
+          </div>
+        ) : null}
         {search.phase === 'done' && search.members.length > 1 ? (
           <ul className="payments-matches" aria-label="Socios encontrados">
             {search.members.map((member) => (
@@ -83,8 +106,16 @@ export function PaymentsView({ canCollect, canAnnul, initialDni = '' }: Payments
             ))}
           </ul>
         ) : null}
+        {chosen && canCollect ? (
+          <div className="member-form__actions">
+            <button type="button" className="button button--secondary" onClick={() => openTrial(chosen)}>Cobrar clase de prueba a este socio</button>
+          </div>
+        ) : null}
       </section>
       {chosen ? <MemberPayments key={chosen.id} member={chosen} canCollect={canCollect} canAnnul={canAnnul} /> : null}
+      </>
+      )}
+      </div>
     </div>
   );
 }

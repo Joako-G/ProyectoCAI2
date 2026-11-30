@@ -33,6 +33,9 @@ import type { MembershipService } from './modules/memberships/membership.service
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
 import { createPaymentRouter } from './modules/payments/payment.routes.js';
+import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
+import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
+import type { TrialClassService } from './modules/trialclasses/trial-class.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
 import type { PaymentService } from './modules/payments/payment.service.js';
 import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
@@ -55,6 +58,8 @@ export interface AppDependencies {
   membershipService?: MembershipService;
   pricingConfigService?: PricingConfigService;
   paymentService?: PaymentService;
+  // Trial classes charged by DNI, served under /api/payments/trial-classes.
+  trialClassService?: TrialClassService;
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
@@ -122,6 +127,10 @@ if (options.membershipService) {
 }
 if (options.pricingConfigService) {
   app.use('/api/pricing', requireCapabilityByMethod(authenticate, { read: 'config:read', write: 'config:manage' }), createPricingConfigRouter(options.pricingConfigService, authenticate));
+}
+if (options.trialClassService) {
+  // Mounted before the payments router so "trial-classes" is never read as a payment id. Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
+  app.use('/api/payments/trial-classes', requireCapability(authenticate, 'payments:read'), createTrialClassRouter(options.trialClassService, authenticate, createTrialClassReceiptService({ trialClasses: options.trialClassService, users: repository })));
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.

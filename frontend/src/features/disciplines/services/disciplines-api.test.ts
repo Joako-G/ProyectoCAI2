@@ -59,7 +59,7 @@ describe('fetchDisciplines', () => {
 });
 
 describe('mutations', () => {
-  const input = { name: 'Vóley', teacherIds: ['t1', 't2'], leadTeacherId: 't2' };
+  const input = { name: 'Vóley', teacherIds: ['t1', 't2'], leadTeacherId: 't2', trialClassPrice: 3500, trialClassLimit: 2 };
 
   it('creates with a JSON POST', async () => {
     stubFetch(jsonResponse(buildDiscipline({ name: input.name }), 201));

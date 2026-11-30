@@ -63,7 +63,7 @@ describe('json discipline repository', () => {
     const repository = createJsonDisciplineRepository(file);
 
     expect(await repository.list()).toEqual([
-      { id: 'a', name: 'Básquet', teachers: ['Marcos'], leadTeacher: 'Marcos', status: 'active', createdAt: '2026-01-01' },
+      { id: 'a', name: 'Básquet', teachers: ['Marcos'], leadTeacher: 'Marcos', status: 'active', createdAt: '2026-01-01', trialClassLimit: 2 },
     ]);
     expect(await readFile(file, 'utf8')).toBe(content);
   });
@@ -76,8 +76,21 @@ describe('json discipline repository', () => {
     await repository.mutate((disciplines) => ({ disciplines, result: undefined }));
 
     const [stored] = JSON.parse(await readFile(file, 'utf8'));
-    expect(stored).toEqual({ id: 'a', name: 'Básquet', teachers: ['Marcos'], leadTeacher: 'Marcos', status: 'active' });
+    expect(stored).toEqual({ id: 'a', name: 'Básquet', teachers: ['Marcos'], leadTeacher: 'Marcos', status: 'active', trialClassLimit: 2 });
     expect(stored).not.toHaveProperty('teacherName');
+  });
+
+  it.each([
+    ['a decimal price', '"trialClassPrice":1.5'],
+    ['a text price', '"trialClassPrice":"3000"'],
+    ['a text limit', '"trialClassLimit":"2"'],
+  ])('refuses a file with %s and leaves it untouched', async (_label, field) => {
+    const file = await tempFile();
+    const content = `[{"id":"a","name":"Básquet","teachers":["T"],"leadTeacher":"T","status":"active",${field}}]`;
+    await writeFile(file, content, 'utf8');
+
+    await expect(createJsonDisciplineRepository(file).list()).rejects.toThrow(/Invalid disciplines file/);
+    expect(await readFile(file, 'utf8')).toBe(content);
   });
 
   it('accepts well-shaped disciplines', async () => {
@@ -89,6 +102,8 @@ describe('json discipline repository', () => {
       leadTeacher: 'U',
       status: 'inactive',
       deactivatedAt: '2026-10-01',
+      trialClassPrice: 3000,
+      trialClassLimit: 5,
     };
     await writeFile(file, JSON.stringify([discipline]), 'utf8');
 

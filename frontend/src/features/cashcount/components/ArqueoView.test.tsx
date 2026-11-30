@@ -51,6 +51,15 @@ describe('ArqueoView: the open day', () => {
     expect(within(history).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['04/10/202618:00$ 2.000$ 1.900Faltante de $ 100Vuelto mal dado']);
   });
 
+  it('shows the trial classes expected today as their own concept', async () => {
+    const base = buildPreview();
+    stubServer({ preview: { ...base, expected: { ...base.expected, total: 7500, cash: 7000, byConcept: [...base.expected.byConcept, { concept: 'trialClass', total: 3000 }] } } });
+    render(<ArqueoView />);
+
+    const concepts = await screen.findByRole('table', { name: 'Esperado por concepto' });
+    expect(within(concepts).getAllByRole('row').slice(1).map((row) => row.textContent)).toContain('Clases de prueba$ 3.000');
+  });
+
   it('lists the close just made first in the history, with its time in the club time zone', async () => {
     stubServer();
     const user = userEvent.setup();

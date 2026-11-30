@@ -26,6 +26,10 @@ import { createJsonActivityPauseRepository } from '../../src/modules/payments/js
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
 import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
+import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
+import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
+import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
+import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
@@ -58,7 +62,7 @@ const WRITES_NOTHING = [
 const SELF_LOGGING = ['POST /api/access/check', 'POST /api/faces/recognize'];
 
 // Free text and personal data the scenarios send. None of it may reach the audit file.
-const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'passwordHash', '3000000', '0.4242424242'];
+const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'passwordHash', '3000000', '0.4242424242'];
 
 interface ApiResponse {
   status: number;
@@ -109,6 +113,16 @@ async function createPayment(api: Api): Promise<string> {
   const response = await api.call('POST', '/api/payments', { memberId: id, concepts: [{ kind: 'socialFee', period: '2026-10' }], method: 'cash', requestId: `request-${next()}` });
   expect(response.status).toBe(201);
   return response.body.id!;
+}
+
+// A discipline with a trial class price, so a trial class can be charged in it.
+async function createTrialDiscipline(api: Api): Promise<string> {
+  const { body } = await api.call('POST', '/api/disciplines', { name: `Disciplina ${next()}`, teacherIds: ['user-teacher'], leadTeacherId: 'user-teacher', trialClassPrice: 3500 });
+  return body.id!;
+}
+
+async function chargeTrialClass(api: Api, disciplineId: string) {
+  return api.call('POST', '/api/payments/trial-classes', { dni: String(30_000_000 + next()), firstName: 'Tomasito', lastName: 'Pruebín', disciplineId, method: 'cash', requestId: `request-${next()}` });
 }
 
 async function createUser(api: Api): Promise<string> {
@@ -238,6 +252,21 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'delete', entityType: 'activity_pause', entityId: id, changedFields: [] }),
     };
   },
+  'POST /api/payments/trial-classes': async (api) => {
+    const disciplineId = await createTrialDiscipline(api);
+    return {
+      send: () => chargeTrialClass(api, disciplineId),
+      expected: (response) => ({ action: 'create', entityType: 'trial_class', entityId: response.body.id!, changedFields: [] }),
+    };
+  },
+  'POST /api/payments/trial-classes/missing/annul': async (api) => {
+    const created = await chargeTrialClass(api, await createTrialDiscipline(api));
+    const id = created.body.id!;
+    return {
+      send: () => api.call('POST', `/api/payments/trial-classes/${id}/annul`, { reason: 'Cobro duplicado' }),
+      expected: () => ({ action: 'annul', entityType: 'trial_class', entityId: id, changedFields: [] }),
+    };
+  },
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -314,7 +343,10 @@ async function startApp(failingAudit = false) {
   });
   const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
   const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
-  const paymentService = createPaymentService({ activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
+  const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => paymentRepository.list()), highestReceiptNumberOf(() => trialClassRepository.list())]);
+  const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
+  const paymentService = createPaymentService({ receiptSeries, activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });
@@ -346,6 +378,7 @@ async function startApp(failingAudit = false) {
     membershipService,
     pricingConfigService,
     paymentService,
+    trialClassService,
     reportService,
     cashCountService,
     expenseService,

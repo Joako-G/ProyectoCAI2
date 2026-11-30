@@ -39,7 +39,7 @@ async function startApi() {
       headers: { 'content-type': 'application/json', cookie },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-  return { send, ...context };
+  return { send, baseUrl, ...context };
 }
 
 const TEACHER = 'user-teacher';
@@ -80,6 +80,65 @@ describe('disciplines API', () => {
     const fetched = await send('GET', `/api/disciplines/${discipline.id}`);
     expect(fetched.status).toBe(200);
     expect(await fetched.json()).toEqual(discipline);
+  });
+
+  it('creates and updates a discipline with its trial class price and limit, and shows them on read', async () => {
+    const { send } = await startApi();
+    const created = await send('POST', '/api/disciplines', { ...BASKETBALL, trialClassPrice: 3500, trialClassLimit: 3 });
+    expect(created.status).toBe(201);
+    const discipline = await created.json();
+    expect(discipline).toMatchObject({ trialClassPrice: 3500, trialClassLimit: 3 });
+
+    const updated = await send('PUT', `/api/disciplines/${discipline.id}`, { ...BASKETBALL, trialClassPrice: 4000, trialClassLimit: 5 });
+    expect(await updated.json()).toMatchObject({ trialClassPrice: 4000, trialClassLimit: 5 });
+    expect(await (await send('GET', `/api/disciplines/${discipline.id}`)).json()).toMatchObject({ trialClassPrice: 4000, trialClassLimit: 5 });
+  });
+
+  it('defaults the limit to 2 and leaves the price out when none is sent; a null price clears it', async () => {
+    const { send } = await startApi();
+    const plain = await (await send('POST', '/api/disciplines', BASKETBALL)).json();
+    expect(plain.trialClassLimit).toBe(2);
+    expect(plain).not.toHaveProperty('trialClassPrice');
+
+    const priced = await (await send('PUT', `/api/disciplines/${plain.id}`, { ...BASKETBALL, trialClassPrice: 3500 })).json();
+    expect(priced.trialClassPrice).toBe(3500);
+    const cleared = await (await send('PUT', `/api/disciplines/${plain.id}`, { ...BASKETBALL, trialClassPrice: null })).json();
+    expect(cleared).not.toHaveProperty('trialClassPrice');
+  });
+
+  it('returns 400 with field errors for an invalid trial class price or limit, next to the other field errors', async () => {
+    const { send } = await startApi();
+    for (const body of [
+      { ...BASKETBALL, trialClassPrice: 0 },
+      { ...BASKETBALL, trialClassPrice: -1 },
+      { ...BASKETBALL, trialClassPrice: 10.5 },
+      { ...BASKETBALL, trialClassPrice: 10_000_000_000 },
+      { ...BASKETBALL, trialClassPrice: '3500' },
+      { ...BASKETBALL, trialClassLimit: 0 },
+      { ...BASKETBALL, trialClassLimit: 11 },
+      { ...BASKETBALL, trialClassLimit: 'two' },
+    ]) {
+      const response = await send('POST', '/api/disciplines', body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      const { error, fieldErrors } = await response.json();
+      expect(error).toBe('validation_error');
+      expect(Object.keys(fieldErrors).length, JSON.stringify(body)).toBe(1);
+      expect(fieldErrors.trialClassPrice ?? fieldErrors.trialClassLimit).toBeTruthy();
+    }
+    const both = await send('POST', '/api/disciplines', { name: '', teacherIds: [], leadTeacherId: '', trialClassPrice: 0, trialClassLimit: 99 });
+    expect(Object.keys((await both.json()).fieldErrors).sort()).toEqual(['leadTeacher', 'name', 'teachers', 'trialClassLimit', 'trialClassPrice']);
+  });
+
+  it('does not let the secretary change the trial class settings', async () => {
+    const { send, baseUrl } = await startApi();
+    const created = await (await send('POST', '/api/disciplines', BASKETBALL)).json();
+    const cookie = await signIn(baseUrl, 'secretary');
+    const asSecretary = (method: string, path: string, body: unknown) =>
+      fetch(`${baseUrl}${path}`, { method, headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+
+    expect((await asSecretary('POST', '/api/disciplines', { ...BASKETBALL, name: 'Otra', trialClassPrice: 1 })).status).toBe(403);
+    expect((await asSecretary('PUT', `/api/disciplines/${created.id}`, { ...BASKETBALL, trialClassPrice: 1 })).status).toBe(403);
+    expect(await (await send('GET', `/api/disciplines/${created.id}`)).json()).not.toHaveProperty('trialClassPrice');
   });
 
   it('lists the active teacher accounts a discipline can be given to', async () => {

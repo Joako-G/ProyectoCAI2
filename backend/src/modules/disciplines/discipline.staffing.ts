@@ -65,13 +65,23 @@ export function createDisciplineStaffing({ disciplines, users }: DisciplineStaff
 
     if (Object.keys(errors).length > 0 || !lead) {
       // Report a bad name together with the teacher errors, in one answer.
-      try { validateDisciplineInput({ name: body.name, teachers: ['x'], leadTeacher: 'x' }); } catch (error) {
-        if (error instanceof ValidationError && error.fieldErrors.name) errors.name = error.fieldErrors.name;
+      try { validateDisciplineInput({ name: body.name, teachers: ['x'], leadTeacher: 'x', trialClassPrice: body.trialClassPrice, trialClassLimit: body.trialClassLimit }); } catch (error) {
+        if (!(error instanceof ValidationError)) throw error;
+        for (const field of ['name', 'trialClassPrice', 'trialClassLimit']) {
+          if (error.fieldErrors[field]) errors[field] = error.fieldErrors[field]!;
+        }
       }
       throw new ValidationError(errors);
     }
     return {
-      input: validateDisciplineInput({ name: body.name, teachers: teachers.map(label), leadTeacher: label(lead), leadTeacherId: lead.id }),
+      input: validateDisciplineInput({
+        name: body.name,
+        teachers: teachers.map(label),
+        leadTeacher: label(lead),
+        leadTeacherId: lead.id,
+        trialClassPrice: body.trialClassPrice,
+        trialClassLimit: body.trialClassLimit,
+      }),
       teacherIds: teachers.map(({ id }) => id),
     };
   }
