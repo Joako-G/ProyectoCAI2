@@ -60,6 +60,7 @@ import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
 import { createPaymentIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
+import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
 import { createMemberSummaryService } from './modules/members/member-summary.service.js';
 import { createMemberService } from './modules/members/member.service.js';
@@ -139,6 +140,14 @@ const rosterService = createRosterService({ memberships: membershipService, memb
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
   income: createPaymentIncomeSource(paymentRepository),
+  standing: createAccountStandingSource({
+    members: memberService,
+    memberships: membershipService,
+    payments: paymentRepository,
+    pricing: pricingConfigService,
+    deregistrations: deregistrationService,
+    activityPauses: activityPauseRepository,
+  }),
   members: memberService,
   disciplines: disciplineService,
 });

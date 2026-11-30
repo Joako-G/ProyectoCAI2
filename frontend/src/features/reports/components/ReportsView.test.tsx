@@ -156,16 +156,19 @@ describe('ReportsView: discipline settlement', () => {
     await user.selectOptions(screen.getByLabelText('Disciplina'), 'Básquet');
     await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
 
-    const table = await screen.findByRole('table', { name: 'Socios de Básquet con la cuota de 10/2026 paga' });
+    const table = await screen.findByRole('table', { name: 'Socios de Básquet al día en 10/2026' });
     expect(reportCalls(fetchMock)).toEqual(['/api/reports/discipline-settlement?period=2026-10&disciplineId=disc-1']);
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Nombre', 'N° de socio', 'Mes']);
     expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['Lucía Ríos000110/2026']);
     expect(screen.getByTestId('settlement-fees')).toHaveTextContent('$ 3.000');
     expect(screen.getByTestId('settlement-surcharges')).toHaveTextContent('$ 300');
+    expect(screen.getByText('Recargos por pago tardío (para el club)')).toBeInTheDocument();
+    expect(screen.getByText('El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Socios al día' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/dni/i);
   });
 
-  it('says so when nobody paid that month', async () => {
+  it('says so when no up-to-date member paid that month', async () => {
     stubApi({ settlement: buildSettlement({ students: [], feeTotal: 0, surchargeTotal: 0 }) });
     const user = userEvent.setup();
     render(<ReportsView />);
@@ -173,7 +176,7 @@ describe('ReportsView: discipline settlement', () => {
     await user.selectOptions(screen.getByLabelText('Disciplina'), 'Básquet');
     await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
 
-    expect(await screen.findByText('Ningún socio pagó la cuota de esta disciplina en el mes elegido.')).toBeInTheDocument();
+    expect(await screen.findByText('Ningún socio al día pagó la cuota de esta disciplina en el mes elegido.')).toBeInTheDocument();
   });
 });
 

@@ -29,6 +29,7 @@ import { createPaymentService } from '../../src/modules/payments/payment.service
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
+import { createAccountStandingSource } from '../../src/modules/reports/standing.source.js';
 import { createFakeFaceRepository, descriptor } from '../faces/helpers.js';
 import { UserRepository } from '../../src/modules/users/user.repository.js';
 import { createUsersFile, signIn } from '../authorization/helpers.js';
@@ -314,7 +315,8 @@ async function startApp(failingAudit = false) {
   const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
   const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
   const paymentService = createPaymentService({ activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
-  const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), members: memberService, disciplines: disciplineService });
+  const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
+  const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });
   const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });
   // One real source file; the clock is fixed, so a second copy in the same second is refused.

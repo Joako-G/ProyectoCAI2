@@ -26,9 +26,10 @@ const MEMBERS = [
 ];
 const DISCIPLINES = [{ id: 'basket', name: 'Básquet' }, { id: 'judo', name: 'Judo' }];
 
-function serviceWith(entries: IncomeEntry[]) {
+function serviceWith(entries: IncomeEntry[], upToDate: string[] = MEMBERS.map((member) => member.id)) {
   return createReportService({
     income: { list: async () => entries },
+    standing: { upToDate: async () => new Set(upToDate) },
     members: { list: async () => MEMBERS },
     disciplines: { findByIds: async (ids) => DISCIPLINES.filter((discipline) => ids.includes(discipline.id)) },
   });
@@ -144,7 +145,7 @@ describe('discipline settlement report', () => {
   const basketFee = (overrides: Partial<IncomeEntry> = {}) =>
     entry({ concept: 'activityFee', disciplineId: 'basket', period: '2026-10', amount: 3000, ...overrides });
 
-  it('lists who paid the discipline fee for the month, with name, member number and month, and the amount', async () => {
+  it('lists the up-to-date members who paid the discipline fee for the month, with name, member number and month, and the amount', async () => {
     const report = await serviceWith([
       basketFee({ receiptNumber: 1, memberId: 'm1' }),
       basketFee({ receiptNumber: 2, memberId: 'm2' }),
@@ -166,9 +167,18 @@ describe('discipline settlement report', () => {
     expect(JSON.stringify(report)).not.toMatch(/dni/i);
   });
 
-  // PROVISIONAL(S3c): "al día" means paid that month in that discipline; confirm with the club.
-  it('lists a member who paid the month even when an earlier month is still owed', async () => {
-    const report = await serviceWith([basketFee({ memberId: 'm1', date: '2026-10-20' })])
+  it('counts the fee of a member who is not up to date, without listing them', async () => {
+    const report = await serviceWith([
+      basketFee({ receiptNumber: 1, memberId: 'm1' }),
+      basketFee({ receiptNumber: 2, memberId: 'm2' }),
+    ], ['m2']).disciplineSettlement({ period: '2026-10', disciplineId: 'basket' });
+
+    expect(report.students.map((student) => student.memberNumber)).toEqual(['0002']);
+    expect(report.feeTotal).toBe(6000);
+  });
+
+  it('does not list an up-to-date member who did not pay the discipline fee', async () => {
+    const report = await serviceWith([basketFee({ memberId: 'm1' })], ['m1', 'm2'])
       .disciplineSettlement({ period: '2026-10', disciplineId: 'basket' });
 
     expect(report.students.map((student) => student.memberNumber)).toEqual(['0001']);

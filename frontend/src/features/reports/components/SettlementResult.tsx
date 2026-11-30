@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { formatPeriod, formatPesos } from '../../pricing/utils/pricing-format';
 import type { DisciplineSettlement } from '../types/report';
+import { SETTLEMENT_AMOUNT_NOTE } from '../utils/report-export';
 import { ReportFrame } from './ReportFrame';
 import { ReportLetterhead } from './ReportLetterhead';
 
-/** Presentational: who paid a discipline's fee for a month and what that fee came to. No DNI, by the club's decision. */
+/** Presentational: a discipline's fees for a month and the up-to-date members who paid them. No DNI, by the club's decision. */
 export function SettlementResult({ report, issuedBy }: { report: DisciplineSettlement; issuedBy?: string }) {
   const issuedAt = useMemo(() => new Date(), [report]);
   const month = formatPeriod(report.period);
@@ -18,17 +19,18 @@ export function SettlementResult({ report, issuedBy }: { report: DisciplineSettl
           <span>Cuotas de la disciplina</span> <strong data-testid="settlement-fees">{formatPesos(report.feeTotal)}</strong>
         </p>
         <p className="report-result__total report-result__total--secondary">
-          <span>Recargos por pago tardío (aparte)</span> <strong data-testid="settlement-surcharges">{formatPesos(report.surchargeTotal)}</strong>
+          <span>Recargos por pago tardío (para el club)</span> <strong data-testid="settlement-surcharges">{formatPesos(report.surchargeTotal)}</strong>
         </p>
+        <p className="report-result__range">{SETTLEMENT_AMOUNT_NOTE}</p>
       </div>
 
       {report.students.length === 0 ? (
-        <p className="members-page__notice">Ningún socio pagó la cuota de esta disciplina en el mes elegido.</p>
+        <p className="members-page__notice">Ningún socio al día pagó la cuota de esta disciplina en el mes elegido.</p>
       ) : (
-        <section className="report-section report-section--receipts" aria-label="Socios que pagaron">
-          <h3 className="report-section__title report-title--screen-only">Socios que pagaron</h3>
+        <section className="report-section report-section--receipts" aria-label="Socios al día">
+          <h3 className="report-section__title report-title--screen-only">Socios al día</h3>
           <table className="members-table members-table--stack report-table">
-            <caption className="visually-hidden">Socios de {report.discipline.name} con la cuota de {month} paga</caption>
+            <caption className="visually-hidden">Socios de {report.discipline.name} al día en {month}</caption>
             <thead>
               <tr className="table-head"><th scope="col">Nombre</th><th scope="col">N° de socio</th><th scope="col">Mes</th></tr>
             </thead>
