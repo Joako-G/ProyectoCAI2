@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useMemberAccountStanding } from '../hooks/useMemberAccountStanding';
+import { describeAccountDebt } from '../../payments/utils/account-debt-format';
 import type { StandingGroup } from '../types/member-summary';
 import { STANDING_CHIP_LABEL } from '../utils/member-standing';
 
@@ -18,7 +19,7 @@ const GROUP_BY_STANDING = { up_to_date: 'upToDate', debtor: 'debtors', deregiste
 export function MemberAccountCard({ memberId, dni }: MemberAccountCardProps) {
   const state = useMemberAccountStanding(memberId);
   const group = state.phase === 'ready' ? GROUP_BY_STANDING[state.account.standing] : undefined;
-  const unpaid = state.phase === 'ready' ? state.account.unpaidPeriodCount : 0;
+  const debt = state.phase === 'ready' ? describeAccountDebt(state.account) : '';
 
   return (
     <section className="card member-card" aria-label="Cuenta">
@@ -29,7 +30,7 @@ export function MemberAccountCard({ memberId, dni }: MemberAccountCardProps) {
       {group ? (
         <p className="member-account__standing">
           <span className={`account-chip account-chip--${group}`}>{STANDING_CHIP_LABEL[group]}</span>
-          {unpaid > 0 ? <span>{unpaid} {unpaid === 1 ? 'mes adeudado' : 'meses adeudados'}</span> : null}
+          {debt ? <span>{debt}</span> : null}
         </p>
       ) : null}
 

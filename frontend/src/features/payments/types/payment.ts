@@ -60,7 +60,12 @@ export interface MemberAccount {
   memberId: string;
   asOf: string;
   standing: AccountStanding;
+  /** Every owed month, due or not. The standing counts only `dueMonthCount`. */
   unpaidPeriodCount: number;
+  /** Owed months already due: the ones that count toward the standing. */
+  dueMonthCount: number;
+  /** The owed month not yet due (at most the current one) and its due date, `YYYY-MM-DD`. */
+  upcoming: { period: Period; dueDate: string } | null;
   owed: OwedPeriod[];
   /** False once the enrollment fee was paid, and while a deregistered member still owes the old debt. */
   enrollmentAvailable: boolean;

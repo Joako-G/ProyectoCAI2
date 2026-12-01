@@ -5,7 +5,7 @@ import type { ReceiptSeries } from '../../shared/receipt-series.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
-import { accountStanding, conceptKey, owedConcepts, settledKeys, type AccountMember } from './account.js';
+import { accountStanding, conceptKey, dueSummary, owedConcepts, settledKeys, type AccountMember } from './account.js';
 import type { ActivityPauseRepository } from './activity-pause.repository.js';
 import type { ActivityPause } from './activity-pause.types.js';
 import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
@@ -406,6 +406,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         asOf,
         standing,
         unpaidPeriodCount: owed.length,
+        ...dueSummary(owed, asOf, config.surchargeTiers),
         owed,
         enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),

@@ -94,7 +94,7 @@ describe('PaymentsView search', () => {
     expect(member).toHaveTextContent('DNI 30123456');
     const account = await screen.findByRole('region', { name: 'Estado de cuenta' });
     expect(account).toHaveTextContent('Deudor');
-    expect(account).toHaveTextContent('2 meses adeudados');
+    expect(account).toHaveTextContent('2 cuotas vencidas');
     const form = within(await screen.findByRole('region', { name: 'Registrar cobro' }));
     for (const name of ['Cuota social 09/2026', 'Cuota de Básquet 09/2026', 'Cuota social 10/2026', 'Cuota de Básquet 10/2026']) {
       expect(form.getByRole('checkbox', { name })).toBeChecked();
@@ -102,6 +102,26 @@ describe('PaymentsView search', () => {
     expect(form.getByRole('checkbox', { name: 'Inscripción (socio nuevo)' })).not.toBeChecked();
     expect(form.getByRole('checkbox', { name: 'Reposición de carnet' })).not.toBeChecked();
     expect(fetchMock).toHaveBeenCalledWith('/api/members?search=30123456', expect.anything());
+  });
+
+  it('tells the due month from the one about to fall due in the account header', async () => {
+    stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({ unpaidPeriodCount: 2, dueMonthCount: 1, upcoming: { period: '2026-10', dueDate: '2026-10-11' } })),
+    });
+    await openMember();
+
+    const account = await screen.findByRole('region', { name: 'Estado de cuenta' });
+    expect(account).toHaveTextContent('1 cuota vencida · 1 por vencer (vence el 11/10/2026)');
+    expect(account).not.toHaveTextContent('adeudad');
+  });
+
+  it('says al día with only the upcoming month in the account header', async () => {
+    stubApi({
+      [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'up_to_date', unpaidPeriodCount: 1, dueMonthCount: 0, upcoming: { period: '2026-10', dueDate: '2026-10-11' } })),
+    });
+    await openMember();
+
+    expect(await screen.findByRole('region', { name: 'Estado de cuenta' })).toHaveTextContent('Al día · 1 por vencer (vence el 11/10/2026)');
   });
 
   it('does not search for a blank DNI', async () => {

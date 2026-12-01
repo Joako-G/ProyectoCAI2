@@ -8,6 +8,8 @@ export function buildAccount(overrides: Partial<MemberAccount> = {}): MemberAcco
     asOf: '2026-10-26',
     standing: 'debtor',
     unpaidPeriodCount: 2,
+    dueMonthCount: 2,
+    upcoming: null,
     owed: [
       { period: '2026-09', concepts: [{ kind: 'socialFee', period: '2026-09' }, { kind: 'activityFee', period: '2026-09', disciplineId: 'disc-1' }] },
       { period: '2026-10', concepts: [{ kind: 'socialFee', period: '2026-10' }, { kind: 'activityFee', period: '2026-10', disciplineId: 'disc-1' }] },

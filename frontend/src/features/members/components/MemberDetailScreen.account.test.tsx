@@ -10,8 +10,9 @@ afterEach(() => vi.unstubAllGlobals());
 const ACCOUNT_URL = '/api/payments/members/member-1/account';
 const HISTORY_URL = '/api/payments/members/member-1';
 
-function account(standing: string, unpaidPeriodCount: number) {
-  return { memberId: 'member-1', asOf: '2026-10-05', standing, unpaidPeriodCount, owed: [], enrollmentAvailable: false, activityPauses: [] };
+function account(standing: string, dueMonthCount: number, upcoming: { period: string; dueDate: string } | null = null) {
+  const unpaidPeriodCount = dueMonthCount + (upcoming ? 1 : 0);
+  return { memberId: 'member-1', asOf: '2026-10-05', standing, unpaidPeriodCount, dueMonthCount, upcoming, owed: [], enrollmentAvailable: false, activityPauses: [] };
 }
 
 function stubApi(member: Member, accountResponse: () => Response | Promise<Response>) {
@@ -46,8 +47,25 @@ describe('MemberDetailScreen account card', () => {
 
     const card = await screen.findByRole('region', { name: 'Cuenta' });
     expect(await within(card).findByText('Debe')).toBeInTheDocument();
-    expect(within(card).getByText('2 meses adeudados')).toBeInTheDocument();
+    expect(within(card).getByText('2 cuotas vencidas')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'Cobrar cuota' })).toHaveAttribute('href', '/cobros?dni=30123456');
+  });
+
+  it('tells the due month from the one about to fall due', async () => {
+    stubApi(buildMember(), () => jsonResponse(account('debtor', 1, { period: '2026-10', dueDate: '2026-10-11' })));
+    renderScreen({ canReadPayments: true });
+
+    const card = await screen.findByRole('region', { name: 'Cuenta' });
+    expect(await within(card).findByText('1 cuota vencida · 1 por vencer (vence el 11/10/2026)')).toBeInTheDocument();
+  });
+
+  it('says al día with only the upcoming month', async () => {
+    stubApi(buildMember(), () => jsonResponse(account('up_to_date', 0, { period: '2026-10', dueDate: '2026-10-11' })));
+    renderScreen({ canReadPayments: true });
+
+    const card = await screen.findByRole('region', { name: 'Cuenta' });
+    expect(await within(card).findByText('Al día')).toBeInTheDocument();
+    expect(within(card).getByText('1 por vencer (vence el 11/10/2026)')).toBeInTheDocument();
   });
 
   it('says al día without a month count', async () => {
