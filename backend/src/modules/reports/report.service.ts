@@ -189,6 +189,7 @@ export function createReportService({ income, standing, members, disciplines }: 
         (entry) => !entry.annulled && entry.period === period && entry.disciplineId === disciplineId,
       );
       const fees = entries.filter((entry) => entry.concept === 'activityFee');
+      const trials = entries.filter((entry) => entry.concept === 'trialClass');
       const memberById = new Map((await members.list()).map((member) => [member.id, member]));
       const upToDate = await standing.upToDate(period);
       const students = [...new Set(fees.flatMap((entry) => (entry.memberId === undefined ? [] : [entry.memberId])))]
@@ -205,6 +206,7 @@ export function createReportService({ income, standing, members, disciplines }: 
         students,
         feeTotal: sum(fees),
         surchargeTotal: sum(entries.filter((entry) => entry.concept === 'activitySurcharge')),
+        trialClasses: { count: trials.length, total: sum(trials) },
       };
     },
   };

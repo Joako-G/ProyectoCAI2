@@ -127,12 +127,39 @@ describe('revenue report with trial classes', () => {
   });
 });
 
-describe('teacher settlement and discipline income', () => {
-  it('leave trial classes out until the settlement line exists', async () => {
-    const reports = reportsOver(sourceOf([trialClass()], [payment({ concept: 'activityFee', disciplineId: 'basket', amount: 5000, period: '2026-10' })]));
+describe('teacher settlement with trial classes', () => {
+  const fee = payment({ concept: 'activityFee', disciplineId: 'basket', amount: 5000, period: '2026-10' });
+  const settle = (trials: TrialClass[]) => reportsOver(sourceOf(trials, [fee])).disciplineSettlement({ period: '2026-10', disciplineId: 'basket' });
 
-    const settlement = await reports.disciplineSettlement({ period: '2026-10', disciplineId: 'basket' });
-    expect(settlement).toMatchObject({ feeTotal: 5000, surchargeTotal: 0, students: [{ memberNumber: '0001', fullName: 'Lucía Pérez', period: '2026-10' }] });
+  it('adds up the trial classes of the discipline and month on their own line, apart from the fees', async () => {
+    const settlement = await settle([
+      trialClass({ id: 't1', receiptNumber: 7, date: '2026-10-01' }),
+      trialClass({ id: 't2', receiptNumber: 8, date: '2026-10-31', amount: 4000, method: 'transfer' }),
+    ]);
+
+    expect(settlement).toMatchObject({
+      trialClasses: { count: 2, total: 7000 },
+      feeTotal: 5000,
+      surchargeTotal: 0,
+      students: [{ memberNumber: '0001', fullName: 'Lucía Pérez', period: '2026-10' }],
+    });
+  });
+
+  it('leaves out annulled trial classes, other disciplines and other months', async () => {
+    const settlement = await settle([
+      trialClass({ id: 't1', receiptNumber: 7, annulment: { reason: 'Error', by: 'u', at: '2026-10-05T16:00:00.000Z' } }),
+      trialClass({ id: 't2', receiptNumber: 8, disciplineId: 'judo' }),
+      trialClass({ id: 't3', receiptNumber: 9, date: '2026-09-30' }),
+      trialClass({ id: 't4', receiptNumber: 10, date: '2026-11-01' }),
+    ]);
+
+    expect(settlement.trialClasses).toEqual({ count: 0, total: 0 });
+  });
+});
+
+describe('discipline income with trial classes', () => {
+  it('leaves trial classes out', async () => {
+    const reports = reportsOver(sourceOf([trialClass()], [payment({ concept: 'activityFee', disciplineId: 'basket', amount: 5000, period: '2026-10' })]));
 
     const income = await reports.disciplineIncome({ from: '2026-10', to: '2026-10' });
     expect(income.total).toBe(5000);

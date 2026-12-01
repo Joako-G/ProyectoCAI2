@@ -5,7 +5,7 @@ import { SETTLEMENT_AMOUNT_NOTE } from '../utils/report-export';
 import { ReportFrame } from './ReportFrame';
 import { ReportLetterhead } from './ReportLetterhead';
 
-/** Presentational: a discipline's fees for a month and the up-to-date members who paid them. No DNI, by the club's decision. */
+/** Presentational: a discipline's fees and trial classes for a month, and the up-to-date members who paid the fee. No DNI, by the club's decision. */
 export function SettlementResult({ report, issuedBy }: { report: DisciplineSettlement; issuedBy?: string }) {
   const issuedAt = useMemo(() => new Date(), [report]);
   const month = formatPeriod(report.period);
@@ -17,6 +17,10 @@ export function SettlementResult({ report, issuedBy }: { report: DisciplineSettl
         <p className="report-result__range">{report.discipline.name}, {month}</p>
         <p className="report-result__total">
           <span>Cuotas de la disciplina</span> <strong data-testid="settlement-fees">{formatPesos(report.feeTotal)}</strong>
+        </p>
+        <p className="report-result__total">
+          <span>Clases de prueba ({report.trialClasses.count}), 100% para el profesor</span>{' '}
+          <strong data-testid="settlement-trial-classes">{formatPesos(report.trialClasses.total)}</strong>
         </p>
         <p className="report-result__total report-result__total--secondary">
           <span>Recargos por pago tardío (para el club)</span> <strong data-testid="settlement-surcharges">{formatPesos(report.surchargeTotal)}</strong>

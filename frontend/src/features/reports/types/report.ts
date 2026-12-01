@@ -37,6 +37,8 @@ export interface DisciplineSettlement {
   students: Array<{ memberNumber: string; fullName: string; period: string }>;
   feeTotal: number;
   surchargeTotal: number;
+  /** Trial classes of the month, all of it for the teacher. */
+  trialClasses: { count: number; total: number };
 }
 
 /** Mirrors `DisciplineIncome` in backend/src/modules/reports/report.types.ts. */

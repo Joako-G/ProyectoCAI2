@@ -129,10 +129,12 @@ describe('settlementExport', () => {
       [null, null],
       ['CUOTAS DE LA DISCIPLINA', 3000],
       [null, null],
+      ['Clases de prueba (100% para el profesor)', 2000],
       ['Recargos por pago tardío (para el club)', 300],
+      ['Clases de prueba cobradas', 2],
       ['Socios al día', 1],
       [null, null],
-      ['El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.', null],
+      ['El monto de cuotas incluye todas las cobradas, también las de socios que no figuran en la lista.', null],
     ]);
     expect(rows(sheetNamed(sheets, 'Socios'))).toEqual([['Nombre', 'N° de socio', 'Mes'], ['Lucía Ríos', '0001', '10/2026']]);
   });
