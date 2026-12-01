@@ -59,6 +59,7 @@ beforeAll(async () => {
     backupService: { status: async () => ({ destination: { isDefault: true, state: 'ready' }, keep: 30, keepRecent: 5, copies: 0, lastSuccessAt: null, lastGoodAt: null, lastFailure: null, running: false, database: { lastCopy: null, lastFailure: null } }), run: async () => ({ ok: true, backup: { name: 'backup-20261101T150000Z', at: '2026-11-01T15:00:00.000Z', files: [], database: { state: 'not_configured' }, partial: false } }) },
     noticeService: {
       debtNotices: async () => ({ asOf: '2026-11-01', rows: [] }),
+      dueSoonNotices: async () => ({ asOf: '2026-11-01', opensOn: '2026-11-08', dueDate: '2026-11-10', open: false, rows: [] }),
       welcomeNotice: async () => ({ memberId: 'm1', recipient: 'member', recipientName: 'A B', link: null, numberIssue: true, email: { available: false, reason: 'mail_not_configured' } }),
       sendWelcomeEmail: async () => { throw new MailNotConfiguredError(); },
     },

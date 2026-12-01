@@ -7,6 +7,7 @@ import { calculateCharge } from '../payments/charge.js';
 import { deriveMemberAccount } from '../payments/member-account.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
+import { lastSurchargeFreeDay } from '../payments/standing.js';
 import type { Payment } from '../payments/payment.types.js';
 import type { PricingConfig } from '../payments/pricing-config.types.js';
 import { ConflictError, NotFoundError } from '../../shared/errors.js';
@@ -15,10 +16,10 @@ import type { ReceiptPdfService } from '../payments/receipt.service.js';
 import { buildWelcomeEmail, CREST_CID } from './notice.email.js';
 import { MailAlreadySentError, MailNotConfiguredError, MailSendError, MailSendInProgressError, MailSendUncertainError } from './notice.errors.js';
 import { createMailSendStore, isClearRejection, SendTimeoutError, type MailSendState, type MailSendStore } from './notice.send-state.js';
-import { buildDebtMessage, buildWelcomeMessage, describeReceiptLine } from './notice.message.js';
+import { buildDebtMessage, buildDueSoonMessage, buildWelcomeMessage, describeReceiptLine } from './notice.message.js';
 import type { Mailer } from './notice.mailer.js';
 import { deriveWhatsappNumber } from './notice.number.js';
-import type { DebtNotice, DebtNoticeList, NoticeRecipient, NoticeSender, WelcomeEmailOffer, WelcomeEmailSent, WelcomeNotice } from './notice.types.js';
+import type { DebtNotice, DebtNoticeList, DueSoonList, DueSoonNotice, NoticeRecipient, NoticeSender, WelcomeEmailOffer, WelcomeEmailSent, WelcomeNotice } from './notice.types.js';
 
 
 /** The slice of a member the notices need; the members service satisfies it as it is. */
@@ -59,6 +60,22 @@ export interface NoticeServiceDeps {
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, 'es');
+
+/** How many days, ending on the due date, the due-soon notice is offered: sending by hand is only practical near the end. */
+export const DUE_SOON_DAYS = 3;
+
+// This month's notice window, derived from the same free day that decides when the month counts as owed.
+function dueSoonWindow(asOf: string, config: PricingConfig): { opensOn: string; dueDate: string; dayAfter: number | undefined } {
+  const period = asOf.slice(0, 7);
+  const monthLength = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).getUTCDate();
+  const last = Math.max(Math.min(lastSurchargeFreeDay(config.surchargeTiers), monthLength), 1);
+  const date = (day: number) => `${period}-${String(day).padStart(2, '0')}`;
+  return {
+    opensOn: date(Math.max(last - DUE_SOON_DAYS + 1, 1)),
+    dueDate: date(last),
+    dayAfter: last < monthLength ? last + 1 : undefined,
+  };
+}
 
 // A minor is written to through the guardian; once of age the member is, even if a guardian is still stored.
 function resolveRecipient(
@@ -207,6 +224,62 @@ export function createNoticeService({ members, memberships, payments, pricing, d
       const sentAt = now().toISOString();
       sendState.set(paymentId, { status: 'sent', at: sentAt, to: offer.maskedAddress });
       return { sent: true, maskedAddress: offer.maskedAddress, sentAt };
+    },
+
+    // Every active member whose only unpaid month is the current one, offered during the last days before it falls due.
+    async dueSoonNotices(): Promise<DueSoonList> {
+      const asOf = toIsoDate(now());
+      const config = await pricing.get();
+      const { opensOn, dueDate, dayAfter } = dueSoonWindow(asOf, config);
+      const open = asOf >= opensOn && asOf <= dueDate;
+      if (!open) return { asOf, opensOn, dueDate, open, rows: [] };
+
+      const [allMembers, history, paid, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), deregistrations?.list() ?? [], activityPauses?.list() ?? []]);
+      const firstPeriod = earliestTariffPeriod(config);
+      const period = asOf.slice(0, 7);
+
+      const entries: Array<{ row: DueSoonNotice; order: string; number: string }> = [];
+      for (const member of allMembers) {
+        if (member.status !== 'active') continue;
+        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, rules: config, tariffFloor: firstPeriod, asOf });
+        // Up to date with something owed means the current month alone: any older one is already due.
+        if (standing !== 'up_to_date' || owed.length === 0) continue;
+
+        const priceOn = (paymentDate: string) => calculateCharge({
+          tariffs: config.tariffs,
+          surchargeTiers: config.surchargeTiers,
+          prorationRule: config.prorationRule,
+          paymentDate,
+          concepts: owed.flatMap((entry) => entry.concepts),
+        }).total;
+        const total = priceOn(asOf);
+        const surcharged = dayAfter !== undefined && priceOn(`${period}-${String(dayAfter).padStart(2, '0')}`) > total;
+        const name = `${member.firstName} ${member.lastName}`;
+        const { recipient, recipientName, contact, number } = resolveRecipient(member, asOf);
+        const link = number
+          ? sender.prepare({
+              number,
+              message: buildDueSoonMessage({
+                clubName: CLUB_NAME,
+                memberName: name,
+                addressee: { kind: recipient, name: recipientName },
+                period,
+                dueDate,
+                total,
+                surcharged,
+              }),
+            }).link
+          : null;
+
+        entries.push({
+          row: { memberId: member.id, memberNumber: member.memberNumber, name, total, recipient, recipientName, recipientContact: contact, link, numberIssue: link === null },
+          order: `${member.lastName} ${member.firstName}`,
+          number: member.memberNumber,
+        });
+      }
+
+      entries.sort((a, b) => byName(a.order, b.order) || byName(a.number, b.number));
+      return { asOf, opensOn, dueDate, open, rows: entries.map((entry) => entry.row) };
     },
 
     // Every active member who owes at least one month, with the total as of today and a send link.

@@ -93,6 +93,11 @@ export interface DisciplineSettlement {
   feeTotal: Money;
   /** Late-payment surcharges linked to the discipline, kept out of `feeTotal`. */
   surchargeTotal: Money;
+  /**
+   * Trial classes of the discipline dated in the month, annulled ones excluded. All of it goes to the teacher.
+   * One line per discipline, so classes of different lead teachers in the same month are added together.
+   */
+  trialClasses: { count: number; total: Money };
 }
 
 export interface DisciplineIncomeQuery {

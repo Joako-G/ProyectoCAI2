@@ -107,7 +107,7 @@ export function revenueExport(report: RevenueReport, issuedAt: Date = new Date()
 const slug = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** The amount and the list answer different questions, so both the screen and the workbook say so. */
-export const SETTLEMENT_AMOUNT_NOTE = 'El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.';
+export const SETTLEMENT_AMOUNT_NOTE = 'El monto de cuotas incluye todas las cobradas, también las de socios que no figuran en la lista.';
 
 // The club decided the list never carries the DNI: only name, member number and month.
 export function settlementExport(report: DisciplineSettlement, issuedAt: Date = new Date()): ReportExport {
@@ -120,7 +120,9 @@ export function settlementExport(report: DisciplineSettlement, issuedAt: Date = 
     blank(),
     headline('CUOTAS DE LA DISCIPLINA', report.feeTotal),
     blank(),
+    [text('Clases de prueba (100% para el profesor)', LINE), money(report.trialClasses.total, LINE)],
     [text('Recargos por pago tardío (para el club)', LINE), money(report.surchargeTotal, LINE)],
+    [text('Clases de prueba cobradas', LINE), count(report.trialClasses.count, LINE)],
     [text('Socios al día', LINE), count(report.students.length, LINE)],
     blank(),
     [text(SETTLEMENT_AMOUNT_NOTE, { columnSpan: 2, wrap: true, textColor: MUTED, fontStyle: 'italic', height: 32 }), null],

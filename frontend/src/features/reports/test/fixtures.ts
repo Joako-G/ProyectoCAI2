@@ -26,6 +26,7 @@ export function buildSettlement(overrides: Partial<DisciplineSettlement> = {}): 
     students: [{ memberNumber: '0001', fullName: 'Lucía Ríos', period: '2026-10' }],
     feeTotal: 3000,
     surchargeTotal: 300,
+    trialClasses: { count: 2, total: 2000 },
     ...overrides,
   };
 }

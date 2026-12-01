@@ -103,6 +103,7 @@ describe('reports API: discipline settlement', () => {
       students: [{ memberNumber: '0001', fullName: 'Lucía Pérez', period: '2026-10' }],
       feeTotal: 3000,
       surchargeTotal: 0,
+      trialClasses: { count: 0, total: 0 },
     });
     expect(JSON.stringify(body)).not.toMatch(/dni/i);
   });

@@ -52,3 +52,16 @@ export interface WelcomeNotice {
   /** Missing in the answer of an older server: treated as not available. */
   email?: WelcomeEmailOffer;
 }
+
+/** Mirrors `DueSoonNotice` in backend/src/modules/notices/notice.types.ts. */
+export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount'>;
+
+export interface DueSoonList {
+  asOf: string;
+  /** First day of this month's notice window, `YYYY-MM-DD`. */
+  opensOn: string;
+  dueDate: string;
+  /** Whether `asOf` falls inside the window; `rows` is empty when it does not. */
+  open: boolean;
+  rows: DueSoonNotice[];
+}

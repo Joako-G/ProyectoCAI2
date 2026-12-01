@@ -1,9 +1,14 @@
 import { request, sendJson } from '../../members/services/members-api';
-import type { DebtNoticeList, WelcomeEmailSent, WelcomeNotice } from '../types/notice';
+import type { DebtNoticeList, DueSoonList, WelcomeEmailSent, WelcomeNotice } from '../types/notice';
 
 /** Members with debt as of today, each with a ready WhatsApp link when a usable number exists. */
 export function fetchDebtNotices(signal?: AbortSignal): Promise<DebtNoticeList> {
   return request<DebtNoticeList>('/api/notices/debt', { signal });
+}
+
+/** Members whose current month falls due soon; empty outside the notice window. */
+export function fetchDueSoonNotices(signal?: AbortSignal): Promise<DueSoonList> {
+  return request<DueSoonList>('/api/notices/due-soon', { signal });
 }
 
 /** The welcome for an enrollment payment, with a ready WhatsApp link when a usable number exists. */

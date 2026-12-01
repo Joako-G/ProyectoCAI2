@@ -216,7 +216,9 @@ describe('ReportsView: discipline settlement', () => {
     expect(screen.getByTestId('settlement-fees')).toHaveTextContent('$ 3.000');
     expect(screen.getByTestId('settlement-surcharges')).toHaveTextContent('$ 300');
     expect(screen.getByText('Recargos por pago tardío (para el club)')).toBeInTheDocument();
-    expect(screen.getByText('El monto incluye todas las cuotas cobradas, también las de socios que no figuran en la lista.')).toBeInTheDocument();
+    expect(screen.getByText('Clases de prueba (2), 100% para el profesor')).toBeInTheDocument();
+    expect(screen.getByTestId('settlement-trial-classes')).toHaveTextContent('$ 2.000');
+    expect(screen.getByText('El monto de cuotas incluye todas las cobradas, también las de socios que no figuran en la lista.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Socios al día' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/dni/i);
   });
