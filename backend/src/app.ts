@@ -72,7 +72,7 @@ export interface AppDependencies {
   cashCountService?: CashCountService;
   expenseService?: ExpenseService;
   rosterService?: RosterService;
-  noticeService?: Pick<NoticeService, 'debtNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>;
+  noticeService?: Pick<NoticeService, 'debtNotices' | 'dueSoonNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>;
   // RF-26: the stored standings. Reading needs notices:read, the refresh standings:refresh.
   standingService?: StandingApi;
   accessService?: Pick<AccessService, 'check'>;

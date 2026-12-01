@@ -82,6 +82,29 @@ export function buildWelcomeMessage({ clubName, memberName, addressee, receiptNu
   ].join('\n');
 }
 
+export interface DueSoonMessageInput {
+  clubName: string;
+  memberName: string;
+  /** Who reads the message: the member, or the guardian of a minor. */
+  addressee: { kind: 'member' | 'guardian'; name: string };
+  period: Period;
+  dueDate: ClubDate;
+  total: number;
+  /** Whether paying after the due date costs more. */
+  surcharged: boolean;
+}
+
+/** Plain Spanish text of the notice sent before the current month falls due. Pure. */
+export function buildDueSoonMessage({ clubName, memberName, addressee, period, dueDate, total, surcharged }: DueSoonMessageInput): string {
+  const subject = addressee.kind === 'guardian' ? ` de ${memberName}` : '';
+  return [
+    `Hola ${addressee.name}, le escribimos desde ${clubName}.`,
+    `La cuota de ${monthLabel(period)}${subject} vence el ${dayLabel(dueDate)}.`,
+    `El importe es $ ${pesos.format(total)}.`,
+    ...(surcharged ? ['Pasada esa fecha se aplica un recargo.'] : []),
+  ].join(' ');
+}
+
 /** Plain Spanish text of a debt notice. Pure; it says nothing about the consequences of the debt. */
 export function buildDebtMessage({ clubName, memberName, addressee, unpaidPeriods, total, asOf }: DebtMessageInput): string {
   const months = joinList(unpaidPeriods.map(monthLabel));

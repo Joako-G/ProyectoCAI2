@@ -28,6 +28,7 @@ const rows: DebtNotice[] = [
   },
 ];
 
+const dueSoon = { asOf: '2026-11-09', opensOn: '2026-11-08', dueDate: '2026-11-10', open: true, rows: [] };
 const welcome: WelcomeNotice = { memberId: 'm1', recipient: 'member', recipientName: 'A B', link: 'https://wa.me/5493815550101?text=hola', numberIssue: false, email: { available: true, maskedAddress: 'a***@club.test' } };
 
 beforeAll(async () => {
@@ -37,6 +38,7 @@ beforeAll(async () => {
     storePath: users.storePath,
     noticeService: {
       debtNotices: async () => ({ asOf: '2026-11-01', rows }),
+      dueSoonNotices: async () => dueSoon,
       welcomeNotice: async (paymentId: string) => {
         if (paymentId === 'missing') throw new NotFoundError('Payment not found');
         return welcome;
@@ -60,6 +62,21 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await cleanup();
+});
+
+describe('GET /api/notices/due-soon', () => {
+  it('answers 401 without a session and 403 to a teacher', async () => {
+    expect((await fetch(`${baseUrl}/api/notices/due-soon`)).status).toBe(401);
+    expect((await fetch(`${baseUrl}/api/notices/due-soon`, { headers: { cookie: await signIn(baseUrl, 'teacher') } })).status).toBe(403);
+  });
+
+  it('returns the service result to the secretary and the head secretary', async () => {
+    for (const role of ['secretary', 'head_secretary'] as const) {
+      const response = await fetch(`${baseUrl}/api/notices/due-soon`, { headers: { cookie: await signIn(baseUrl, role) } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(dueSoon);
+    }
+  });
 });
 
 describe('GET /api/notices/debt', () => {

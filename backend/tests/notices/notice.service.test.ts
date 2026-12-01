@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createNoticeService, type NoticeMember } from '../../src/modules/notices/notice.service.js';
+import { createNoticeService, type NoticeMember, type NoticeServiceDeps } from '../../src/modules/notices/notice.service.js';
 import { createWaMeSender } from '../../src/modules/notices/notice.sender.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
@@ -59,14 +59,14 @@ function paidNovember(memberId: string): Payment {
   };
 }
 
-function setup(members: NoticeMember[], memberships: Membership[], payments: Payment[] = []) {
+function setup(members: NoticeMember[], memberships: Membership[], payments: Payment[] = [], extra: Partial<NoticeServiceDeps> = {}) {
   const ports = {
     members: { list: vi.fn(async () => members) },
     memberships: { list: vi.fn(async () => memberships) },
     payments: { list: vi.fn(async () => payments) },
     pricing: { get: vi.fn(async () => config) },
   };
-  const service = createNoticeService({ ...ports, disciplines: { findByIds: async () => [] }, sender: createWaMeSender(), now: () => TODAY });
+  const service = createNoticeService({ ...ports, disciplines: { findByIds: async () => [] }, sender: createWaMeSender(), now: () => TODAY, ...extra });
   return { service, ports };
 }
 
@@ -169,5 +169,92 @@ describe('debtNotices', () => {
     const { service, ports } = setup(ids.map((id) => member(id)), ids.map((id) => membership(id, '2026-10-01')));
     await service.debtNotices();
     for (const port of Object.values(ports)) expect(Object.values(port)[0]).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('dueSoonNotices', () => {
+  /** Noon in the club time zone on a November day. */
+  const on = (day: string) => ({ now: () => new Date(`2026-11-${day}T15:00:00Z`) });
+  const owesNovember = membership('pending', '2026-11-01');
+  const messageOf = (link: string) => new URL(link).searchParams.get('text')!;
+
+  it('is closed before the last three days without surcharge, and says when it opens', async () => {
+    const { service, ports } = setup([member('pending')], [owesNovember], [], on('07'));
+
+    expect(await service.dueSoonNotices()).toEqual({ asOf: '2026-11-07', opensOn: '2026-11-08', dueDate: '2026-11-10', open: false, rows: [] });
+    expect(ports.payments.list).not.toHaveBeenCalled();
+  });
+
+  it.each(['08', '10'])('lists who owes only the current month on day %s, with the total as of that day', async (day) => {
+    const { service } = setup([member('pending')], [owesNovember], [], on(day));
+
+    expect(await service.dueSoonNotices()).toMatchObject({
+      open: true,
+      dueDate: '2026-11-10',
+      rows: [{ memberId: 'pending', memberNumber: 'N-pending', name: 'pending Prueba', total: 40000, recipient: 'member', numberIssue: false }],
+    });
+  });
+
+  it('is closed once the due date has passed', async () => {
+    const { service } = setup([member('pending')], [owesNovember], [], on('11'));
+
+    expect(await service.dueSoonNotices()).toMatchObject({ open: false, rows: [] });
+  });
+
+  it('leaves out who paid the month, who owes an older month, the deregistered and the inactive', async () => {
+    const record = { memberId: 'gone', deregisteredOn: '2026-10-11', frozenThrough: '2026-10', recordedAt: '2026-10-11T15:00:00.000Z', closedOn: null };
+    const { service } = setup(
+      [member('paid'), member('older'), member('gone'), member('out', { status: 'inactive' }), member('pending')],
+      [membership('paid', '2026-11-01'), membership('older', '2026-10-01'), membership('gone', '2026-10-01'), membership('out', '2026-11-01'), owesNovember],
+      [paidNovember('paid')],
+      { ...on('09'), deregistrations: { list: async () => [record] } },
+    );
+
+    expect((await service.dueSoonNotices()).rows.map((row) => row.memberId)).toEqual(['pending']);
+  });
+
+  it('writes the month, the due date, the total and the surcharge warning in the message', async () => {
+    const { service } = setup([member('pending')], [owesNovember], [], on('09'));
+
+    const [row] = (await service.dueSoonNotices()).rows;
+
+    expect(messageOf(row!.link!)).toBe(
+      'Hola pending Prueba, le escribimos desde Club Atlético Independiente. La cuota de noviembre de 2026 vence el 10/11/2026. El importe es $ 40.000. Pasada esa fecha se aplica un recargo.',
+    );
+  });
+
+  it('does not warn about a surcharge when only the social fee is owed', async () => {
+    const paused = { id: 'p1', memberId: 'pending', disciplineId: 'basket', period: '2026-11', markedBy: 'user', markedAt: '2026-11-02T15:00:00.000Z' };
+    const { service } = setup([member('pending')], [owesNovember], [], { ...on('09'), activityPauses: { list: async () => [paused] } });
+
+    const [row] = (await service.dueSoonNotices()).rows;
+
+    expect(row!.total).toBe(20000);
+    expect(messageOf(row!.link!)).toContain('$ 20.000');
+    expect(messageOf(row!.link!)).not.toContain('recargo');
+  });
+
+  it('writes to the guardian of a minor, naming the member', async () => {
+    const minor = member('pending', { birthDate: '2015-05-05', guardian: { name: 'Ana Tutora', contact: '3815550202' } });
+    const { service } = setup([minor], [owesNovember], [], on('09'));
+
+    const [row] = (await service.dueSoonNotices()).rows;
+
+    expect(row).toMatchObject({ recipient: 'guardian', recipientName: 'Ana Tutora', recipientContact: '3815550202' });
+    expect(messageOf(row!.link!)).toContain('Hola Ana Tutora');
+    expect(messageOf(row!.link!)).toContain('La cuota de noviembre de 2026 de pending Prueba vence el 10/11/2026.');
+  });
+
+  it('flags a number that cannot be used, without a link', async () => {
+    const { service } = setup([member('pending', { whatsapp: '123' })], [owesNovember], [], on('09'));
+
+    expect((await service.dueSoonNotices()).rows).toEqual([expect.objectContaining({ link: null, numberIssue: true })]);
+  });
+
+  it('moves the window with the configured surcharge tiers', async () => {
+    const { service, ports } = setup([member('pending')], [owesNovember], [], on('01'));
+    ports.pricing.get.mockResolvedValue({ ...config, surchargeTiers: [{ fromDay: 1, amount: 0 }, { fromDay: 4, amount: 3000 }] });
+
+    expect(await service.dueSoonNotices()).toMatchObject({ opensOn: '2026-11-01', dueDate: '2026-11-03', open: true, rows: [{ memberId: 'pending' }] });
   });
 });

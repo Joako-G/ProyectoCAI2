@@ -72,6 +72,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['GET', '/api/reports/revenue', both],
   ['GET', '/api/reports/discipline-settlement', both],
   ['GET', '/api/notices/debt', both],
+  ['GET', '/api/notices/due-soon', both],
   ['GET', '/api/notices/welcome/missing', both],
   ['POST', '/api/notices/welcome/missing/email', both],
   ['POST', '/api/access/check', both],

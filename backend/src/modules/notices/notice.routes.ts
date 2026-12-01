@@ -4,11 +4,15 @@ import type { NoticeService } from './notice.service.js';
 
 // Mounted behind requireCapability('notices:read'): the secretary who can prepare the welcome link can email it too.
 // Notices store nothing durable; the send state per payment lives in memory and is lost on restart, and no audit action fits a send (the audit actions are create, update, deactivate, reactivate, delete, annul and close).
-export function createNoticeRouter(service: Pick<NoticeService, 'debtNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>): Router {
+export function createNoticeRouter(service: Pick<NoticeService, 'debtNotices' | 'dueSoonNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>): Router {
   const router = Router();
 
   router.get('/debt', async (_request, response) => {
     response.json(await service.debtNotices());
+  });
+
+  router.get('/due-soon', async (_request, response) => {
+    response.json(await service.dueSoonNotices());
   });
 
   router.get('/welcome/:paymentId', async (request, response) => {

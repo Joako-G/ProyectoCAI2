@@ -65,6 +65,20 @@ export interface WelcomeEmailSent {
   sentAt: string;
 }
 
+/** A member whose only unpaid month is the current one, which falls due soon. */
+export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount'>;
+
+export interface DueSoonList {
+  asOf: string;
+  /** First day of this month's notice window, `YYYY-MM-DD`. */
+  opensOn: string;
+  /** Last day of this month that can be paid without a surcharge. */
+  dueDate: string;
+  /** Whether `asOf` falls inside the window; `rows` is empty when it does not. */
+  open: boolean;
+  rows: DueSoonNotice[];
+}
+
 export interface DebtNoticeList {
   asOf: string;
   rows: DebtNotice[];
