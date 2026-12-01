@@ -2,6 +2,7 @@ import type { Discipline } from '../../disciplines/types/discipline';
 import type { Member } from '../../members/types/member';
 import { formatPeriod } from '../../pricing/utils/pricing-format';
 import type { MemberAccount } from '../types/payment';
+import { describeAccountDebt } from '../utils/account-debt-format';
 import { conceptLabel, STANDING_LABEL } from '../utils/payment-format';
 
 interface AccountSummaryProps {
@@ -16,7 +17,7 @@ const STATUS_LABEL = { active: 'Activo', inactive: 'Inactivo' } as const;
 
 /** Presentational: who the member is and where the account stands (RF-07). */
 export function AccountSummary({ member, account, disciplines, showOwed }: AccountSummaryProps) {
-  const months = `${account.unpaidPeriodCount} ${account.unpaidPeriodCount === 1 ? 'mes adeudado' : 'meses adeudados'}`;
+  const debt = describeAccountDebt(account);
   return (
     <>
       <section className="card payments-section" aria-label="Socio">
@@ -30,7 +31,7 @@ export function AccountSummary({ member, account, disciplines, showOwed }: Accou
         <h2 className="payments-section__title">Estado de cuenta</h2>
         <p className="payments-meta">
           <strong>{STANDING_LABEL[account.standing]}</strong>
-          {account.unpaidPeriodCount > 0 ? <> · {months}</> : null}
+          {debt ? <> · {debt}</> : null}
         </p>
         {showOwed ? (
           account.owed.length === 0 ? <p className="members-page__notice">No hay conceptos adeudados.</p> : (

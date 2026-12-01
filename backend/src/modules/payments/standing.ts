@@ -39,6 +39,17 @@ export function lastSurchargeFreeDay(tiers: readonly SurchargeTier[]): number {
 }
 
 /**
+ * The first day the fees of `period` count toward the standing: the day after the surcharge-free tier ends.
+ * A free tier that covers the whole month never ends inside it, so the month falls due on the 1st of the next one.
+ */
+export function dueDateOf(period: string, tiers: readonly SurchargeTier[]): string {
+  const lastFree = lastSurchargeFreeDay(tiers);
+  if (Number.isFinite(lastFree)) return `${period}-${String(lastFree + 1).padStart(2, '0')}`;
+  const [year, month] = period.split('-').map(Number) as [number, number];
+  return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+}
+
+/**
  * Whether the fees of `period` count toward the standing on `asOf`: any past month, and the current one only
  * from the day after the surcharge-free tier ends. A future month never counts.
  */

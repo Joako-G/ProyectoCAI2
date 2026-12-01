@@ -48,7 +48,12 @@ export interface MemberAccount {
   /** Club-local date the account was derived for. */
   asOf: ClubDate;
   standing: AccountStanding;
+  /** Every owed month, due or not. The standing counts only `dueMonthCount`. */
   unpaidPeriodCount: number;
+  /** Owed months already due: the ones that count toward the standing. */
+  dueMonthCount: number;
+  /** The owed month not yet due (at most the current one) and the day it falls due; null when there is none. */
+  upcoming: { period: Period; dueDate: ClubDate } | null;
   owed: OwedPeriod[];
   /** Whether the enrollment fee can be charged: a new member, or a deregistered one with the old debt paid; false once it was paid. */
   enrollmentAvailable: boolean;

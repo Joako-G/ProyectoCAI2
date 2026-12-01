@@ -5,7 +5,7 @@ import type { ChargeConcept, ClubDate } from './charge.types.js';
 import type { AccountStanding, OwedPeriod, Payment } from './payment.types.js';
 import { nextPeriod } from './pricing.js';
 import type { Period, SurchargeTier } from './pricing.types.js';
-import { isDeregistered, isDue } from './standing.js';
+import { dueDateOf, isDeregistered, isDue } from './standing.js';
 
 /** The slice of a member the derivation needs. */
 export interface AccountMember {
@@ -123,6 +123,22 @@ export function accountStanding(owed: readonly OwedPeriod[], asOf: ClubDate, rul
   const dueMonths = new Set(owed.filter((entry) => isDue(entry.period, asOf, rules.surchargeTiers)).map((entry) => entry.period)).size;
   if (dueMonths === 0) return 'up_to_date';
   return isDeregistered(dueMonths, rules.deregistrationThreshold) ? 'deregistered' : 'debtor';
+}
+
+/**
+ * Splits the owed months into those already due and the one not yet due (the current month before its due day).
+ * Months are counted, not concepts: several concepts of one month are one month.
+ */
+export function dueSummary(
+  owed: readonly OwedPeriod[],
+  asOf: ClubDate,
+  tiers: readonly SurchargeTier[],
+): { dueMonthCount: number; upcoming: { period: Period; dueDate: ClubDate } | null } {
+  const notDue = owed.find((entry) => !isDue(entry.period, asOf, tiers));
+  return {
+    dueMonthCount: new Set(owed.filter((entry) => isDue(entry.period, asOf, tiers)).map((entry) => entry.period)).size,
+    upcoming: notDue ? { period: notDue.period, dueDate: dueDateOf(notDue.period, tiers) } : null,
+  };
 }
 
 /** The standing of one member's account: the unpaid concepts folded into up to date, debtor or deregistered. */
