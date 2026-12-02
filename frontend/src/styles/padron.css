@@ -1,0 +1,17 @@
+/* The Firma column of the padron: an empty cell to sign on paper, a ruled space on screen and in print. */
+.padron-table__signature {
+  min-width: 9rem;
+  height: 2.6rem;
+  border-bottom: 1px solid currentColor;
+}
+
+@media print {
+  .padron-table__signature {
+    min-width: 38mm;
+    height: 11mm;
+  }
+
+  .padron-table tr {
+    break-inside: avoid;
+  }
+}

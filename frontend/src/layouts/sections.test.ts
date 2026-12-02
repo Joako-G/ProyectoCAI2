@@ -6,32 +6,32 @@ const userWith = (capabilities: Capability[]) => ({ id: '1', name: 'Demo', email
 
 describe('sectionsFor', () => {
   it('lists every section the capabilities allow, in navigation order', () => {
-    expect(sectionsFor(userWith(['users:manage', 'disciplines:read', 'members:read']))).toEqual(['members', 'disciplines', 'users']);
+    expect(sectionsFor(userWith(['users:manage', 'disciplines:read', 'members:read']))).toEqual(['members', 'padron', 'disciplines', 'users']);
   });
 
   it('skips sections whose read capability is missing', () => {
-    expect(sectionsFor(userWith(['members:read', 'members:write', 'disciplines:read']))).toEqual(['members', 'disciplines']);
+    expect(sectionsFor(userWith(['members:read', 'members:write', 'disciplines:read']))).toEqual(['members', 'padron', 'disciplines']);
   });
 
   it('gives a teacher the roster section', () => {
     expect(sectionsFor(userWith(['roster:read']))).toEqual(['roster']);
-    expect(sectionsFor(userWith(['members:read', 'roster:read']))).toEqual(['members', 'roster']);
+    expect(sectionsFor(userWith(['members:read', 'roster:read']))).toEqual(['members', 'padron', 'roster']);
   });
 
   it('gives the pricing section to config:read holders and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'config:read']))).toEqual(['members', 'pricing']);
+    expect(sectionsFor(userWith(['members:read', 'config:read']))).toEqual(['members', 'padron', 'pricing']);
     expect(sectionsFor(userWith(['config:manage']))).toEqual([]);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('pricing');
   });
 
   it('gives reports to reports:read holders and the cash count only to cashcount:run holders', () => {
-    expect(sectionsFor(userWith(['members:read', 'reports:read']))).toEqual(['members', 'reports']);
-    expect(sectionsFor(userWith(['members:read', 'reports:read', 'cashcount:run']))).toEqual(['members', 'cashcount', 'reports']);
+    expect(sectionsFor(userWith(['members:read', 'reports:read']))).toEqual(['members', 'padron', 'reports']);
+    expect(sectionsFor(userWith(['members:read', 'reports:read', 'cashcount:run']))).toEqual(['members', 'padron', 'cashcount', 'reports']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('reports');
   });
 
   it('gives the payments section to payments:read holders and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'payments:read']))).toEqual(['members', 'payments', 'rentals']);
+    expect(sectionsFor(userWith(['members:read', 'payments:read']))).toEqual(['members', 'padron', 'payments', 'rentals']);
     expect(sectionsFor(userWith(['payments:collect', 'payments:annul']))).toEqual([]);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('payments');
   });
@@ -44,8 +44,8 @@ describe('sectionsFor', () => {
   });
 
   it('gives the notices section to notices:read holders, after payments, and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'notices:read']))).toEqual(['members', 'notices', 'debtors']);
-    expect(sectionsFor(userWith(['payments:read', 'notices:read', 'members:read']))).toEqual(['members', 'payments', 'rentals', 'notices', 'debtors']);
+    expect(sectionsFor(userWith(['members:read', 'notices:read']))).toEqual(['members', 'padron', 'notices', 'debtors']);
+    expect(sectionsFor(userWith(['payments:read', 'notices:read', 'members:read']))).toEqual(['members', 'padron', 'payments', 'rentals', 'notices', 'debtors']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('notices');
   });
 
@@ -56,20 +56,20 @@ describe('sectionsFor', () => {
   });
 
   it('gives the entrance check to access:check holders, after notices, and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'access:check']))).toEqual(['members', 'access']);
-    expect(sectionsFor(userWith(['notices:read', 'access:check', 'members:read']))).toEqual(['members', 'notices', 'debtors', 'access']);
+    expect(sectionsFor(userWith(['members:read', 'access:check']))).toEqual(['members', 'padron', 'access']);
+    expect(sectionsFor(userWith(['notices:read', 'access:check', 'members:read']))).toEqual(['members', 'padron', 'notices', 'debtors', 'access']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('access');
   });
 
   it('gives the audit section to audit:read holders only, last in the navigation', () => {
-    expect(sectionsFor(userWith(['members:read', 'audit:read']))).toEqual(['members', 'audit']);
+    expect(sectionsFor(userWith(['members:read', 'audit:read']))).toEqual(['members', 'padron', 'audit']);
     expect(sectionsFor(userWith(['users:manage', 'config:read', 'audit:read']))).toEqual(['users', 'pricing', 'audit']);
     expect(sectionsFor(userWith(['members:read', 'users:manage']))).not.toContain('audit');
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('audit');
   });
 
   it('gives the backup section to backup:run holders only, after the audit', () => {
-    expect(sectionsFor(userWith(['members:read', 'audit:read', 'backup:run']))).toEqual(['members', 'audit', 'backup']);
+    expect(sectionsFor(userWith(['members:read', 'audit:read', 'backup:run']))).toEqual(['members', 'padron', 'audit', 'backup']);
     expect(sectionsFor(userWith(['members:read', 'users:manage']))).not.toContain('backup');
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('backup');
   });

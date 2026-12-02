@@ -30,6 +30,7 @@ import './styles/audit.css';
 import './styles/stats.css';
 import './styles/kiosk.css';
 import './styles/report-print.css';
+import './styles/padron.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

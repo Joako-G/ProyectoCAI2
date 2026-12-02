@@ -31,12 +31,12 @@ afterEach(() => {
 });
 
 describe('role-based navigation', () => {
-  it('shows the head secretary the three sections, numbered 01 to 03, and opens Socios first', async () => {
+  it('shows the head secretary the four sections, numbered 01 to 04, and opens Socios first', async () => {
     stubSession('head_secretary', HEAD);
     renderApp();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Socios' })).toBeInTheDocument();
-    expect(navLinks().map((link) => link.textContent)).toEqual(['01Socios', '02Disciplinas', '03Usuarios']);
+    expect(navLinks().map((link) => link.textContent)).toEqual(['01Socios', '02Padrón', '03Disciplinas', '04Usuarios']);
   });
 
   it('shows the secretary Socios and Disciplinas but not Usuarios, with consecutive numbering', async () => {
@@ -44,7 +44,7 @@ describe('role-based navigation', () => {
     renderApp();
 
     await screen.findByRole('heading', { level: 1, name: 'Socios' });
-    expect(navLinks().map((link) => link.textContent)).toEqual(['01Socios', '02Disciplinas']);
+    expect(navLinks().map((link) => link.textContent)).toEqual(['01Socios', '02Padrón', '03Disciplinas']);
     expect(screen.queryByRole('link', { name: /Usuarios/ })).not.toBeInTheDocument();
   });
 
