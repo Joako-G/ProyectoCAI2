@@ -112,7 +112,7 @@ Answers to the requirements gap review. They are owner clarifications, not yet r
 | RNF-09 consent | Record consent when a member is registered, not only at face enrollment. Two forms: a virtual consent accepted in the system, and the paper consent the club already uses. Needs a database migration. Draft text: [`member-consent-draft.md`](member-consent-draft.md). The club's own paper form is [`club-member-agreement.md`](club-member-agreement.md): it holds club rules and a liability waiver but not the Ley 25.326 information, so the data clause from the draft is added to it. |
 | RF-28 Excel import | Required, as a read-only historical lookup, for the club's own use. |
 | RNF-04 storage | Migrate every module from JSON to PostgreSQL. |
-| Padrón | Build a padrón of former and active students (alumnos y exalumnos), and a padrón of members with more than 6 months of activity. Both can be viewed on screen and downloaded as PDF. Fields: at least DNI, first name, last name and discipline, plus the usual data of a padrón (exact list not defined). "More than 6 months" means either 6 months active owing nothing and with nothing pending, or attending the club for more than 6 months. |
+| Padrón | Build a padrón of former and active students (alumnos y exalumnos), and a padrón of members with more than 6 months of activity. Both can be viewed on screen and downloaded as PDF. Fields: at least DNI, first name, last name and discipline, plus the usual data of a padrón (exact list not defined). "More than 6 months" means either 6 months active owing nothing and with nothing pending, or attending the club for more than 6 months. **Implemented 2026-12-02 as ONE padrón, one row per member** (decided with Joaquín after the club said it is used to know who may vote; the interview copy listed all members with name, surname, phone and DNI). Section "Padrón" (`/padron`, `GET /api/padron`, permission `members:read`): N.º de socio, apellido y nombre, DNI (no phone column), disciplines, member since, tenure in whole months, status and an empty "Firma" column to sign on paper; printed or saved as PDF through the browser with the club letterhead. Working rules, not confirmed by the owners: an active member is listed only when up to date through the current month (the same account standing as the RF-19 settlement) and with at least 6 months of tenure (editable minimum); a baja is shown only when the filter asks for "Inactivos o dados de baja" or "Todos", counted up to its baja date, and does not need to be up to date. Age is NOT checked yet: the club has still to say whether minors vote. Feature document: `odd/tasks/padron.md`. |
 | Cash count history | Done 2026-11-30: the Arqueo "Historial de cierres" lists every close, today's included, newest first, with a "Hora" column on the club's clock. |
 | Member payment history | Required. Done: see [Member payment history](#member-payment-history) (`c9079ea`). |
 
@@ -189,7 +189,7 @@ For Joaquín (reports): the revenue report gained the concept `rental` in `INCOM
 
 ### Still open
 
-- Padrón: the full field list, and whether the student padrón and the members padrón are separate lists.
+- Padrón: whether minors may vote (age is not checked yet), whether the phone column is wanted (it is not shown), and whether bajas and members who owe fees should ever be listed for the vote.
 - Mass WhatsApp sending: for the club to decide.
 - Reported issue to reproduce: creating a teacher account for a discipline such as basketball shows it already linked to that discipline. By design, a teacher's disciplines are the ones ticked under "Disciplinas que dicta" in the user form, or the teachers chosen in the discipline form; the empty user form preselects none. Reproduce before treating it as a bug.
 
@@ -208,7 +208,7 @@ Each person owns different modules, so the two branches do not edit the same fil
 
 ### Joaquín (branch `JoakoG`): members, reports and notices
 
-1. Padrones: students and former students, and members with more than 6 months; on screen and as PDF.
+1. Padrón: done 2026-12-02 (one list of members, see the Padrón row); the age rule is still open.
 2. RNF-09 consent at member registration (virtual and paper), with its database migration.
 3. RF-21: section to send the due-soon WhatsApp notice (done, see the RF-21 row).
 4. Teacher settlement: surcharges stay with the club and the RF-19 "al día" definition is applied (done, see the RF-19 row); the trial class line (100% to the teacher) is done too (see the RF-09 Settlement row).

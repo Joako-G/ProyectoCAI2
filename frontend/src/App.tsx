@@ -14,6 +14,7 @@ import { ExpensesView } from './features/expenses/components/ExpensesView';
 import { EnrollmentScreen } from './features/enrollment/components/EnrollmentScreen';
 import { DebtorsView } from './features/standings/components/DebtorsView';
 import { NoticesView } from './features/notices/components/NoticesView';
+import { PadronView } from './features/padron/components/PadronView';
 import { PaymentsRoute } from './features/payments/components/PaymentsRoute';
 import { PricingView } from './features/pricing/components/PricingView';
 import { RentalsView } from './features/rentals/components/RentalsView';
@@ -34,6 +35,7 @@ function pageFor(section: Section, user: AuthUser) {
       canReadPayments={can(user, 'payments:read')}
       renderCreate={can(user, 'payments:collect') ? (props) => <EnrollmentScreen {...props} /> : undefined}
     />;
+    case 'padron': return <PadronView issuedBy={user.name} />;
     case 'disciplines': return <DisciplinesView canWrite={can(user, 'disciplines:write')} />;
     case 'payments': return <PaymentsRoute canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} />;
     case 'rentals': return <RentalsView canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} canManage={can(user, 'rentals:manage')} />;

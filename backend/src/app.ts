@@ -46,6 +46,8 @@ import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
 import type { PricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createReportRouter } from './modules/reports/report.routes.js';
 import type { ReportService } from './modules/reports/report.service.js';
+import { createPadronRouter } from './modules/padron/padron.routes.js';
+import type { PadronService } from './modules/padron/padron.service.js';
 import { createRosterRouter } from './modules/roster/roster.routes.js';
 import type { RosterService } from './modules/roster/roster.service.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
@@ -72,6 +74,8 @@ export interface AppDependencies {
   cashCountService?: CashCountService;
   expenseService?: ExpenseService;
   rosterService?: RosterService;
+  // The member register for the club vote, served under /api/padron.
+  padronService?: Pick<PadronService, 'list'>;
   noticeService?: Pick<NoticeService, 'debtNotices' | 'dueSoonNotices' | 'welcomeNotice' | 'sendWelcomeEmail'>;
   // RF-26: the stored standings. Reading needs notices:read, the refresh standings:refresh.
   standingService?: StandingApi;
@@ -122,6 +126,9 @@ app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRo
 // Every route below needs a session and a role allowed by modules/auth/permissions.ts; only /auth and /health are public.
 if (options.memberSummaryService) {
   app.use('/api/members/summary', requireCapability(authenticate, 'members:read'), createMemberSummaryRouter(options.memberSummaryService));
+}
+if (options.padronService) {
+  app.use('/api/padron', requireCapability(authenticate, 'members:read'), createPadronRouter(options.padronService));
 }
 if (options.memberService) {
   app.use('/api/members', requireCapabilityByMethod(authenticate, { read: 'members:read', write: 'members:write' }), createMembersRouter(options.memberService, authenticate));
