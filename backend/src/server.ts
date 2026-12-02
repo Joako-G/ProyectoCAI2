@@ -75,6 +75,7 @@ import { mailConfig } from './config/mail.js';
 import { combineIncomeSources, createPaymentIncomeSource, createRentalIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
+import { createPadronService } from './modules/padron/padron.service.js';
 import { createRosterService } from './modules/roster/roster.service.js';
 import { createMemberSummaryService } from './modules/members/member-summary.service.js';
 import { createMemberService } from './modules/members/member.service.js';
@@ -176,20 +177,23 @@ const trialClassService = createTrialClassService({
 const receiptPdfService = createReceiptPdfService({ payments: paymentService, members: memberService, disciplines: disciplineService });
 // A teacher's roster is composed from the three services through the roster module's own ports.
 const rosterService = createRosterService({ memberships: membershipService, members: memberService, disciplines: disciplineService });
+const accountStanding = createAccountStandingSource({
+  members: memberService,
+  memberships: membershipService,
+  payments: paymentRepository,
+  pricing: pricingConfigService,
+  deregistrations: deregistrationService,
+  activityPauses: activityPauseRepository,
+});
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
   income: combineIncomeSources(createPaymentIncomeSource(paymentRepository), createTrialClassIncomeSource(trialClassSource), createRentalIncomeSource(rentalSource)),
-  standing: createAccountStandingSource({
-    members: memberService,
-    memberships: membershipService,
-    payments: paymentRepository,
-    pricing: pricingConfigService,
-    deregistrations: deregistrationService,
-    activityPauses: activityPauseRepository,
-  }),
+  standing: accountStanding,
   members: memberService,
   disciplines: disciplineService,
 });
+// The padron lists who may vote: members up to date through this month, so it shares the reports' account standing.
+const padronService = createPadronService({ members: memberService, disciplines: disciplineService, standing: accountStanding, today: () => toIsoDate(new Date()) });
 const cashCountRepository = createJsonCashCountRepository(cashCountsFilePath());
 const cashCountService = createCashCountService({
   repository: cashCountRepository,
@@ -282,7 +286,7 @@ facesReady.then((available) => {
   }
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
   return bootstrap({
     memberService,
     membershipService,
