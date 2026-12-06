@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
-import { ConflictError, ValidationError } from '../../shared/errors.js';
+import { ValidationError } from '../../shared/errors.js';
 import { MAX_AMOUNT } from '../../shared/limits.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { RevenueQuery, RevenueReport } from '../reports/report.types.js';
@@ -64,22 +64,16 @@ export function createCashCountService({ repository, revenue, audit, now = () =>
       if (typeof actorId !== 'string' || actorId.trim() === '') throw new ValidationError({ actorId: 'Required' });
       const businessDate = today();
       const expected = await expectedFor(businessDate);
-      const closed = await repository.mutate((closes) => {
-        // One close per day, checked in the same write that stores it, so a retry or a race cannot add a second.
-        if (closes.some((close) => close.businessDate === businessDate)) {
-          throw new ConflictError(`The day ${businessDate} is already closed`);
-        }
-        const close: CashCount = {
-          id: randomUUID(),
-          businessDate,
-          expected,
-          countedCash,
-          variance: countedCash - expected.cash,
-          ...(varianceNote ? { varianceNote } : {}),
-          closedBy: actorId,
-          closedAt: now().toISOString(),
-        };
-        return { cashCounts: [...closes, close], result: close };
+      // One close per day, decided by the repository in the same write that stores it, so a retry or a race cannot add a second.
+      const closed = await repository.insertIfDayOpen({
+        id: randomUUID(),
+        businessDate,
+        expected,
+        countedCash,
+        variance: countedCash - expected.cash,
+        ...(varianceNote ? { varianceNote } : {}),
+        closedBy: actorId,
+        closedAt: now().toISOString(),
       });
       // The variance note is free text and stays out of the log.
       await audit.record({ actorId, action: 'close', entityType: 'cash_count', entityId: closed.id });

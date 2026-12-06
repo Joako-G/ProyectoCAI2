@@ -1,10 +1,12 @@
-import { activityPausesFilePath, deregistrationsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, trialClassesFilePath } from '../../config/paths.js';
+import { activityPausesFilePath, cashCountsFilePath, deregistrationsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../config/paths.js';
 import type { StoreImporter } from '../importer.js';
 import { createActivityPausesImporter } from './activity-pauses.importer.js';
+import { createCashCountsImporter } from './cashcounts.importer.js';
 import { createDeregistrationsImporter } from './deregistrations.importer.js';
 import { createPaymentsImporter } from './payments.importer.js';
 import { createPricingConfigImporter } from './pricing-config.importer.js';
 import { createRentalsImporter } from './rentals.importer.js';
+import { createStandingsImporter } from './standings.importer.js';
 import { createTrialClassesImporter } from './trial-classes.importer.js';
 
 /**
@@ -20,4 +22,7 @@ export const storeImporters: readonly StoreImporter[] = [
   createPaymentsImporter({ payments: paymentsFilePath() }),
   createTrialClassesImporter(trialClassesFilePath()),
   createRentalsImporter(rentalsFilePath()),
+  // The standings carry the history of changes, which cannot be regenerated; the cash counts are append-only closes.
+  createStandingsImporter(standingsFilePath()),
+  createCashCountsImporter(cashCountsFilePath()),
 ];

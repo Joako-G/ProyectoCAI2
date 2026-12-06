@@ -20,7 +20,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 | `payments.json` | Manu | Largest. Lines as JSONB or a child table; unique receipt number; partial unique `request_id`; annulments kept. |
 | `trial-classes.json` | Manu | Per-DNI, per-discipline limit checked in the same transaction as the insert. |
 | `rentals.json` | Manu | Four tables (spaces, tenants, agreements, charges); partial unique (tenant, space, period) `WHERE` not annulled. |
-| `standings.json` | Manu | Derived; can be regenerated instead of imported. |
+| `standings.json` | Manu | Derived, but its history of changes cannot be regenerated: imported with the history. |
 | `cashcounts.json` | Manu | Unique business date. |
 | `members.json`, `memberships.json`, `disciplines.json` | Joaquín | Read by Manu's modules through services. |
 | `audit.json`, `expenses.json` | Joaquín | Append-only. |
@@ -50,7 +50,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 4. **Payments**: intent methods instead of `mutate`, receipt number and paid-concept checks in one transaction, the re-registration close inside the same transaction.
 5. **Trial classes**: the limit check and the receipt number in one transaction.
 6. **Rentals**: four tables; also fixes the whole-file reads used by the audit labels and the revenue report.
-7. **Standings, then cash count**: standings regenerated after payments; cash count last, since it reads the reports.
+7. **Standings, then cash count** (done, T7): standings regenerated after payments, with their history kept; cash count last, since it reads the reports.
 8. **Cleanup**: backup sources, docs, remove the JSON wiring for the migrated stores.
 
 ## Foundations (done)
@@ -85,6 +85,16 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 - **Rules**: the catalog rules are constraints; the repository maps their unique violations (`23505`) to the same `ConflictError` messages the service threw before. A charge takes an advisory lock per (tenant, space, month), so a repeated request id answers with the stored charge; checks the tenant and space under shared row locks (they cannot be deactivated mid-charge); and takes the receipt number last, so a failed charge leaves no gap.
 - **Importer**: `rentals.importer.ts` checks the file shape and that every agreement and charge refers to a space, tenant or agreement in the file, inserts the four collections in order (skipping existing ids), fails (writing nothing) when a different row breaks a unique rule, and raises the counter to the highest charge number.
 - **Removed**: `json-rental.repository.ts`, `counter-receipt-series.ts`, `shared/receipt-series.ts` and their tests; trial classes and rentals are out of the backup file list (the PostgreSQL dump covers them).
+
+## Standings and cash count (done, T7)
+
+- **Standings tables**: migration `106_create_standings.sql`: `member_standings` (one row per tracked member: standing, `since`, due months, last payment date), `standing_history` (append-only, `seq` keeps the order) and `standing_run` (one row, the last run's instant; absent means never run). CHECKs on the three standings; club dates are `date` (read back as text).
+- **Standings repository**: `StandingRepository { read(), apply(compute) }` keeps its shape. `read()` uses one repeatable-read snapshot. `apply` is one transaction that takes an advisory lock (`standings:apply`), so the daily run and "Actualizar ahora" never interleave: the second run reads the first one's result and adds no duplicate history. It upserts only the members that changed, deletes the ones no longer tracked, appends the history entries beyond the current ones (a result that drops earlier history is refused) and moves the run instant.
+- **Standings importer**: `standings.importer.ts` imports the snapshot AND the history, because the history of changes cannot be regenerated from the payments. A member already stored is not replaced, a history entry identical to a stored one is skipped (history has no natural key), and the run instant never moves back. A missing file imports nothing and the first run starts the history.
+- **Cash count table**: migration `107_create_cash_counts.sql`: `business_date` is `UNIQUE` (one close per day), `expected` is JSONB (the frozen snapshot), money columns are `bigint` (the counted cash may reach 9 999 999 999).
+- **Cash count repository**: `CashCountRepository { list(), insertIfDayOpen(cashCount) }` replaces `mutate`. The insert is one `INSERT ... ON CONFLICT (business_date) DO NOTHING`; no row inserted becomes the old `ConflictError` "The day ... is already closed", also for two concurrent closes. `cashcount.shape.ts` validates a stored close when it is read (INCOME_CONCEPTS including `trialClass` and `rental`) and when it is imported.
+- **Importer**: `cashcounts.importer.ts` keeps ids and snapshots, skips existing ids and fails (writing nothing) when a different close takes a date already closed.
+- **Removed**: `json-standing.repository.ts`, `json-cashcount.repository.ts`; `standings.json` and `cashcounts.json` are out of the backup file list (the PostgreSQL dump covers them).
 
 ## Risks
 

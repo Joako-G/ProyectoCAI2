@@ -15,7 +15,7 @@ import { createExpenseService } from '../../src/modules/expenses/expense.service
 import { createJsonExpenseRepository } from '../../src/modules/expenses/json-expense.repository.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
-import { createJsonCashCountRepository } from '../../src/modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { createJsonDisciplineRepository } from '../../src/modules/disciplines/json-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
 import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
@@ -458,7 +458,7 @@ async function startApp(failingAudit = false) {
   const paymentService = createPaymentService({ activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
-  const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });
+  const cashCountService = createCashCountService({ repository: createPgCashCountRepository(db.pool), revenue: reportService, audit: auditService, now });
   const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });
   // One real source file; the clock is fixed, so a second copy in the same second is refused.
   await writeFile(join(dir, 'sample.json'), '[]');

@@ -2,13 +2,11 @@ import { createApp } from './app.js';
 import {
   auditFilePath,
   backupDirectory,
-  cashCountsFilePath,
   COMPOSE_FILE,
   disciplinesFilePath,
   expensesFilePath,
   membershipsFilePath,
   membersFilePath,
-  standingsFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -36,7 +34,7 @@ import { createJsonAuditRepository } from './modules/audit/json-audit.repository
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
 import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
-import { createJsonStandingRepository } from './modules/standings/json-standing.repository.js';
+import { createPgStandingRepository } from './modules/standings/pg-standing.repository.js';
 import { createStandingService } from './modules/standings/standing.service.js';
 import { createPgPaymentRepository } from './modules/payments/pg-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
@@ -59,7 +57,7 @@ import { createJsonMembershipRepository } from './modules/memberships/json-membe
 import { createMembershipService } from './modules/memberships/membership.service.js';
 import { createJsonMemberRepository } from './modules/members/json-member.repository.js';
 import { createCashCountService } from './modules/cashcount/cashcount.service.js';
-import { createJsonCashCountRepository } from './modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from './modules/cashcount/pg-cashcount.repository.js';
 import { createNoticeService } from './modules/notices/notice.service.js';
 import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
@@ -186,7 +184,7 @@ const reportService = createReportService({
 });
 // The padron lists who may vote: members up to date through this month, so it shares the reports' account standing.
 const padronService = createPadronService({ members: memberService, disciplines: disciplineService, standing: accountStanding, today: () => toIsoDate(new Date()) });
-const cashCountRepository = createJsonCashCountRepository(cashCountsFilePath());
+const cashCountRepository = createPgCashCountRepository(pool);
 const cashCountService = createCashCountService({
   repository: cashCountRepository,
   revenue: reportService,
@@ -214,7 +212,7 @@ const noticeService = createNoticeService({
 // RF-26: the stored standing of every active member and its history, a read model for the Morosos section. The amounts and
 // the WhatsApp links come from the debt notices. The run is the scheduler's, and "Actualizar ahora" calls the same two steps.
 const standingService = createStandingService({
-  repository: createJsonStandingRepository(standingsFilePath()),
+  repository: createPgStandingRepository(pool),
   members: memberService,
   memberships: membershipService,
   payments: paymentRepository,

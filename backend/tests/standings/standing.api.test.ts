@@ -86,6 +86,8 @@ describe('the standings endpoints', () => {
   });
 
   it('answers the history of one member, newest first, and an empty one for an unknown member', async () => {
+    // The database is emptied between tests, so this one makes its own run first.
+    await post('/api/standings/refresh', 'head_secretary');
     expect(await (await get('/api/standings/members/a/history', 'secretary')).json()).toEqual({
       history: [{ memberId: 'a', from: null, to: 'deregistered', on: '2026-11-20', recordedAt: '2026-11-20T15:00:00.000Z' }],
     });

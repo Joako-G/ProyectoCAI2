@@ -1,8 +1,7 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DebtNotice } from '../../src/modules/notices/notice.types.js';
 import { createStandingService } from '../../src/modules/standings/standing.service.js';
-import { basket, paid, person, setupStandings } from './standing.helpers.js';
+import { basket, db, paid, person, setupStandings } from './standing.helpers.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -154,23 +153,20 @@ describe('the standing evaluation', () => {
 });
 
 describe('the standings store', () => {
-  it('reads a missing file as empty', async () => {
+  it('reads nothing stored as empty', async () => {
     const context = await setup([], []);
     expect(await context.repository.read()).toEqual({ evaluatedAt: null, members: {}, history: [] });
   });
 
-  it('refuses a malformed file on read and on evaluate, without overwriting it', async () => {
+  it('refuses stored standings with a wrong shape on read and on evaluate, without overwriting them', async () => {
     const context = await setup([person('m1', '1')], [basket('m1', '2026-10-01')]);
-    await writeFile(context.file, JSON.stringify({ not: 'the shape' }), 'utf8');
-    await expect(context.repository.read()).rejects.toThrow(/Invalid standings file/);
-    await expect(run(context)).rejects.toThrow(/Invalid standings file/);
-    expect(JSON.parse(await readFile(context.file, 'utf8'))).toEqual({ not: 'the shape' });
-  });
-
-  it('refuses a history entry with an unknown standing', async () => {
-    const context = await setup([], []);
-    await writeFile(context.file, JSON.stringify({ evaluatedAt: null, members: {}, history: [{ memberId: 'm1', from: null, to: 'late', on: '2026-10-01', recordedAt: 'x' }] }), 'utf8');
-    await expect(context.repository.read()).rejects.toThrow(/Invalid standings file/);
+    await db.pool.query("INSERT INTO member_standings (member_id, standing, since, due_months) VALUES ('m1', 'debtor', '2026-10-01', 1)");
+    await db.pool.query('ALTER TABLE standing_history DROP CONSTRAINT standing_history_to_standing_check');
+    await db.pool.query("INSERT INTO standing_history (member_id, to_standing, changed_on, recorded_at) VALUES ('m1', 'late', '2026-10-01', now())");
+    await expect(context.repository.read()).rejects.toThrow(/Invalid standings/);
+    await expect(run(context)).rejects.toThrow(/Invalid standings/);
+    expect((await db.pool.query("SELECT standing FROM member_standings WHERE member_id = 'm1'")).rows).toEqual([{ standing: 'debtor' }]);
+    expect((await db.pool.query('SELECT 1 FROM standing_history')).rowCount).toBe(1);
   });
 });
 

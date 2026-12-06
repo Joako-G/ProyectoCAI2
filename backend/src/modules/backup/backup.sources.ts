@@ -2,12 +2,10 @@ import {
   DISCIPLINES_SEED_FILE,
   SEED_FILE,
   auditFilePath,
-  cashCountsFilePath,
   disciplinesFilePath,
   expensesFilePath,
   membershipsFilePath,
   membersFilePath,
-  standingsFilePath,
 } from '../../config/paths.js';
 import { defaultUsersFilePath } from '../users/user.repository.js';
 import type { BackupSource } from './backup.types.js';
@@ -22,9 +20,7 @@ export function backupSources(env: NodeJS.ProcessEnv = process.env, usersFile: s
     { name: 'members.json', path: membersFilePath(env) },
     { name: 'disciplines.json', path: disciplinesFilePath(env) },
     { name: 'memberships.json', path: membershipsFilePath(env) },
-    { name: 'standings.json', path: standingsFilePath(env) },
     { name: 'audit.json', path: auditFilePath(env) },
-    { name: 'cashcounts.json', path: cashCountsFilePath(env) },
     { name: 'expenses.json', path: expensesFilePath(env) },
     { name: 'users.json', path: usersFile },
     { name: 'members.seed.json', path: SEED_FILE },
