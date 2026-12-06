@@ -75,7 +75,7 @@ Receipt numbers are correlative integers allocated in the same write as the paym
 - `POST /preview` `{ memberId, concepts, registration? }` prices without writing; `POST /` adds `method` and a client-generated `requestId` (8–100 characters, reused on every retry of the same cobro) and returns 201 with the stored payment; repeating a `requestId` for the same member and concepts returns the existing payment instead of charging again, and reusing it for a different payment gives 409; `POST /:id/annul` `{ reason }` (head secretary).
 - Find a member by DNI with `GET /api/members?search=<dni>`; payments has no search of its own.
 
-Moving the remaining JSON modules to PostgreSQL remains a separate decision; do not use real club/member records or credentials for demonstrations.
+Moving the remaining JSON modules to PostgreSQL was decided by the owners on 2026-11-25; the proposed plan and the decisions to agree before starting are in [`postgres-migration-plan.md`](postgres-migration-plan.md). Do not use real club/member records or credentials for demonstrations.
 
 ## Member payment history
 
