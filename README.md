@@ -25,7 +25,7 @@ The backend needs PostgreSQL with pgvector through Docker Compose (face recognit
 
 ## Members API (demo)
 
-Members are stored in a JSON file (`backend/data/members.json`, or the path in `MEMBERS_FILE`). This is demo-only persistence: no real data, no concurrent use. Removal is logical, so there is no delete endpoint.
+Members are stored in PostgreSQL (the `members` table). The old `backend/data/members.json` (or the path in `MEMBERS_FILE`) is only read by `pnpm --filter @club-socios/backend import-json`, which never deletes it. Removal is logical, so there is no delete endpoint.
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -36,11 +36,11 @@ Members are stored in a JSON file (`backend/data/members.json`, or the path in `
 | POST | `/api/members/:id/deactivate` | Body `{ "reason": "..." }` |
 | POST | `/api/members/:id/reactivate` | |
 
-Each member has `disciplineIds` (array of discipline ids). At least one is required on create and on update (`fieldErrors.disciplineIds`); ids cannot repeat, must exist, and newly added ones must be active, but a discipline already assigned to the member may be kept after it was deactivated. Members stored before this field existed read as `disciplineIds: []` (no migration); editing one requires choosing at least one discipline.
+Each member has `disciplineIds` (array of discipline ids). At least one is required on create and on update (`fieldErrors.disciplineIds`); ids cannot repeat, must exist, and newly added ones must be active, but a discipline already assigned to the member may be kept after it was deactivated. Members stored before this field existed are imported with `disciplineIds: []`; editing one requires choosing at least one discipline.
 
 Errors are JSON `{ error, message }`: 400 `validation_error` (with `fieldErrors`) or `invalid_json`, 404 `not_found`, 409 `conflict`, 413 `payload_too_large` (body over 100kb), other client body errors as their 4xx `bad_request` (e.g. 415), 500 `internal_error`.
 
-Load the synthetic seeds (`backend/data/members.seed.json`, 8 fake members, and `backend/data/disciplines.seed.json`, 6 disciplines with fixed ids that the members reference) through the service rules, validating members against the seeded disciplines. The run refuses, before writing anything, if either file already has data unless `--force` is given:
+Load the synthetic seeds (`backend/data/members.seed.json`, 8 fake members, and `backend/data/disciplines.seed.json`, 6 disciplines with fixed ids that the members reference) through the service rules, validating members against the seeded disciplines. The seeds are written to PostgreSQL. The run refuses, before writing anything, if members or disciplines already exist unless `--force` is given:
 
 ```sh
 pnpm --filter @club-socios/backend seed          # add --force to replace existing data
@@ -48,7 +48,7 @@ pnpm --filter @club-socios/backend seed          # add --force to replace existi
 
 ## Disciplines API (demo)
 
-The disciplines catalog is stored in a JSON file (`backend/data/disciplines.json`, or the path in `DISCIPLINES_FILE`), with the same demo-only limits as members. Each discipline has a name (required, unique ignoring case and accents, also against inactive ones) and one or more teachers. Members enroll in the discipline only, not with a specific teacher. Removal is logical, so there is no delete endpoint.
+The disciplines catalog is stored in PostgreSQL (the `disciplines` table; the old `backend/data/disciplines.json` is only read by the importer). Each discipline has a name (required, unique ignoring case and accents, also against inactive ones) and one or more teachers. Members enroll in the discipline only, not with a specific teacher. Removal is logical, so there is no delete endpoint.
 
 Teachers are user accounts with the `teacher` role. A create or update sends `teacherIds` (at least one id of an active teacher account) and `leadTeacherId` (the one in charge, one of `teacherIds`); validation errors use the field keys `teachers` and `leadTeacher`. Who teaches a discipline is stored once, on the accounts (`disciplineIds`, the same list the users screen edits and the teacher roster reads): saving a discipline gives it to exactly the accounts sent and takes it from every other teacher. The discipline itself keeps only the id of the teacher in charge.
 
