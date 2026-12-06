@@ -1,0 +1,100 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runImport } from '../../src/database/importer.js';
+import { createMembersImporter } from '../../src/database/importers/members.importer.js';
+import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
+import type { Member } from '../../src/modules/members/member.types.js';
+import { usePostgres } from '../helpers/postgres.js';
+
+const db = usePostgres();
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'members-import-'));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+const file = () => join(dir, 'members.json');
+const write = (value: unknown) => writeFile(file(), JSON.stringify(value));
+const run = (options?: { dryRun?: boolean }) => runImport(db.pool, [createMembersImporter(file())], options);
+const stored = () => createPgMemberRepository(db.pool).list();
+
+function member(overrides: Partial<Member> = {}): Member {
+  return {
+    id: 'm-1',
+    memberNumber: '0001',
+    firstName: 'Lucía',
+    lastName: 'Ríos',
+    dni: '30123456',
+    birthDate: '1990-03-15',
+    category: 'Mayor',
+    memberSince: '2015-02-01',
+    whatsapp: '1155551234',
+    disciplineIds: ['basket'],
+    status: 'active',
+    createdAt: '2026-10-05T15:00:00.000Z',
+    updatedAt: '2026-10-05T15:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('members importer', () => {
+  it('has nothing to import when no file exists', async () => {
+    expect(await run()).toEqual([{ store: 'members', read: 0, inserted: 0, skipped: 0 }]);
+  });
+
+  it('imports in file order keeping ids, numbers, optional fields and deactivations', async () => {
+    const first = member({ email: 'a@b.c', guardian: { name: 'Ana', contact: '1' }, disciplinesChangedOn: '2026-10-05' });
+    const second = member({ id: 'm-2', memberNumber: '0002', dni: '2', status: 'inactive', deactivation: { date: '2026-11-01', reason: 'Moved' } });
+    await write([first, second]);
+
+    expect(await run()).toEqual([{ store: 'members', read: 2, inserted: 2, skipped: 0 }]);
+    expect(await stored()).toEqual([first, second]);
+  });
+
+  it('reads a member stored before disciplines existed as having none', async () => {
+    const { disciplineIds: _none, ...legacy } = member();
+    await write([legacy]);
+
+    await run();
+
+    expect((await stored())[0]!.disciplineIds).toEqual([]);
+  });
+
+  it('is idempotent and leaves a member already stored as it is', async () => {
+    await write([member()]);
+    await run();
+    await write([member({ whatsapp: 'edited in the file' })]);
+
+    expect(await run()).toEqual([{ store: 'members', read: 1, inserted: 0, skipped: 1 }]);
+    expect((await stored())[0]!.whatsapp).toBe('1155551234');
+  });
+
+  it('fails, writing nothing, when two different members share a DNI', async () => {
+    await write([member(), member({ id: 'm-2', memberNumber: '0002' })]);
+
+    await expect(run()).rejects.toThrow(/members/);
+    expect(await stored()).toEqual([]);
+  });
+
+  it('writes nothing on a dry run', async () => {
+    await write([member()]);
+
+    expect(await run({ dryRun: true })).toEqual([{ store: 'members', read: 1, inserted: 1, skipped: 0 }]);
+    expect(await stored()).toEqual([]);
+  });
+
+  it.each([
+    ['not an array', { id: 'm' }],
+    ['a member without a DNI', [{ ...member(), dni: undefined }]],
+    ['an unknown category', [{ ...member(), category: 'Senior' }]],
+    ['a birth date that is not a date', [member({ birthDate: 'tomorrow' })]],
+    ['disciplines that are not a list of text', [{ ...member(), disciplineIds: [1] }]],
+  ])('refuses a file with %s, writing nothing', async (_name, content) => {
+    await write(content);
+
+    await expect(run()).rejects.toThrow();
+    expect(await stored()).toEqual([]);
+  });
+});

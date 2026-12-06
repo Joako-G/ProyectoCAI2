@@ -111,6 +111,55 @@ export function usePostgres(): PostgresSuite {
   };
 }
 
+// The pool `sharedPool()` hands out: one per test file (module state is per file), closed after the file's last test.
+let shared: { pool: pg.Pool; schema: string; url: string } | undefined;
+let sharedStarting: Promise<pg.Pool> | undefined;
+
+afterAll(async () => {
+  const current = shared;
+  shared = undefined;
+  sharedStarting = undefined;
+  if (!current) return;
+  await current.pool.end();
+  const admin = new pg.Client({ connectionString: current.url });
+  await admin.connect();
+  try {
+    await admin.query(`DROP SCHEMA IF EXISTS "${current.schema}" CASCADE`);
+  } finally {
+    await admin.end();
+  }
+}, 60_000);
+
+/**
+ * A migrated pool in a schema of its own, created on first use and shared by everything the test file builds, for the
+ * helpers that create a service with its repositories inside a test (`createTestContext`). Unlike `usePostgres` it
+ * registers no per-test hooks, so a helper empties only the tables of the store it builds: `resetTables(pool, 'members')`.
+ */
+export function sharedPool(): Promise<pg.Pool> {
+  sharedStarting ??= (async () => {
+    const url = postgresTestUrl();
+    await ensureVectorExtension(url);
+    const schema = `t_${randomBytes(6).toString('hex')}`;
+    const admin = new pg.Client({ connectionString: url });
+    await admin.connect();
+    try {
+      await admin.query(`CREATE SCHEMA "${schema}"`);
+    } finally {
+      await admin.end();
+    }
+    const pool = new pg.Pool({ connectionString: url, max: 8, options: `-c search_path="${schema}",public` });
+    await runMigrations(pool);
+    shared = { pool, schema, url };
+    return pool;
+  })();
+  return sharedStarting;
+}
+
+/** Empties the named tables of `pool` (a new store starts empty, as a new temporary file did). */
+export async function resetTables(pool: pg.Pool, ...tables: string[]): Promise<void> {
+  await pool.query(`TRUNCATE ${tables.map((table) => `"${table.replaceAll('"', '""')}"`).join(', ')} RESTART IDENTITY CASCADE`);
+}
+
 /**
  * The contract-test pattern. A repository contract is a function that registers `it` blocks against any implementation
  * (`pricingConfigContract(repository)`); this runs it against the PostgreSQL implementation, with a fresh repository

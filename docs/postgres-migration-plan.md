@@ -22,7 +22,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 | `rentals.json` | Manu | Four tables (spaces, tenants, agreements, charges); partial unique (tenant, space, period) `WHERE` not annulled. |
 | `standings.json` | Manu | Derived, but its history of changes cannot be regenerated: imported with the history. |
 | `cashcounts.json` | Manu | Unique business date. |
-| `members.json`, `memberships.json`, `disciplines.json` | Joaquín | Read by Manu's modules through services. |
+| `members.json`, `memberships.json`, `disciplines.json` | Joaquín | Done (see "Members, memberships and disciplines" below). Read by Manu's modules through services. |
 | `audit.json`, `expenses.json` | Joaquín | Append-only. |
 | `users.json` (not a JSON store), sessions (in memory) | Out of scope | See the decisions below. |
 
@@ -95,6 +95,19 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 - **Cash count repository**: `CashCountRepository { list(), insertIfDayOpen(cashCount) }` replaces `mutate`. The insert is one `INSERT ... ON CONFLICT (business_date) DO NOTHING`; no row inserted becomes the old `ConflictError` "The day ... is already closed", also for two concurrent closes. `cashcount.shape.ts` validates a stored close when it is read (INCOME_CONCEPTS including `trialClass` and `rental`) and when it is imported.
 - **Importer**: `cashcounts.importer.ts` keeps ids and snapshots, skips existing ids and fails (writing nothing) when a different close takes a date already closed.
 - **Removed**: `json-standing.repository.ts`, `json-cashcount.repository.ts`; `standings.json` and `cashcounts.json` are out of the backup file list (the PostgreSQL dump covers them).
+
+## Members, memberships and disciplines (done, 2026-12-06)
+
+Joaquín moved these three before the consent (RNF-09) and the historical import (RF-28), so both are built on PostgreSQL. `audit.json` and `expenses.json` are still JSON.
+
+- **Port kept**: the three services keep `mutate(change)`. The PostgreSQL repository runs it in one transaction under a per-table advisory lock (`lockTable`), reads the rows, runs the pure change and writes back only the rows that changed or disappeared (`database/collection-changes.ts`). The change functions, and their tests, did not move. It reads the whole table per change, which is fine for a club of a few hundred members; if a table grows past that, move that service to intent methods like payments.
+- **Members** (`200_create_members.sql`): `dni` and `member_number` are `UNIQUE`, the category and status have CHECKs, `discipline_ids` is `text[]` (order kept), `guardian` and `deactivation` are JSONB, club dates are `date` read back as text. A member stored before disciplines existed is imported with an empty list.
+- **Memberships** (`201_create_memberships.sql`): a partial unique index allows one ACTIVE membership per member and discipline, and an ended one needs an end date. The JSON file could not enforce either; if real data breaks one, the importer stops and names the membership.
+- **Disciplines** (`202_create_disciplines.sql`): `name_key` (the folded name, same `foldText` as the service) is `UNIQUE`; the unique violation answers with the service's own conflict. The lead teacher must be one of the teachers. The trial class price is `bigint` (`MAX_AMOUNT` is above 32 bits). The importer brings the older single `teacherName` shape to the current one.
+- **Importers**: disciplines, members, then memberships, first in `storeImporters`; each skips ids already stored and fails, writing nothing, when a different row breaks a unique rule.
+- **Seed**: `pnpm --filter @club-socios/backend seed` writes both stores to PostgreSQL; `runSeed` takes the repositories.
+- **Backup**: the three files are out of the file list; the PostgreSQL dump covers them.
+- **Tests**: helpers use `sharedPool()` (one schema per test file) so the services' test contexts run on PostgreSQL; repository and importer suites are in `backend/tests/postgres`.
 
 ## Risks
 

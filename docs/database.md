@@ -30,7 +30,7 @@ The tests use their own database, `club_socios_test`, which they empty and recre
 docker compose exec db psql -U club -d club_socios -c "CREATE DATABASE club_socios_test"
 ```
 
-`backend/.env.example` is not updated: the backend does not load `.env` files, so set the variables in the shell.
+The easiest way: copy `backend/.env.example` to `backend/.env` (git ignores it). The `start`, `migrate`, `import-json` and `seed` scripts load it with Node's `--env-file-if-exists`, and a variable already set in the shell wins over the file. The backend itself reads only `process.env`; running `node dist/server.js` directly does not load the file. Without a `.env`, set the variables in the shell:
 
 ```sh
 # bash

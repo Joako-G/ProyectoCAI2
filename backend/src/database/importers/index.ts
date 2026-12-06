@@ -1,8 +1,11 @@
-import { activityPausesFilePath, cashCountsFilePath, deregistrationsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../config/paths.js';
+import { activityPausesFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, membershipsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../config/paths.js';
 import type { StoreImporter } from '../importer.js';
 import { createActivityPausesImporter } from './activity-pauses.importer.js';
 import { createCashCountsImporter } from './cashcounts.importer.js';
 import { createDeregistrationsImporter } from './deregistrations.importer.js';
+import { createDisciplinesImporter } from './disciplines.importer.js';
+import { createMembersImporter } from './members.importer.js';
+import { createMembershipsImporter } from './memberships.importer.js';
 import { createPaymentsImporter } from './payments.importer.js';
 import { createPricingConfigImporter } from './pricing-config.importer.js';
 import { createRentalsImporter } from './rentals.importer.js';
@@ -15,6 +18,9 @@ import { createTrialClassesImporter } from './trial-classes.importer.js';
  * also raise the receipt counter with `receiptCounter.ensureAtLeast`.
  */
 export const storeImporters: readonly StoreImporter[] = [
+  createDisciplinesImporter(disciplinesFilePath()),
+  createMembersImporter(membersFilePath()),
+  createMembershipsImporter(membershipsFilePath()),
   createPricingConfigImporter(pricingConfigFilePath()),
   createDeregistrationsImporter(deregistrationsFilePath()),
   createActivityPausesImporter(activityPausesFilePath()),

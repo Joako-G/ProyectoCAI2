@@ -1,12 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DisciplineRef } from '../../src/modules/members/discipline-lookup.js';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { ValidationError } from '../../src/shared/errors.js';
-import { adultInput, BASKET, fakeDisciplineLookup, RETIRED, TODAY, trackContexts, VOLLEY } from './helpers.js';
+import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, RETIRED, storeMembers, TODAY, trackContexts, VOLLEY } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -121,22 +117,20 @@ describe('updating a member disciplines', () => {
   });
 });
 
-describe('legacy members without disciplineIds', () => {
+// A member stored before disciplines existed is imported with an empty list (see the members importer tests).
+describe('members without disciplines', () => {
   async function legacyService() {
-    const dir = await mkdtemp(join(tmpdir(), 'members-legacy-'));
-    const file = join(dir, 'members.json');
-    const { disciplineIds: _ids, ...legacy } = adultInput;
-    await writeFile(
-      file,
-      JSON.stringify([{ ...legacy, id: 'old', memberNumber: '0001', status: 'active', createdAt: 'x', updatedAt: 'x' }]),
-    );
+    const repository = await createMemberRepository();
+    await storeMembers(repository, [
+      { ...adultInput, disciplineIds: [], id: 'old', memberNumber: '0001', status: 'active', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z' },
+    ]);
     const service = createMemberService({
       audit: noAudit,
-      repository: createJsonMemberRepository(file),
+      repository,
       now: () => TODAY,
       disciplineLookup: fakeDisciplineLookup(),
     });
-    return { service, cleanup: () => rm(dir, { recursive: true, force: true }) };
+    return { service, cleanup: async () => undefined };
   }
 
   it('reads them with an empty list in get and list', async () => {

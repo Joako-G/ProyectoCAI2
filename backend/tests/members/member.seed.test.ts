@@ -47,7 +47,7 @@ describe('seedMembers', () => {
     const { service, repository, entries, disciplineLookup } = await setup();
     await seedMembers({ repository, disciplineLookup, entries });
 
-    await expect(seedMembers({ repository, disciplineLookup, entries })).rejects.toThrow(/already has data/);
+    await expect(seedMembers({ repository, disciplineLookup, entries })).rejects.toThrow(/already have data/);
     expect(await service.list()).toHaveLength(8);
   });
 
@@ -61,24 +61,24 @@ describe('seedMembers', () => {
     expect(members.map((m) => m.memberNumber).sort()[0]).toBe('0001');
   });
 
-  it('leaves the original file byte-for-byte unchanged when a forced seed fails', async () => {
-    const { repository, entries, file, disciplineLookup } = await setup();
+  it('leaves the stored members unchanged when a forced seed fails', async () => {
+    const { repository, entries, disciplineLookup } = await setup();
     await seedMembers({ repository, disciplineLookup, entries });
-    const before = await readFile(file, 'utf8');
+    const before = await repository.list();
     const invalid = [...entries, { ...entries[0]! }];
 
     await expect(seedMembers({ repository, disciplineLookup, entries: invalid, force: true })).rejects.toThrow(/DNI/);
 
-    expect(await readFile(file, 'utf8')).toBe(before);
+    expect(await repository.list()).toEqual(before);
   });
 
-  it('does not create the file when a first seed fails', async () => {
-    const { repository, entries, file, disciplineLookup } = await setup();
+  it('stores nothing when a first seed fails', async () => {
+    const { repository, entries, disciplineLookup } = await setup();
     const invalid = [...entries, { ...entries[0]! }];
 
     await expect(seedMembers({ repository, disciplineLookup, entries: invalid })).rejects.toThrow(/DNI/);
 
-    await expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await repository.list()).toEqual([]);
   });
 
   it('gives every member one or two disciplines from the disciplines seed', async () => {
@@ -92,11 +92,11 @@ describe('seedMembers', () => {
   });
 
   it('rejects a member whose discipline is not in the lookup and writes nothing', async () => {
-    const { repository, entries, file, disciplineLookup } = await setup();
+    const { repository, entries, disciplineLookup } = await setup();
     const invalid = [{ ...entries[0]!, disciplineIds: ['not-seeded'] }];
 
     await expect(seedMembers({ repository, disciplineLookup, entries: invalid })).rejects.toThrow(/Validation failed/);
 
-    await expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await repository.list()).toEqual([]);
   });
 });

@@ -1,26 +1,17 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DisciplineHistory } from '../../src/modules/members/discipline-history.js';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
-import { adultInput, BASKET, fakeDisciplineLookup, TODAY, VOLLEY } from './helpers.js';
+import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, TODAY, VOLLEY } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
-const dirs: string[] = [];
-
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks();
-  while (dirs.length > 0) await rm(dirs.pop()!, { recursive: true, force: true });
 });
 
 async function setup(disciplineHistory?: DisciplineHistory, now: () => Date = () => TODAY) {
-  const dir = await mkdtemp(join(tmpdir(), 'members-history-'));
-  dirs.push(dir);
   const service = createMemberService({
     audit: noAudit,
-    repository: createJsonMemberRepository(join(dir, 'members.json')),
+    repository: await createMemberRepository(),
     disciplineLookup: fakeDisciplineLookup(),
     disciplineHistory,
     now,
@@ -184,10 +175,7 @@ describe('members discipline history: ordering and dating', () => {
 
   it('reads and updates a legacy member without disciplinesChangedOn', async () => {
     const { history, onDisciplinesChanged } = spyHistory();
-    const dir = await mkdtemp(join(tmpdir(), 'members-legacy-'));
-    dirs.push(dir);
-    const file = join(dir, 'members.json');
-    const repository = createJsonMemberRepository(file);
+    const repository = await createMemberRepository();
     const created = await createMemberService({ audit: noAudit, repository, disciplineLookup: fakeDisciplineLookup(), now: () => TODAY }).create(adultInput, 'user-test');
     await repository.mutate((members) => ({
       members: members.map(({ disciplinesChangedOn: _omit, ...legacy }) => legacy),

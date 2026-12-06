@@ -1,8 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
+import { createPgMembershipRepository } from '../../src/modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
+import { resetTables, sharedPool } from '../helpers/postgres.js';
 
 export const TODAY = new Date('2026-10-05T15:00:00Z');
 
@@ -12,12 +10,13 @@ export const BASKET = 'disc-basket';
 export const VOLLEY = 'disc-volley';
 export const SWIM = 'disc-swim';
 
+/** An empty memberships table in this test file's PostgreSQL schema, as a new temporary file used to be. */
 export async function createTestContext(now: () => Date = () => TODAY) {
-  const dir = await mkdtemp(join(tmpdir(), 'memberships-'));
-  const file = join(dir, 'memberships.json');
-  const repository = createJsonMembershipRepository(file);
+  const pool = await sharedPool();
+  await resetTables(pool, 'memberships');
+  const repository = createPgMembershipRepository(pool);
   const service = createMembershipService({ repository, now });
-  return { service, repository, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, cleanup: async () => undefined };
 }
 
 export function trackContexts() {

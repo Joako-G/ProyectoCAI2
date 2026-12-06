@@ -3,10 +3,7 @@ import {
   auditFilePath,
   backupDirectory,
   COMPOSE_FILE,
-  disciplinesFilePath,
   expensesFilePath,
-  membershipsFilePath,
-  membersFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -51,11 +48,11 @@ import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
-import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
+import { createPgDisciplineRepository } from './modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from './modules/disciplines/discipline.service.js';
-import { createJsonMembershipRepository } from './modules/memberships/json-membership.repository.js';
+import { createPgMembershipRepository } from './modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from './modules/memberships/membership.service.js';
-import { createJsonMemberRepository } from './modules/members/json-member.repository.js';
+import { createPgMemberRepository } from './modules/members/pg-member.repository.js';
 import { createCashCountService } from './modules/cashcount/cashcount.service.js';
 import { createPgCashCountRepository } from './modules/cashcount/pg-cashcount.repository.js';
 import { createNoticeService } from './modules/notices/notice.service.js';
@@ -101,16 +98,16 @@ const auditService = createAuditService({
   labels: auditLabels,
 });
 const disciplineService = createDisciplineService({
-  repository: createJsonDisciplineRepository(disciplinesFilePath()),
+  repository: createPgDisciplineRepository(pool),
   audit: auditService,
 });
 // Memberships are the dated history derived from each member's disciplines.
 const membershipService = createMembershipService({
-  repository: createJsonMembershipRepository(membershipsFilePath()),
+  repository: createPgMembershipRepository(pool),
 });
 // The members module only sees small ports, which the disciplines and memberships services satisfy.
 const memberService = createMemberService({
-  repository: createJsonMemberRepository(membersFilePath()),
+  repository: createPgMemberRepository(pool),
   disciplineLookup: disciplineService,
   audit: auditService,
   disciplineHistory: {

@@ -1,11 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
+import type { Member } from '../../src/modules/members/member.types.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { adultInput, fakeDisciplineLookup, minorInput, TODAY, trackContexts } from './helpers.js';
+import { adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -520,11 +517,9 @@ describe('list', () => {
     });
 
     it('finds members whose number grew past 9999, exactly', async () => {
-      await writeFile(
-        ctx.file,
-        JSON.stringify([{ ...(await ctx.repository.list())[0]!, id: 'big', firstName: 'Zed', lastName: 'Zeta', memberNumber: '10000', dni: '40999888' }]),
-        'utf8',
-      );
+      await storeMembers(ctx.repository, [
+        { ...(await ctx.repository.list())[0]!, id: 'big', firstName: 'Zed', lastName: 'Zeta', memberNumber: '10000', dni: '40999888' },
+      ]);
 
       expect(await names({ search: '10000' })).toEqual(['Zeta Zed']);
       expect(await names({ search: '010000' })).toEqual(['Zeta Zed']);
@@ -558,22 +553,25 @@ describe('list', () => {
 
 describe('member numbers with corrupted data', () => {
   it('ignores stored numbers that are not non-negative integers', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'members-corrupt-'));
-    const file = join(dir, 'members.json');
-    const stored = (memberNumber: string, dni: string) => ({ ...adultInput, id: dni, dni, memberNumber, status: 'active' });
-    await writeFile(
-      file,
-      JSON.stringify([stored('0007', '30000001'), stored('abc', '30000002'), stored('-3', '30000003'), stored('1.5', '30000004')]),
-    );
+    const repository = await createMemberRepository();
+    const stored = (memberNumber: string, dni: string): Member => ({
+      ...adultInput,
+      id: dni,
+      dni,
+      memberNumber,
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await storeMembers(repository, [stored('0007', '30000001'), stored('abc', '30000002'), stored('-3', '30000003'), stored('1.5', '30000004')]);
     const service = createMemberService({
       audit: noAudit,
-      repository: createJsonMemberRepository(file),
+      repository,
       now: () => TODAY,
       disciplineLookup: fakeDisciplineLookup(),
     });
 
     const member = await service.create({ ...adultInput, dni: '30999999' }, 'user-test');
-    await rm(dir, { recursive: true, force: true });
 
     expect(member.memberNumber).toBe('0008');
   });
