@@ -15,3 +15,5 @@ backend/backups/
 *.backup
 # face-api models copied from node_modules by frontend/scripts/copy-face-models.mjs (about 7 MB)
 frontend/public/models/
+# TypeScript incremental build cache, regenerated on every typecheck
+*.tsbuildinfo
