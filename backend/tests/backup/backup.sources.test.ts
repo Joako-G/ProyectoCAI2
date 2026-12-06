@@ -25,7 +25,7 @@ describe('backupSources', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
       'activity-pauses.json', 'audit.json', 'cashcounts.json', 'deregistrations.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
-      'memberships.json', 'payments.json', 'pricing-config.json', 'rentals.json', 'standings.json', 'trial-classes.json', 'users.json',
+      'memberships.json', 'payments.json', 'rentals.json', 'standings.json', 'trial-classes.json', 'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
     expect(sources.find(({ name }) => name === 'members.json')?.path).toBe(resolve(__dirname, '../../data/members.json'));

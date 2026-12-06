@@ -24,7 +24,7 @@ import { createJsonMembershipRepository } from '../../src/modules/memberships/js
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
 import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
-import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
+import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
 import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
@@ -41,8 +41,11 @@ import { UserRepository } from '../../src/modules/users/user.repository.js';
 import { createUsersFile, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
+// The pricing configuration lives in PostgreSQL; the rest of the application still runs over temporary JSON files.
+const db = usePostgres();
 
 // Routes that are not reads but write nothing: they only compute a preview, or send an email and store nothing
 // (no audit action fits a send; see docs/welcome-email.md).
@@ -447,7 +450,7 @@ async function startApp(failingAudit = false) {
     audit: auditService,
     now,
   });
-  const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
+  const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
   const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
   const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
   const rentalRepository = createJsonRentalRepository(join(dir, 'rentals.json'));

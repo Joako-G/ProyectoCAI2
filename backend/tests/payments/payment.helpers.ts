@@ -5,7 +5,7 @@ import { createDeregistrationService } from '../../src/modules/payments/deregist
 import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
 import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
-import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
+import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
@@ -13,9 +13,13 @@ import type { Membership } from '../../src/modules/memberships/membership.types.
 import { NotFoundError } from '../../src/shared/errors.js';
 import type { ReceiptSeries } from '../../src/shared/receipt-series.js';
 import { noAudit } from '../audit/helpers.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 /** 2026-10-05 in the club time zone: day 5 has no surcharge. */
 export const TODAY = new Date('2026-10-05T15:00:00Z');
+
+// The pricing configuration lives in PostgreSQL: importing this module gives the test file its own schema (emptied before each test).
+const db = usePostgres();
 export const MEMBER_ID = 'member-lucia';
 export const ACTOR = 'user-secretary';
 
@@ -43,12 +47,11 @@ export async function createTestContext(
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'payments-'));
   const file = join(dir, 'payments.json');
-  const pricingFile = join(dir, 'pricing-config.json');
   const members = options.members ?? [{ id: MEMBER_ID, status: 'active' as const }];
   const memberships = options.memberships ?? [membership('basket', '2026-01-01')];
   const now = options.now ?? (() => TODAY);
   const repository = createJsonPaymentRepository(file);
-  const pricing = createPricingConfigService({ audit: noAudit, repository: createJsonPricingConfigRepository(pricingFile), now });
+  const pricing = createPricingConfigService({ audit: noAudit, repository: createPgPricingConfigRepository(db.pool), now });
   // Opt-in: without it a member's standing is derived, as before the debt was frozen.
   const deregistrations = options.withDeregistrations
     ? createDeregistrationService({

@@ -11,7 +11,6 @@ import {
   membershipsFilePath,
   membersFilePath,
   paymentsFilePath,
-  pricingConfigFilePath,
   rentalsFilePath,
   standingsFilePath,
   trialClassesFilePath,
@@ -40,7 +39,7 @@ import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
 import { createJsonAuditRepository } from './modules/audit/json-audit.repository.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
-import { createJsonPricingConfigRepository } from './modules/payments/json-pricing-config.repository.js';
+import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
 import { createJsonStandingRepository } from './modules/standings/json-standing.repository.js';
 import { createStandingService } from './modules/standings/standing.service.js';
@@ -129,9 +128,9 @@ const memberService = createMemberService({
   // A deactivated member's face profile is deleted; the thunk runs later, once the face service exists (or never, without a database).
   lifecycle: { onMemberDeactivated: async (memberId, actorId) => faceService?.discardForDeactivatedMember(memberId, actorId) },
 });
-// Prices live in their own file; a missing file means the club defaults.
+// Prices live in PostgreSQL (one row); an absent row means the club defaults.
 const pricingConfigService = createPricingConfigService({
-  repository: createJsonPricingConfigRepository(pricingConfigFilePath()),
+  repository: createPgPricingConfigRepository(pool),
   audit: auditService,
 });
 // Payments are append-only receipts, served under /api/payments.
