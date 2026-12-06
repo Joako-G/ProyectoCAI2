@@ -16,10 +16,11 @@ Move `members`, `memberships` and `disciplines` from JSON files to PostgreSQL (R
 
 ## Tasks
 - [x] T1 — Members to PostgreSQL (migration 200, repository, importer, seed script, tests). Route: inline (one understood change, no writer trigger). Commit: see Log.
-- [ ] T2 — Memberships to PostgreSQL (migration 201).
+- [x] T2 — Memberships to PostgreSQL (migration 201). Route: inline.
 - [ ] T3 — Disciplines to PostgreSQL (migration 202).
 - [ ] T4 — Cleanup: backup sources, `docs/postgres-migration-plan.md`, `docs/database.md`, `backup-restore.md`, import the local data and verify counts.
 
 ## Log
 - 2026-12-06: T1 done. RED: `pg-member.repository.test.ts` failed on the missing module. GREEN: migration `200_create_members.sql`; `createPgMemberRepository` (keeps `mutate`, one transaction under an advisory lock on the table, writes only changed/removed rows via `database/collection-changes.ts`); `members.importer.ts` (first in the importer list); `member.shape.ts`; `run-seed.ts` now takes repositories (members in PostgreSQL, disciplines still JSON until T3); `members.json` out of the backup list; `json-member.repository.ts` and its test removed. Test helpers use `sharedPool()` (one schema per test file) and `createMemberRepository()`/`storeMembers()`. Checks: typecheck clean; vitest without `tests/database` 2293 passed; `tests/database` 24 passed.
+- 2026-12-06: T2 done. Migration `201_create_memberships.sql` adds a partial unique index (one active membership per member and discipline) the JSON file could not enforce; if real data has a duplicate, the importer stops and names the membership. Same pattern as T1 (`pg-membership.repository.ts`, `memberships.importer.ts`, `membership.shape.ts`); `memberships.json` out of the backup list. Checks: typecheck clean; 2300 vitest tests passed before fixing one assertion in the new repository test, which then passed alone.
 - L1 (2026-12-06): "mi colega subio un plan de migraciones, es posible implementarlo antes del excel historico y el concentimiento?" then "Sí, arrancá" (to: migrate members, memberships and disciplines first).

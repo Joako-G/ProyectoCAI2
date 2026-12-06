@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../src/config/paths.js';
+import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, membersFilePath, membershipsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../src/config/paths.js';
 
 describe('membersFilePath', () => {
   it('defaults to backend/data/members.json when MEMBERS_FILE is unset', () => {
@@ -29,6 +29,13 @@ describe('disciplinesFilePath', () => {
 
   it('resolves a relative DISCIPLINES_FILE against the cwd', () => {
     expect(disciplinesFilePath({ DISCIPLINES_FILE: 'tmp/d.json' })).toBe(resolve(process.cwd(), 'tmp/d.json'));
+  });
+});
+
+describe('membershipsFilePath', () => {
+  it('defaults to data/memberships.json and honors MEMBERSHIPS_FILE', () => {
+    expect(membershipsFilePath({})).toMatch(/data[\\/]memberships\.json$/);
+    expect(membershipsFilePath({ MEMBERSHIPS_FILE: '/abs/custom.json' })).toMatch(/custom\.json$/);
   });
 });
 

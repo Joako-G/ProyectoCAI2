@@ -4,7 +4,6 @@ import {
   auditFilePath,
   disciplinesFilePath,
   expensesFilePath,
-  membershipsFilePath,
 } from '../../config/paths.js';
 import { defaultUsersFilePath } from '../users/user.repository.js';
 import type { BackupSource } from './backup.types.js';
@@ -17,7 +16,6 @@ import type { BackupSource } from './backup.types.js';
 export function backupSources(env: NodeJS.ProcessEnv = process.env, usersFile: string = defaultUsersFilePath): BackupSource[] {
   return [
     { name: 'disciplines.json', path: disciplinesFilePath(env) },
-    { name: 'memberships.json', path: membershipsFilePath(env) },
     { name: 'audit.json', path: auditFilePath(env) },
     { name: 'expenses.json', path: expensesFilePath(env) },
     { name: 'users.json', path: usersFile },

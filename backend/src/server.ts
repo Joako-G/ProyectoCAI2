@@ -5,7 +5,6 @@ import {
   COMPOSE_FILE,
   disciplinesFilePath,
   expensesFilePath,
-  membershipsFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -52,7 +51,7 @@ import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
 import { createDisciplineService } from './modules/disciplines/discipline.service.js';
-import { createJsonMembershipRepository } from './modules/memberships/json-membership.repository.js';
+import { createPgMembershipRepository } from './modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from './modules/memberships/membership.service.js';
 import { createPgMemberRepository } from './modules/members/pg-member.repository.js';
 import { createCashCountService } from './modules/cashcount/cashcount.service.js';
@@ -105,7 +104,7 @@ const disciplineService = createDisciplineService({
 });
 // Memberships are the dated history derived from each member's disciplines.
 const membershipService = createMembershipService({
-  repository: createJsonMembershipRepository(membershipsFilePath()),
+  repository: createPgMembershipRepository(pool),
 });
 // The members module only sees small ports, which the disciplines and memberships services satisfy.
 const memberService = createMemberService({

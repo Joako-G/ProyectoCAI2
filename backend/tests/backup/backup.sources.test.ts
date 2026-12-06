@@ -27,6 +27,7 @@ describe('backupSources', () => {
     expect(names).not.toContain('trial-classes.json');
     expect(names).not.toContain('rentals.json');
     expect(names).not.toContain('members.json');
+    expect(names).not.toContain('memberships.json');
     expect(names).not.toContain('standings.json');
     expect(names).not.toContain('cashcounts.json');
   });
@@ -35,7 +36,7 @@ describe('backupSources', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
       'audit.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.seed.json',
-      'memberships.json', 'users.json',
+      'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
   });
