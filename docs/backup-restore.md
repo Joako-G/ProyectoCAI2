@@ -13,8 +13,7 @@ Copies contain personal data. `database.dump` also holds the biometric face desc
 
 ## The database dump
 
-When `DATABASE_URL` is set, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain. Without `DATABASE_URL` the database part is "not configured" and nothing else changes.
-
+Because `DATABASE_URL` is required, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain.
 How the backend finds `pg_dump`, in this order (this PC has no `pg_dump` installed; the database runs in Docker):
 
 1. `PG_DUMP_COMMAND`, if set: the command to run, as a JSON array (`["C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe","-Fc","-w"]`) or plain text split on spaces (`pg_dump -Fc -w`). It is used alone, and the connection reaches it through `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and `PGPASSWORD`. It must write a custom-format dump to standard output.

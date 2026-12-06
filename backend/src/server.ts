@@ -16,11 +16,11 @@ import {
   standingsFilePath,
   trialClassesFilePath,
 } from './config/paths.js';
-import { databaseUrl } from './config/database.js';
+import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
 import { createPool } from './database/pool.js';
+import { prepareDatabase } from './database/startup.js';
 import { createFaceEnrollmentService } from './modules/faces/face-enrollment.service.js';
-import { startFaces } from './modules/faces/faces.startup.js';
 import { createExpenseService } from './modules/expenses/expense.service.js';
 import { createJsonExpenseRepository } from './modules/expenses/json-expense.repository.js';
 import { createFaceService } from './modules/faces/face.service.js';
@@ -83,9 +83,15 @@ import { bootstrap } from './startup.js';
 import { toIsoDate } from './shared/date.js';
 
 const port = Number(process.env.PORT ?? 3001);
-// PostgreSQL is optional: without DATABASE_URL the database features stay off and everything else runs on the JSON files.
-const connectionString = databaseUrl();
-const pool = connectionString ? createPool(connectionString) : undefined;
+// PostgreSQL is required: without DATABASE_URL the server refuses to start, with one line that says how to set it.
+let connectionString: string;
+try {
+  connectionString = requireDatabaseUrl();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
+const pool = createPool(connectionString);
 // The audit log snapshots each actor's name and role from the users repository, which the app shares.
 const userRepository = new UserRepository(defaultUsersFilePath);
 // Display labels are read when the log is read, from the services built below; the thunks run later, never here.
@@ -267,23 +273,18 @@ const accessService = createAccessService({
 const backup = backupDirectory();
 const backupService = createBackupService({
   sources: backupSources(),
-  database: connectionString ? createPgDumper({ connectionString, composeFile: COMPOSE_FILE }) : undefined,
+  database: createPgDumper({ connectionString, composeFile: COMPOSE_FILE }),
   destination: backup.path,
   isDefaultDestination: backup.isDefault,
   audit: auditService,
 });
-// Face profiles live in PostgreSQL. The database is optional: without DATABASE_URL, or when it is down at start,
-// the face routes answer 503 faces_unavailable until the server restarts and everything else runs as usual.
+// PostgreSQL is required: the migrations run before the server listens, and a database that is down or a failing
+// migration stops the start (the catch below). Face profiles and the entrance log live in it.
 let faceService: ReturnType<typeof createFaceService> | undefined;
-const facesReady = pool && connectionString
-  ? startFaces({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString })
-  : Promise.resolve(false);
 
-facesReady.then((available) => {
-  if (available && pool) {
-    faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
-    entryRepository = createPgEntryRepository(pool);
-  }
+prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString }).then(() => {
+  faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
+  entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
   const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });

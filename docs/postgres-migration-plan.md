@@ -1,6 +1,6 @@
 # PostgreSQL migration plan
 
-Status: **proposal, to agree between Manu and Joaquín before either starts.** Requirement: RNF-04; the owners decided on 2026-11-25 to move every module to PostgreSQL (`team-handoff.md`). Today only face profiles and the entrance log are in PostgreSQL, and they are optional (see [`database.md`](database.md)).
+Status: **proposal, to agree between Manu and Joaquín before either starts.** Requirement: RNF-04; the owners decided on 2026-11-25 to move every module to PostgreSQL (`team-handoff.md`). Today face profiles, the entrance log and the receipt counter are in PostgreSQL, which is now required (see [`database.md`](database.md)).
 
 ## Where we start
 
@@ -44,7 +44,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 
 ## Manu's order (one PR per step)
 
-1. **Foundations** (shared, agreed with Joaquín): `withTransaction`, the receipt counter migration, the contract-test pattern, the importer skeleton, PostgreSQL required at startup.
+1. **Foundations** (done, see below): `withTransaction`, the receipt counter migration, the contract-test pattern, the importer skeleton, PostgreSQL required at startup.
 2. **Pricing config**: small and read by everything; proves the pattern end to end.
 3. **Deregistrations and activity pauses**: small, constraint-driven; payments depend on them.
 4. **Payments**: intent methods instead of `mutate`, receipt number and paid-concept checks in one transaction, the re-registration close inside the same transaction.
@@ -52,6 +52,15 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 6. **Rentals**: four tables; also fixes the whole-file reads used by the audit labels and the revenue report.
 7. **Standings, then cash count**: standings regenerated after payments; cash count last, since it reads the reports.
 8. **Cleanup**: backup sources, docs, remove the JSON wiring for the migrated stores.
+
+## Foundations (done)
+
+- **Transactions**: `withTransaction(pool, work)` in `database/transaction.ts` (BEGIN, COMMIT, ROLLBACK on error and rethrow, always releases). Repositories take a `Queryable` (`Pick<pg.PoolClient, 'query'>`; the pool and a transaction client both fit) and receive the transaction client from the service or the importer. Nesting is not supported: pass the outer client down.
+- **Startup**: `server.ts` needs `DATABASE_URL` (`requireDatabaseUrl`) and runs the migrations before listening (`prepareDatabase`); either failure stops the server. `createApp` still takes injected repositories, so app tests need no database.
+- **Receipt counter**: migration `004_create_receipt_counter.sql` and `receiptCounter.next(client)` / `receiptCounter.ensureAtLeast(client, n)` in `database/receipt-counter.ts`. Take the number inside the insert's transaction. It is not wired to payments, trial classes or rentals yet; `shared/receipt-series.ts` stays until their tasks.
+- **Importer**: `pnpm --filter @club-socios/backend import-json [-- --dry-run]` (`scripts/import-json.ts`). A store adds a `StoreImporter { store, run({ client, log }) -> { read, inserted, skipped } }` to `database/importers/index.ts`. All importers share one transaction; a dry run rolls it back.
+- **Test helpers** (`backend/tests/helpers/postgres.ts`): `usePostgres()` gives the test file its own schema in `TEST_DATABASE_URL` (migrated, truncated between tests, dropped at the end), so files run in parallel; `truncateAll(pool)`; `describeRepositoryContract(name, makeRepository, contract)` runs a shared contract function against the PostgreSQL implementation. Put such suites under `backend/tests/postgres` or add their folder to the `test` script. Without `TEST_DATABASE_URL` they fail with a clear message (the default comes from `backend/vitest.config.ts`).
+- **Running the tests**: `docker compose up -d`, then `pnpm --filter @club-socios/backend test`.
 
 ## Risks
 
