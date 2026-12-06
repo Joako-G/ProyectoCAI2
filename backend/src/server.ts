@@ -8,7 +8,6 @@ import {
   expensesFilePath,
   membershipsFilePath,
   membersFilePath,
-  paymentsFilePath,
   rentalsFilePath,
   standingsFilePath,
   trialClassesFilePath,
@@ -41,7 +40,7 @@ import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-c
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
 import { createJsonStandingRepository } from './modules/standings/json-standing.repository.js';
 import { createStandingService } from './modules/standings/standing.service.js';
-import { createJsonPaymentRepository } from './modules/payments/json-payment.repository.js';
+import { createPgPaymentRepository } from './modules/payments/pg-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
 import { createPgActivityPauseRepository } from './modules/payments/pg-activity-pause.repository.js';
@@ -54,7 +53,7 @@ import { createJsonRentalRepository } from './modules/rentals/json-rental.reposi
 import { createRentalService } from './modules/rentals/rental.service.js';
 import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
-import { createReceiptSeries, highestReceiptNumberOf } from './shared/receipt-series.js';
+import { createCounterReceiptSeries } from './database/counter-receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
@@ -131,8 +130,8 @@ const pricingConfigService = createPricingConfigService({
   repository: createPgPricingConfigRepository(pool),
   audit: auditService,
 });
-// Payments are append-only receipts, served under /api/payments.
-const paymentRepository = createJsonPaymentRepository(paymentsFilePath());
+// Payments are append-only receipts in PostgreSQL, served under /api/payments; their receipt numbers come from the shared counter.
+const paymentRepository = createPgPaymentRepository(pool);
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
 const activityPauseRepository = createPgActivityPauseRepository(pool);
 // A member who reaches deregistration is recorded and the debt stays frozen from then on. The record is derived state, so it is not audited.
@@ -145,22 +144,18 @@ const deregistrationService = createDeregistrationService({
   activityPauses: activityPauseRepository,
 });
 // Trial classes are charged to people who need not be members, so they have their own file. They share one receipt series
-// with the payments and the rentals; the series serializes the number allocation of both services inside this process.
+// with the payments and the rentals: the counter in PostgreSQL. Payments take their number from it inside their own
+// transaction; the two JSON-backed services reach it through this adapter until they move to PostgreSQL (T5, T6).
 const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
 // Rentals keep the spaces, tenants, agreements and charges together in their own file, and their charges draw from the same series.
 const rentalRepository = createJsonRentalRepository(rentalsFilePath());
-const receiptSeries = createReceiptSeries([
-  highestReceiptNumberOf(() => paymentRepository.list()),
-  highestReceiptNumberOf(() => trialClassRepository.list()),
-  highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
-]);
+const receiptSeries = createCounterReceiptSeries(pool);
 const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries });
 // What the revenue report reads to count rentals as income.
 const rentalSource: RentalSource = { list: async () => (await rentalRepository.read()).charges };
 // What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
-  receiptSeries,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
   repository: paymentRepository,

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { ChargeConcept } from '../../src/modules/payments/charge.types.js';
 import { ConflictError, ValidationError } from '../../src/shared/errors.js';
+import type { Queryable } from '../../src/database/transaction.js';
 import { noAudit } from '../audit/helpers.js';
 import { ACTOR, MEMBER_ID, createTestContext, membership } from './payment.helpers.js';
 
@@ -153,19 +154,18 @@ describe('re-registering after paying the old debt', () => {
     expect(await repository.list()).toHaveLength(2);
   });
 
-  it('settles a registration whose closing failed when the same request is repeated', async () => {
-    const ctx = await frozenAndPaid();
-    let failures = 1;
+  // The close joins the payment's transaction: a close that fails takes the payment (and its receipt number) with it.
+  async function withFlakyClose(ctx: Context, failures: number) {
     const flaky = {
-      list: () => ctx.deregistrations.list(),
+      list: (client?: Queryable) => ctx.deregistrations.list(client),
       evaluateMember: (memberId: string) => ctx.deregistrations.evaluateMember(memberId),
-      close: async (memberId: string, closedOn: string) => {
+      close: async (memberId: string, closedOn: string, client?: Queryable) => {
         if (failures-- > 0) throw new Error('disk full');
-        return ctx.deregistrations.close(memberId, closedOn);
+        return ctx.deregistrations.close(memberId, closedOn, client);
       },
     };
     const { createPaymentService } = await import('../../src/modules/payments/payment.service.js');
-    const service = createPaymentService({
+    return createPaymentService({
       deregistrations: flaky,
       audit: noAudit,
       repository: ctx.repository,
@@ -174,15 +174,30 @@ describe('re-registering after paying the old debt', () => {
       members: { getById: async (id) => ctx.members.find((member) => member.id === id)! },
       memberships: { list: async () => ctx.memberships },
     });
+  }
+
+  it('stores no payment when closing the record fails, and the same request settles it afterwards', async () => {
+    const ctx = await frozenAndPaid();
+    const service = await withFlakyClose(ctx, 1);
     const requestId = 'req-reregister-1';
     await expect(reRegister(service, '2026-11', { requestId })).rejects.toThrow('disk full');
     expect((await ctx.deregistrations.list())[0]?.closedOn).toBeNull();
-    expect(await ctx.repository.list()).toHaveLength(3);
+    expect(await ctx.repository.list()).toHaveLength(2);
 
-    const replay = await reRegister(service, '2026-11', { requestId });
-    expect(replay.receiptNumber).toBe(3);
+    const retry = await reRegister(service, '2026-11', { requestId });
+    expect(retry.receiptNumber).toBe(3);
     expect(await ctx.repository.list()).toHaveLength(3);
     expect((await ctx.deregistrations.list())[0]?.closedOn).toBe('2026-11-28');
+  });
+
+  it('answers a repeated re-registration with the same payment and closes nothing twice', async () => {
+    const ctx = await frozenAndPaid();
+    const requestId = 'req-reregister-2';
+    const first = await reRegister(ctx.service, '2026-11', { requestId });
+    const second = await reRegister(ctx.service, '2026-11', { requestId });
+    expect(second).toEqual(first);
+    expect(await ctx.repository.list()).toHaveLength(3);
+    expect(await ctx.deregistrations.list()).toMatchObject([{ closedOn: '2026-11-28' }]);
   });
 });
 

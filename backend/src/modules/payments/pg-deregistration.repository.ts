@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import type { Queryable } from '../../database/transaction.js';
 import type { DeregistrationRepository } from './deregistration.repository.js';
 import { DATE_PATTERN } from './deregistration.shape.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
@@ -20,8 +21,8 @@ const toRecord = (row: DeregistrationRow): DeregistrationRecord => ({ ...row, re
 /** Deregistrations live in PostgreSQL (migration 101); the unique index on open records makes `openIfAbsent` atomic. */
 export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationRepository {
   return {
-    async list() {
-      const { rows } = await pool.query<DeregistrationRow>(`SELECT ${COLUMNS} FROM deregistrations ORDER BY seq`);
+    async list(client: Queryable = pool) {
+      const { rows } = await client.query<DeregistrationRow>(`SELECT ${COLUMNS} FROM deregistrations ORDER BY seq`);
       return rows.map(toRecord);
     },
     async openIfAbsent(record) {
@@ -33,9 +34,9 @@ export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationR
       );
       return result.rowCount === 1;
     },
-    async close(memberId, closedOn) {
+    async close(memberId, closedOn, client: Queryable = pool) {
       if (!DATE_PATTERN.test(closedOn)) throw new Error(`Invalid closedOn date: ${closedOn}`);
-      const result = await pool.query('UPDATE deregistrations SET closed_on = $2 WHERE member_id = $1 AND closed_on IS NULL', [memberId, closedOn]);
+      const result = await client.query('UPDATE deregistrations SET closed_on = $2 WHERE member_id = $1 AND closed_on IS NULL', [memberId, closedOn]);
       return (result.rowCount ?? 0) > 0;
     },
   };

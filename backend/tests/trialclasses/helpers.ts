@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
+import { createCounterReceiptSeries } from '../../src/database/counter-receipt-series.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
@@ -33,10 +33,9 @@ export async function createTestContext(options: { disciplines?: TrialClassDisci
   const repository = createJsonTrialClassRepository(file);
   const disciplines = options.disciplines ?? [{ ...basket }];
   const now = options.now ?? (() => TODAY);
-  // Both writers share one series, as server.ts wires them; the payments are read lazily because they are built after it.
-  let payments!: Awaited<ReturnType<typeof createPayments>>;
-  const receiptSeries = createReceiptSeries([highestReceiptNumberOf(() => payments.repository.list()), highestReceiptNumberOf(() => repository.list())]);
-  payments = await createPayments({ now, receiptSeries });
+  // Trial classes take their numbers from the shared counter, the one payments use, as server.ts wires them.
+  const payments = await createPayments({ now });
+  const receiptSeries = createCounterReceiptSeries(payments.pool);
   const service = createTrialClassService({
     repository,
     disciplines: {

@@ -1,9 +1,11 @@
+import type { Queryable } from '../../database/transaction.js';
 import type { ClubDate } from './charge.types.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
 
 /** What the services that read an account need: the records, open and closed. */
 export interface DeregistrationSource {
-  list(): Promise<DeregistrationRecord[]>;
+  /** `client` reads inside the caller's transaction; without it the read is on its own. */
+  list(client?: Queryable): Promise<DeregistrationRecord[]>;
 }
 
 export interface DeregistrationRepository extends DeregistrationSource {
@@ -16,6 +18,7 @@ export interface DeregistrationRepository extends DeregistrationSource {
    * Sets `closedOn` on the member's open record, as one read-check-write unit: the re-registration that ends the freeze.
    * Returns whether a record was closed; a member with no open record changes nothing and answers false, so repeating it is safe.
    * Rejects a `closedOn` that is not a date, before touching the file.
+   * With `client` the close joins the caller's transaction (it commits or rolls back with it), as the re-registration's does.
    */
-  close(memberId: string, closedOn: ClubDate): Promise<boolean>;
+  close(memberId: string, closedOn: ClubDate, client?: Queryable): Promise<boolean>;
 }

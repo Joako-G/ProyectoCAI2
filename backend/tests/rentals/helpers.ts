@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
+import { createCounterReceiptSeries } from '../../src/database/counter-receipt-series.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
@@ -26,13 +26,9 @@ export async function createTestContext(options: { audit?: AuditRecorder; now?: 
   const repository = createJsonRentalRepository(file);
   const now = options.now ?? (() => TODAY);
   const trialRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
-  let payments!: Awaited<ReturnType<typeof createPayments>>;
-  const receiptSeries = createReceiptSeries([
-    highestReceiptNumberOf(() => payments.repository.list()),
-    highestReceiptNumberOf(() => trialRepository.list()),
-    highestReceiptNumberOf(async () => (await repository.read()).charges),
-  ]);
-  payments = await createPayments({ now, receiptSeries });
+  // Rentals, trial classes and payments take their numbers from the one shared counter.
+  const payments = await createPayments({ now });
+  const receiptSeries = createCounterReceiptSeries(payments.pool);
   const trialClasses = createTrialClassService({
     repository: trialRepository,
     disciplines: { getById: async () => ({ ...basket }) },

@@ -23,7 +23,7 @@ import { createMemberService } from '../../src/modules/members/member.service.js
 import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
 import { createPgActivityPauseRepository } from '../../src/modules/payments/pg-activity-pause.repository.js';
-import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
+import { createPgPaymentRepository } from '../../src/modules/payments/pg-payment.repository.js';
 import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
@@ -31,7 +31,7 @@ import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/j
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
 import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
-import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
+import { createCounterReceiptSeries } from '../../src/database/counter-receipt-series.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
@@ -451,17 +451,13 @@ async function startApp(failingAudit = false) {
     now,
   });
   const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
-  const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
+  const paymentRepository = createPgPaymentRepository(db.pool);
   const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
   const rentalRepository = createJsonRentalRepository(join(dir, 'rentals.json'));
-  const receiptSeries = createReceiptSeries([
-    highestReceiptNumberOf(() => paymentRepository.list()),
-    highestReceiptNumberOf(() => trialClassRepository.list()),
-    highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
-  ]);
+  const receiptSeries = createCounterReceiptSeries(db.pool);
   const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries, now });
   const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
-  const paymentService = createPaymentService({ receiptSeries, activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const paymentService = createPaymentService({ activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
-import type { ReceiptSeries } from '../../shared/receipt-series.js';
+import type { Queryable } from '../../database/transaction.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { Membership } from '../memberships/membership.types.js';
 import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
@@ -53,17 +53,12 @@ export interface PaymentServiceDeps {
    * and the close that ends a freeze when the member registers again.
    * Optional: without it every standing is derived from the history alone.
    */
-  deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown>; close(memberId: string, closedOn: string): Promise<boolean> };
+  deregistrations?: DeregistrationSource & { evaluateMember(memberId: string): Promise<unknown>; close(memberId: string, closedOn: string, client?: Queryable): Promise<boolean> };
   /**
    * The marks of months without activity. Optional: without it every activity fee of an active discipline is owed,
    * and marking is not available.
    */
   activityPauses?: ActivityPauseRepository;
-  /**
-   * The receipt series shared with trial classes. Optional: without it numbers follow the payments alone, which is
-   * right only while nothing else issues receipts; the server always passes the one the trial class service uses.
-   */
-  receiptSeries?: ReceiptSeries;
   now?: () => Date;
 }
 
@@ -146,7 +141,7 @@ interface DerivedAccount {
   reregistering: boolean;
 }
 
-export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, receiptSeries, now = () => new Date() }: PaymentServiceDeps) {
+export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
 
   // The member's records decide how far back and how far forward the debt reaches: an open record freezes it,
@@ -241,12 +236,6 @@ export function createPaymentService({ repository, members, memberships, pricing
     return request ? { enrollmentDate: today() } : undefined;
   }
 
-  // Runs `work` with the highest receipt number of the whole series, holding the series when there is one.
-  function withSeries<T>(work: (highestReceipt: number) => Promise<T>): Promise<T> {
-    if (!receiptSeries) return work(0);
-    return receiptSeries.exclusive(async () => work(await receiptSeries.highest()));
-  }
-
   function requireActivityPauses(): ActivityPauseRepository {
     if (!activityPauses) throw new Error('Months without activity are not available: no activity pauses store was configured');
     return activityPauses;
@@ -302,20 +291,25 @@ export function createPaymentService({ repository, members, memberships, pricing
       await deregistrations?.evaluateMember(memberId);
       const scope = await debtScopeOf(memberId, config);
       let created = false as boolean;
-      // Set when this registration (or its replay) is the one that ends the member's freeze.
-      let endsFreeze = false as boolean;
-      // Taken while holding the shared series, so a trial class cannot take the same number between the two reads.
-      const registered = await withSeries((otherReceipts) => repository.mutate((payments) => {
+      // The whole registration is one transaction: the member's lock, the checks, the receipt number, the payment and the
+      // close of the deregistration record commit together, so a failure anywhere stores nothing and uses no number.
+      const registered = await repository.inTransaction(async (tx) => {
+        // One registration of this member at a time: the checks below read the member's payments, and two concurrent
+        // ones must not both pass them.
+        await tx.lockMember(memberId);
+        const payments = await tx.listForMember(memberId);
         // Idempotency: a repeated request returns the payment it already created and writes nothing. This
         // runs before the already-paid check, because that payment is what settled the concepts.
-        const previous = requestId === undefined ? undefined : payments.find((payment) => payment.requestId === requestId && !payment.annulment);
+        const previous = requestId === undefined ? undefined : await tx.findByRequestId(requestId);
         if (previous) {
           if (previous.memberId !== memberId || !sameConcepts(previous, concepts)) {
             throw new ConflictError('Request id was already used for a different payment');
           }
-          // A replay whose first attempt wrote the payment but failed to close the record finishes the close.
-          endsFreeze = previous.registration !== undefined && standingFor(member, history, payments, config, scope).reregistering;
-          return { payments, result: previous };
+          // A payment stored before the close joined its transaction may still have an open record: finish the close.
+          if (previous.registration !== undefined && standingFor(member, history, payments, config, scope).reregistering) {
+            await deregistrations?.close(memberId, previous.paymentDate, tx.client);
+          }
+          return previous;
         }
         const settled = settledKeys(payments, memberId);
         const alreadyPaid = concepts.map(conceptKey).filter((key) => settled.has(key));
@@ -324,11 +318,10 @@ export function createPaymentService({ repository, members, memberships, pricing
         if (registration) assertEnrollmentOpen(payments, memberId, account);
         assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
         const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
-        // Annulled payments stay in the list, so the maximum never goes back and numbers are never reused.
-        const receiptNumber = Math.max(otherReceipts, payments.reduce((highest, payment) => Math.max(highest, payment.receiptNumber), 0)) + 1;
         const payment: Payment = {
           id: randomUUID(),
-          receiptNumber,
+          // Taken last, inside the transaction, from the series shared with trial classes and rentals.
+          receiptNumber: await tx.nextReceiptNumber(),
           memberId,
           method: input.method,
           paymentDate: today(),
@@ -339,13 +332,12 @@ export function createPaymentService({ repository, members, memberships, pricing
           createdAt: now().toISOString(),
           ...(requestId === undefined ? {} : { requestId }),
         };
+        await tx.insert(payment);
+        // Ends the member's freeze in the same transaction: the registration and the close stand or fall together.
+        if (registration !== undefined && account.reregistering) await deregistrations?.close(memberId, payment.paymentDate, tx.client);
         created = true;
-        endsFreeze = registration !== undefined && account.reregistering;
-        return { payments: [...payments, payment], result: payment };
-      }));
-      // Closed after the payment is stored: a failed payment must never close the record. If closing fails, the member
-      // has paid but stays frozen, and repeating the same request id finishes the close without charging again.
-      if (endsFreeze) await deregistrations?.close(memberId, registered.paymentDate);
+        return payment;
+      });
       // A replayed request wrote nothing, so it leaves no entry either.
       if (created) await audit.record({ actorId: actor, action: 'create', entityType: 'payment', entityId: registered.id });
       return registered;
@@ -355,21 +347,17 @@ export function createPaymentService({ repository, members, memberships, pricing
     async annul(paymentId: string, reason: string, actorId: string): Promise<Payment> {
       const text = requireText(reason, 'reason', MAX_REASON_LENGTH);
       const actor = requireText(actorId, 'actorId', 100);
-      const records = deregistrations ? await deregistrations.list() : [];
-      const annulled = await repository.mutate((payments) => {
-        const index = payments.findIndex((payment) => payment.id === paymentId);
-        if (index === -1) throw new NotFoundError('Payment not found');
-        const current = payments[index]!;
+      const annulled = await repository.inTransaction(async (tx) => {
+        // Locks the payment's member first, as a registration does, then the payment itself.
+        const current = await tx.lockForAnnulment(paymentId);
+        if (!current) throw new NotFoundError('Payment not found');
         if (current.annulment) throw new ConflictError('Payment is already annulled');
         // The payment that closed a deregistration cannot be undone: the record would stay closed for a member who did not re-register.
+        const records = deregistrations ? await deregistrations.list(tx.client) : [];
         if (current.registration && records.some((record) => record.memberId === current.memberId && record.closedOn === current.paymentDate)) {
           throw new ConflictError('A re-registration payment cannot be annulled');
         }
-        const result: Payment = {
-          ...current,
-          annulment: { reason: text, annulledBy: actor, annulledAt: now().toISOString() },
-        };
-        return { payments: payments.map((payment, position) => (position === index ? result : payment)), result };
+        return tx.annul(paymentId, { reason: text, annulledBy: actor, annulledAt: now().toISOString() });
       });
       // The reason is free text and stays out of the log.
       await audit.record({ actorId: actor, action: 'annul', entityType: 'payment', entityId: annulled.id });

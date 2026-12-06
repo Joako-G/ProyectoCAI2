@@ -21,11 +21,15 @@ describe('backupDirectory', () => {
 describe('backupSources', () => {
   const usersFile = resolve('/srv/club/users.json');
 
+  it('no longer copies the payments file: payments live in the PostgreSQL dump', () => {
+    expect(backupSources({}, usersFile).map(({ name }) => name)).not.toContain('payments.json');
+  });
+
   it('names every data file, the users file and the two seed files, and nothing else', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
       'audit.json', 'cashcounts.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
-      'memberships.json', 'payments.json', 'rentals.json', 'standings.json', 'trial-classes.json', 'users.json',
+      'memberships.json', 'rentals.json', 'standings.json', 'trial-classes.json', 'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
     expect(sources.find(({ name }) => name === 'members.json')?.path).toBe(resolve(__dirname, '../../data/members.json'));
@@ -50,9 +54,7 @@ describe('backupSources', () => {
   });
 
   it('follows the file locations the operator configured', () => {
-    const payments = resolve('/srv/club/pagos.json');
-    const sources = backupSources({ PAYMENTS_FILE: payments, AUDIT_FILE: resolve('/srv/club/auditoria.json') }, usersFile);
-    expect(sources.find(({ name }) => name === 'payments.json')?.path).toBe(payments);
+    const sources = backupSources({ AUDIT_FILE: resolve('/srv/club/auditoria.json') }, usersFile);
     expect(sources.find(({ name }) => name === 'audit.json')?.path).toBe(resolve('/srv/club/auditoria.json'));
   });
 });

@@ -1,7 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ChargeConcept } from '../../src/modules/payments/charge.types.js';
-import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
+import { createPgPaymentRepository } from '../../src/modules/payments/pg-payment.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
 import { ACTOR, MEMBER_ID, membership, trackContexts } from './payment.helpers.js';
@@ -280,56 +279,6 @@ describe('account', () => {
   });
 });
 
-describe('payments file', () => {
-  const input = { concepts: [social('2026-10')], method: 'cash' as const };
-
-  it('refuses a malformed file and leaves it untouched', async () => {
-    const { service, file } = await contexts.create();
-    await writeFile(file, '{ not json', 'utf8');
-    await expect(service.register(MEMBER_ID, input, ACTOR)).rejects.toThrow();
-    await expect(service.history(MEMBER_ID)).rejects.toThrow();
-    expect(await readFile(file, 'utf8')).toBe('{ not json');
-  });
-
-  it('refuses a file with the wrong shape and leaves it untouched', async () => {
-    const { service, file } = await contexts.create();
-    await writeFile(file, '{"payments":[]}', 'utf8');
-    await expect(service.register(MEMBER_ID, input, ACTOR)).rejects.toThrow(/Invalid payments file/);
-    expect(await readFile(file, 'utf8')).toBe('{"payments":[]}');
-  });
-});
-
-describe('payments file lines', () => {
-  const goodLine = { kind: 'socialFee', period: '2026-10', amount: 20_000 };
-  const payment = (lines: unknown[]) => ({
-    id: 'p1', receiptNumber: 1, memberId: MEMBER_ID, method: 'cash', paymentDate: '2026-10-05',
-    lines, total: 20_000, createdBy: ACTOR, createdAt: '2026-10-05T12:00:00.000Z',
-  });
-
-  it.each([
-    ['an unknown kind', { ...goodLine, kind: 'bogus' }],
-    ['a malformed period', { ...goodLine, period: '2026-13' }],
-    ['a decimal amount', { ...goodLine, amount: 100.5 }],
-    ['a negative amount', { ...goodLine, amount: -1 }],
-    ['an activity fee without a discipline', { kind: 'activityFee', period: '2026-10', amount: 20_000 }],
-  ])('refuses a stored line with %s and leaves the file untouched', async (_name, line) => {
-    const { service, file } = await contexts.create();
-    const text = JSON.stringify([payment([line])]);
-    await writeFile(file, text, 'utf8');
-    await expect(service.history(MEMBER_ID)).rejects.toThrow(/Invalid payments file/);
-    await expect(
-      service.register(MEMBER_ID, { concepts: [social('2026-09')], method: 'cash' }, ACTOR),
-    ).rejects.toThrow(/Invalid payments file/);
-    expect(await readFile(file, 'utf8')).toBe(text);
-  });
-
-  it('accepts well-formed lines', async () => {
-    const { service, file } = await contexts.create();
-    await writeFile(file, JSON.stringify([payment([goodLine, { kind: 'activityFee', period: '2026-10', amount: 20_000, disciplineId: 'basket' }])]), 'utf8');
-    expect(await service.history(MEMBER_ID)).toHaveLength(1);
-  });
-});
-
 describe('server-owned enrollment date', () => {
   it('ignores a backdated enrollmentDate in preview and register', async () => {
     const { service } = await contexts.create();
@@ -383,7 +332,7 @@ describe('stored lines round trip', () => {
 
     const reopened = createPaymentService({
       audit: noAudit,
-      repository: createJsonPaymentRepository(context.file),
+      repository: createPgPaymentRepository(context.pool),
       now: () => new Date('2026-10-21T15:00:00Z'),
       pricing: context.pricing,
       members: { getById: async () => context.members[0]! },
@@ -449,12 +398,9 @@ describe('idempotent register (requestId)', () => {
     }
   });
 
-  it('reads old stored payments that have no requestId', async () => {
-    const { service, file } = await contexts.create();
+  it('reads payments that have no requestId (the ones stored before it existed)', async () => {
+    const { service } = await contexts.create();
     await service.register(MEMBER_ID, { concepts: [social('2026-10')], method: 'cash' }, ACTOR);
     expect((await service.history(MEMBER_ID))[0]!.requestId).toBeUndefined();
-    const stored = JSON.parse(await readFile(file, 'utf8'));
-    await writeFile(file, JSON.stringify([{ ...stored[0], requestId: 7 }]), 'utf8');
-    await expect(service.history(MEMBER_ID)).rejects.toThrow(/Invalid payments file/);
   });
 });
