@@ -22,7 +22,7 @@ import { createJsonMemberRepository } from '../../src/modules/members/json-membe
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
-import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
+import { createPgActivityPauseRepository } from '../../src/modules/payments/pg-activity-pause.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
 import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
@@ -44,7 +44,7 @@ import { routes } from '../authorization/routes.js';
 import { usePostgres } from '../helpers/postgres.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
-// The pricing configuration lives in PostgreSQL; the rest of the application still runs over temporary JSON files.
+// The pricing configuration and the activity pauses live in PostgreSQL; the rest of the application still runs over temporary JSON files.
 const db = usePostgres();
 
 // Routes that are not reads but write nothing: they only compute a preview, or send an email and store nothing
@@ -461,7 +461,7 @@ async function startApp(failingAudit = false) {
   ]);
   const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries, now });
   const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
-  const paymentService = createPaymentService({ receiptSeries, activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const paymentService = createPaymentService({ receiptSeries, activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });

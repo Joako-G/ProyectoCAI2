@@ -1,0 +1,42 @@
+import type pg from 'pg';
+import type { DeregistrationRepository } from './deregistration.repository.js';
+import { DATE_PATTERN } from './deregistration.shape.js';
+import type { DeregistrationRecord } from './deregistration.types.js';
+
+interface DeregistrationRow {
+  memberId: string;
+  deregisteredOn: string;
+  frozenThrough: string;
+  recordedAt: Date;
+  closedOn: string | null;
+}
+
+// Dates leave the database as text so a club date never passes through a JavaScript Date and its time zone.
+const COLUMNS = `member_id AS "memberId", deregistered_on::text AS "deregisteredOn", frozen_through AS "frozenThrough",
+  recorded_at AS "recordedAt", closed_on::text AS "closedOn"`;
+
+const toRecord = (row: DeregistrationRow): DeregistrationRecord => ({ ...row, recordedAt: row.recordedAt.toISOString() });
+
+/** Deregistrations live in PostgreSQL (migration 101); the unique index on open records makes `openIfAbsent` atomic. */
+export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationRepository {
+  return {
+    async list() {
+      const { rows } = await pool.query<DeregistrationRow>(`SELECT ${COLUMNS} FROM deregistrations ORDER BY seq`);
+      return rows.map(toRecord);
+    },
+    async openIfAbsent(record) {
+      const result = await pool.query(
+        `INSERT INTO deregistrations (member_id, deregistered_on, frozen_through, recorded_at, closed_on)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (member_id) WHERE closed_on IS NULL DO NOTHING`,
+        [record.memberId, record.deregisteredOn, record.frozenThrough, record.recordedAt, record.closedOn ?? null],
+      );
+      return result.rowCount === 1;
+    },
+    async close(memberId, closedOn) {
+      if (!DATE_PATTERN.test(closedOn)) throw new Error(`Invalid closedOn date: ${closedOn}`);
+      const result = await pool.query('UPDATE deregistrations SET closed_on = $2 WHERE member_id = $1 AND closed_on IS NULL', [memberId, closedOn]);
+      return (result.rowCount ?? 0) > 0;
+    },
+  };
+}

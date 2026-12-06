@@ -1,11 +1,9 @@
 import { createApp } from './app.js';
 import {
-  activityPausesFilePath,
   auditFilePath,
   backupDirectory,
   cashCountsFilePath,
   COMPOSE_FILE,
-  deregistrationsFilePath,
   disciplinesFilePath,
   expensesFilePath,
   membershipsFilePath,
@@ -46,8 +44,8 @@ import { createStandingService } from './modules/standings/standing.service.js';
 import { createJsonPaymentRepository } from './modules/payments/json-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
-import { createJsonActivityPauseRepository } from './modules/payments/json-activity-pause.repository.js';
-import { createJsonDeregistrationRepository } from './modules/payments/json-deregistration.repository.js';
+import { createPgActivityPauseRepository } from './modules/payments/pg-activity-pause.repository.js';
+import { createPgDeregistrationRepository } from './modules/payments/pg-deregistration.repository.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
 import { createJsonTrialClassRepository } from './modules/trialclasses/json-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
@@ -136,10 +134,10 @@ const pricingConfigService = createPricingConfigService({
 // Payments are append-only receipts, served under /api/payments.
 const paymentRepository = createJsonPaymentRepository(paymentsFilePath());
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
-const activityPauseRepository = createJsonActivityPauseRepository(activityPausesFilePath());
+const activityPauseRepository = createPgActivityPauseRepository(pool);
 // A member who reaches deregistration is recorded and the debt stays frozen from then on. The record is derived state, so it is not audited.
 const deregistrationService = createDeregistrationService({
-  repository: createJsonDeregistrationRepository(deregistrationsFilePath()),
+  repository: createPgDeregistrationRepository(pool),
   members: memberService,
   memberships: membershipService,
   payments: paymentRepository,

@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { ChargeConcept } from '../../src/modules/payments/charge.types.js';
-import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
 import { ConflictError, ValidationError } from '../../src/shared/errors.js';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { noAudit } from '../audit/helpers.js';
 import { ACTOR, MEMBER_ID, createTestContext, membership } from './payment.helpers.js';
 
@@ -60,46 +56,6 @@ async function frozenAndPaid() {
   await payMonth(ctx.service, '2026-10');
   return ctx;
 }
-
-describe('the deregistration repository close', () => {
-  async function repository() {
-    const dir = await mkdtemp(join(tmpdir(), 'dereg-close-'));
-    cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    return createJsonDeregistrationRepository(join(dir, 'deregistrations.json'));
-  }
-  const record = { memberId: 'm-1', deregisteredOn: '2026-10-11', frozenThrough: '2026-10', recordedAt: '2026-11-28T15:00:00.000Z', closedOn: null };
-
-  it('sets closedOn on the open record and reports it', async () => {
-    const repo = await repository();
-    await repo.openIfAbsent(record);
-    expect(await repo.close('m-1', '2026-11-28')).toBe(true);
-    expect(await repo.list()).toEqual([{ ...record, closedOn: '2026-11-28' }]);
-  });
-
-  it('does nothing and reports false when the member has no open record', async () => {
-    const repo = await repository();
-    expect(await repo.close('m-1', '2026-11-28')).toBe(false);
-    await repo.openIfAbsent(record);
-    await repo.close('m-1', '2026-11-28');
-    expect(await repo.close('m-1', '2026-12-01')).toBe(false);
-    expect((await repo.list())[0]?.closedOn).toBe('2026-11-28');
-  });
-
-  it('refuses a close date that is not a date, without touching the record', async () => {
-    const repo = await repository();
-    await repo.openIfAbsent(record);
-    await expect(repo.close('m-1', 'tomorrow')).rejects.toThrow();
-    expect((await repo.list())[0]?.closedOn).toBeNull();
-  });
-
-  it('closes only the open record of the member and leaves other members alone', async () => {
-    const repo = await repository();
-    await repo.openIfAbsent(record);
-    await repo.openIfAbsent({ ...record, memberId: 'm-2' });
-    await repo.close('m-1', '2026-11-28');
-    expect((await repo.list()).map((entry) => entry.closedOn)).toEqual(['2026-11-28', null]);
-  });
-});
 
 describe('re-registering is refused while the old debt remains', () => {
   it('answers a ConflictError to register and to preview, and writes nothing', async () => {

@@ -1,6 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import type { StoreImporter } from '../importer.js';
 import { assertPricingConfig } from '../../modules/payments/pricing-config.shape.js';
+import type { StoreImporter } from '../importer.js';
+import { readJsonFileIfPresent } from './json-file.js';
 
 /**
  * Imports `pricing-config.json`. A missing file has nothing to import: the club keeps the defaults an absent row means.
@@ -11,19 +11,8 @@ export function createPricingConfigImporter(filePath: string): StoreImporter {
   return {
     store: 'pricing-config',
     async run({ client }) {
-      let raw: string;
-      try {
-        raw = await readFile(filePath, 'utf8');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { read: 0, inserted: 0, skipped: 0 };
-        throw error;
-      }
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch (error) {
-        throw new Error(`Invalid JSON in ${filePath}: ${(error as Error).message}`);
-      }
+      const parsed = await readJsonFileIfPresent(filePath);
+      if (parsed === undefined) return { read: 0, inserted: 0, skipped: 0 };
       const config = assertPricingConfig(parsed, `file ${filePath}`);
       const result = await client.query(
         `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, deregistration_threshold)

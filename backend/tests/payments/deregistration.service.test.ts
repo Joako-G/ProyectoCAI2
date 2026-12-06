@@ -1,23 +1,18 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createDeregistrationService } from '../../src/modules/payments/deregistration.service.js';
-import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
+import { createPgDeregistrationRepository } from '../../src/modules/payments/pg-deregistration.repository.js';
 import type { DeregistrationRecord } from '../../src/modules/payments/deregistration.types.js';
 import type { ChargeLine } from '../../src/modules/payments/charge.types.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 /** 2026-11-28 in the club time zone. */
 const TODAY = new Date('2026-11-28T15:00:00Z');
-const dirs: string[] = [];
-
-afterEach(async () => {
-  while (dirs.length > 0) await rm(dirs.pop()!, { recursive: true, force: true });
-});
+// The deregistration records live in PostgreSQL, in a schema of this file that is emptied before each test.
+const db = usePostgres();
 
 function config(deregistrationThreshold = 2): PricingConfig {
   return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold };
@@ -46,10 +41,7 @@ function paid(memberId: string, paymentDate: string, periods: string[]): Payment
 type Member = { id: string; status: 'active' | 'inactive'; deactivation?: { date: string } };
 
 async function setup(members: Member[], memberships: Membership[], payments: Payment[] = [], pricing: PricingConfig = config(), now = TODAY) {
-  const dir = await mkdtemp(join(tmpdir(), 'deregistrations-'));
-  dirs.push(dir);
-  const file = join(dir, 'deregistrations.json');
-  const repository = createJsonDeregistrationRepository(file);
+  const repository = createPgDeregistrationRepository(db.pool);
   const state = { pricing, payments };
   const service = createDeregistrationService({
     repository,
@@ -59,7 +51,7 @@ async function setup(members: Member[], memberships: Membership[], payments: Pay
     pricing: { get: async () => state.pricing },
     now: () => now,
   });
-  return { service, repository, file, state };
+  return { service, repository, state };
 }
 
 describe('deregistration evaluation', () => {
@@ -97,11 +89,11 @@ describe('deregistration evaluation', () => {
     expect((await service.evaluate()).recorded).toEqual([]);
   });
 
-  it('is idempotent: a second run records nothing and the file keeps one open record', async () => {
-    const { service, file } = await setup([{ id: 'm1', status: 'active' }], [basket('m1', '2026-07-01')]);
+  it('is idempotent: a second run records nothing and the table keeps one open record', async () => {
+    const { service, repository } = await setup([{ id: 'm1', status: 'active' }], [basket('m1', '2026-07-01')]);
     expect((await service.evaluate()).recorded).toHaveLength(1);
     expect((await service.evaluate()).recorded).toEqual([]);
-    expect(JSON.parse(await readFile(file, 'utf8'))).toHaveLength(1);
+    expect(await repository.list()).toHaveLength(1);
   });
 
   it('does not record again, or rewrite the open record, after the threshold changes or old months are paid', async () => {
@@ -121,9 +113,9 @@ describe('deregistration evaluation', () => {
   });
 
   it('opens a new record for a member whose earlier record was closed', async () => {
-    const { service, repository, file } = await setup([{ id: 'm1', status: 'active' }], [basket('m1', '2026-07-01')]);
+    const { service, repository } = await setup([{ id: 'm1', status: 'active' }], [basket('m1', '2026-07-01')]);
     const closed: DeregistrationRecord = { memberId: 'm1', deregisteredOn: '2026-02-11', frozenThrough: '2026-02', recordedAt: '2026-03-01T00:00:00.000Z', closedOn: '2026-04-02' };
-    await writeFile(file, JSON.stringify([closed]), 'utf8');
+    await repository.openIfAbsent(closed);
     expect((await service.evaluate()).recorded).toHaveLength(1);
     expect(await repository.list()).toHaveLength(2);
   });
@@ -134,24 +126,5 @@ describe('deregistration evaluation', () => {
     expect((await service.evaluateMember('m1'))).toEqual([]);
     expect((await service.evaluateMember('unknown'))).toEqual([]);
     expect((await service.list()).map((entry) => entry.memberId)).toEqual(['m1']);
-  });
-});
-
-describe('the deregistrations repository', () => {
-  it('opens a record only when the member has no open one', async () => {
-    const { repository } = await setup([], []);
-    const record: DeregistrationRecord = { memberId: 'm1', deregisteredOn: '2026-08-11', frozenThrough: '2026-08', recordedAt: TODAY.toISOString(), closedOn: null };
-    expect(await repository.openIfAbsent(record)).toBe(true);
-    expect(await repository.openIfAbsent({ ...record, deregisteredOn: '2026-09-11' })).toBe(false);
-    expect(await repository.list()).toEqual([record]);
-  });
-
-  it('reads a missing file as no records and refuses a malformed one without overwriting it', async () => {
-    const { repository, file } = await setup([], []);
-    expect(await repository.list()).toEqual([]);
-    await writeFile(file, JSON.stringify({ not: 'an array' }), 'utf8');
-    await expect(repository.list()).rejects.toThrow(/Invalid deregistrations file/);
-    await expect(repository.openIfAbsent({ memberId: 'm1', deregisteredOn: '2026-08-11', frozenThrough: '2026-08', recordedAt: 'x' })).rejects.toThrow();
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ not: 'an array' });
   });
 });

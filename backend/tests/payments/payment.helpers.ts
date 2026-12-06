@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDeregistrationService } from '../../src/modules/payments/deregistration.service.js';
-import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
-import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
 import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
+import { createPgActivityPauseRepository } from '../../src/modules/payments/pg-activity-pause.repository.js';
+import { createPgDeregistrationRepository } from '../../src/modules/payments/pg-deregistration.repository.js';
 import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
@@ -18,7 +18,7 @@ import { usePostgres } from '../helpers/postgres.js';
 /** 2026-10-05 in the club time zone: day 5 has no surcharge. */
 export const TODAY = new Date('2026-10-05T15:00:00Z');
 
-// The pricing configuration lives in PostgreSQL: importing this module gives the test file its own schema (emptied before each test).
+// The pricing configuration, deregistrations and activity pauses live in PostgreSQL: importing this module gives the test file its own schema (emptied before each test).
 const db = usePostgres();
 export const MEMBER_ID = 'member-lucia';
 export const ACTOR = 'user-secretary';
@@ -55,7 +55,7 @@ export async function createTestContext(
   // Opt-in: without it a member's standing is derived, as before the debt was frozen.
   const deregistrations = options.withDeregistrations
     ? createDeregistrationService({
-        repository: createJsonDeregistrationRepository(join(dir, 'deregistrations.json')),
+        repository: createPgDeregistrationRepository(db.pool),
         members: { list: async () => members },
         memberships: { list: async () => memberships },
         payments: repository,
@@ -63,8 +63,7 @@ export async function createTestContext(
         now,
       })
     : undefined;
-  const activityPausesFile = join(dir, 'activity-pauses.json');
-  const activityPauses = createJsonActivityPauseRepository(activityPausesFile);
+  const activityPauses = createPgActivityPauseRepository(db.pool);
   const service = createPaymentService({
     ...(deregistrations ? { deregistrations } : {}),
     activityPauses,
@@ -82,7 +81,7 @@ export async function createTestContext(
     },
     memberships: { list: async ({ memberId }) => memberships.filter((entry) => entry.memberId === memberId) },
   });
-  return { service, repository, deregistrations, activityPauses, activityPausesFile, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, deregistrations, activityPauses, pricing, members, memberships, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }
 
 export function trackContexts() {
