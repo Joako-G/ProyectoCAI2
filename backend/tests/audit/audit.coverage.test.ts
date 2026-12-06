@@ -16,7 +16,7 @@ import { createJsonExpenseRepository } from '../../src/modules/expenses/json-exp
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
-import { createJsonDisciplineRepository } from '../../src/modules/disciplines/json-discipline.repository.js';
+import { createPgDisciplineRepository } from '../../src/modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
 import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
@@ -440,7 +440,7 @@ async function startApp(failingAudit = false) {
     actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
     now,
   });
-  const disciplineService = createDisciplineService({ repository: createJsonDisciplineRepository(join(dir, 'disciplines.json')), audit: auditService, now });
+  const disciplineService = createDisciplineService({ repository: createPgDisciplineRepository(db.pool), audit: auditService, now });
   const membershipService = createMembershipService({ repository: createPgMembershipRepository(db.pool), now });
   const memberService = createMemberService({
     repository: createPgMemberRepository(db.pool),

@@ -3,7 +3,6 @@ import {
   auditFilePath,
   backupDirectory,
   COMPOSE_FILE,
-  disciplinesFilePath,
   expensesFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
@@ -49,7 +48,7 @@ import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
-import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
+import { createPgDisciplineRepository } from './modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from './modules/disciplines/discipline.service.js';
 import { createPgMembershipRepository } from './modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from './modules/memberships/membership.service.js';
@@ -99,7 +98,7 @@ const auditService = createAuditService({
   labels: auditLabels,
 });
 const disciplineService = createDisciplineService({
-  repository: createJsonDisciplineRepository(disciplinesFilePath()),
+  repository: createPgDisciplineRepository(pool),
   audit: auditService,
 });
 // Memberships are the dated history derived from each member's disciplines.

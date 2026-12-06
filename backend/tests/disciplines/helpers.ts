@@ -1,9 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createJsonDisciplineRepository } from '../../src/modules/disciplines/json-discipline.repository.js';
+import { createPgDisciplineRepository } from '../../src/modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
 import type { DisciplineInput } from '../../src/modules/disciplines/discipline.types.js';
+import { resetTables, sharedPool } from '../helpers/postgres.js';
 import { noAudit } from '../audit/helpers.js';
 
 export const TODAY = new Date('2026-10-21T15:00:00Z');
@@ -19,10 +17,11 @@ export const volleyball: DisciplineInput = {
   leadTeacher: 'Carla Ibarra',
 };
 
+/** An empty disciplines table in this test file's PostgreSQL schema, as a new temporary file used to be. */
 export async function createTestContext(now: () => Date = () => TODAY) {
-  const dir = await mkdtemp(join(tmpdir(), 'disciplines-'));
-  const file = join(dir, 'disciplines.json');
-  const repository = createJsonDisciplineRepository(file);
+  const pool = await sharedPool();
+  await resetTables(pool, 'disciplines');
+  const repository = createPgDisciplineRepository(pool);
   const service = createDisciplineService({ audit: noAudit, repository, now });
-  return { service, repository, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, cleanup: async () => undefined };
 }

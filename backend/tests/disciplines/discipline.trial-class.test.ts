@@ -1,4 +1,3 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
@@ -93,20 +92,22 @@ describe('discipline trial class settings', () => {
     expect(updates[1]!.changedFields).toEqual(['trialClassPrice']);
   });
 
-  it('reads a stored record without the fields as price not set and limit 2, without rewriting the file', async () => {
-    const { repository, file } = await setup();
-    const content = JSON.stringify([{ id: 'a', name: 'Básquet', teachers: ['T'], leadTeacher: 'T', status: 'active' }]);
-    await writeFile(file, content, 'utf8');
+  // A record saved before the settings existed is imported with the default limit and no price (importer tests).
+  it('reads a stored record without a price as price not set', async () => {
+    const { repository } = await setup();
+    await repository.mutate(() => ({ disciplines: [{ id: 'a', name: 'Básquet', teachers: ['T'], leadTeacher: 'T', status: 'active', trialClassLimit: 2 }], result: null }));
 
     const [discipline] = await repository.list();
     expect(discipline).toMatchObject({ id: 'a', trialClassLimit: 2 });
     expect(discipline).not.toHaveProperty('trialClassPrice');
-    expect(await readFile(file, 'utf8')).toBe(content);
   });
 
   it('keeps the stored price and limit when a record has them', async () => {
-    const { repository, file } = await setup();
-    await writeFile(file, JSON.stringify([{ id: 'a', name: 'Básquet', teachers: ['T'], leadTeacher: 'T', status: 'active', trialClassPrice: 3000, trialClassLimit: 5 }]), 'utf8');
+    const { repository } = await setup();
+    await repository.mutate(() => ({
+      disciplines: [{ id: 'a', name: 'Básquet', teachers: ['T'], leadTeacher: 'T', status: 'active', trialClassPrice: 3000, trialClassLimit: 5 }],
+      result: null,
+    }));
     expect(await repository.list()).toMatchObject([{ trialClassPrice: 3000, trialClassLimit: 5 }]);
   });
 });
