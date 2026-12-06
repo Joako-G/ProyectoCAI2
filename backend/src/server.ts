@@ -1,26 +1,18 @@
 import { createApp } from './app.js';
 import {
-  activityPausesFilePath,
   auditFilePath,
   backupDirectory,
-  cashCountsFilePath,
   COMPOSE_FILE,
-  deregistrationsFilePath,
   disciplinesFilePath,
   expensesFilePath,
   membershipsFilePath,
   membersFilePath,
-  paymentsFilePath,
-  pricingConfigFilePath,
-  rentalsFilePath,
-  standingsFilePath,
-  trialClassesFilePath,
 } from './config/paths.js';
-import { databaseUrl } from './config/database.js';
+import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
 import { createPool } from './database/pool.js';
+import { prepareDatabase } from './database/startup.js';
 import { createFaceEnrollmentService } from './modules/faces/face-enrollment.service.js';
-import { startFaces } from './modules/faces/faces.startup.js';
 import { createExpenseService } from './modules/expenses/expense.service.js';
 import { createJsonExpenseRepository } from './modules/expenses/json-expense.repository.js';
 import { createFaceService } from './modules/faces/face.service.js';
@@ -40,24 +32,23 @@ import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
 import { createJsonAuditRepository } from './modules/audit/json-audit.repository.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
-import { createJsonPricingConfigRepository } from './modules/payments/json-pricing-config.repository.js';
+import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
-import { createJsonStandingRepository } from './modules/standings/json-standing.repository.js';
+import { createPgStandingRepository } from './modules/standings/pg-standing.repository.js';
 import { createStandingService } from './modules/standings/standing.service.js';
-import { createJsonPaymentRepository } from './modules/payments/json-payment.repository.js';
+import { createPgPaymentRepository } from './modules/payments/pg-payment.repository.js';
 import { createDeregistrationService } from './modules/payments/deregistration.service.js';
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
-import { createJsonActivityPauseRepository } from './modules/payments/json-activity-pause.repository.js';
-import { createJsonDeregistrationRepository } from './modules/payments/json-deregistration.repository.js';
+import { createPgActivityPauseRepository } from './modules/payments/pg-activity-pause.repository.js';
+import { createPgDeregistrationRepository } from './modules/payments/pg-deregistration.repository.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
-import { createJsonTrialClassRepository } from './modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from './modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
 import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
-import { createJsonRentalRepository } from './modules/rentals/json-rental.repository.js';
+import { createPgRentalRepository } from './modules/rentals/pg-rental.repository.js';
 import { createRentalService } from './modules/rentals/rental.service.js';
 import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
-import { createReceiptSeries, highestReceiptNumberOf } from './shared/receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
@@ -66,7 +57,7 @@ import { createJsonMembershipRepository } from './modules/memberships/json-membe
 import { createMembershipService } from './modules/memberships/membership.service.js';
 import { createJsonMemberRepository } from './modules/members/json-member.repository.js';
 import { createCashCountService } from './modules/cashcount/cashcount.service.js';
-import { createJsonCashCountRepository } from './modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from './modules/cashcount/pg-cashcount.repository.js';
 import { createNoticeService } from './modules/notices/notice.service.js';
 import { createWaMeSender } from './modules/notices/notice.sender.js';
 import { createMailer, createSmtpTransport } from './modules/notices/notice.mailer.js';
@@ -83,9 +74,15 @@ import { bootstrap } from './startup.js';
 import { toIsoDate } from './shared/date.js';
 
 const port = Number(process.env.PORT ?? 3001);
-// PostgreSQL is optional: without DATABASE_URL the database features stay off and everything else runs on the JSON files.
-const connectionString = databaseUrl();
-const pool = connectionString ? createPool(connectionString) : undefined;
+// PostgreSQL is required: without DATABASE_URL the server refuses to start, with one line that says how to set it.
+let connectionString: string;
+try {
+  connectionString = requireDatabaseUrl();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
+const pool = createPool(connectionString);
 // The audit log snapshots each actor's name and role from the users repository, which the app shares.
 const userRepository = new UserRepository(defaultUsersFilePath);
 // Display labels are read when the log is read, from the services built below; the thunks run later, never here.
@@ -123,41 +120,35 @@ const memberService = createMemberService({
   // A deactivated member's face profile is deleted; the thunk runs later, once the face service exists (or never, without a database).
   lifecycle: { onMemberDeactivated: async (memberId, actorId) => faceService?.discardForDeactivatedMember(memberId, actorId) },
 });
-// Prices live in their own file; a missing file means the club defaults.
+// Prices live in PostgreSQL (one row); an absent row means the club defaults.
 const pricingConfigService = createPricingConfigService({
-  repository: createJsonPricingConfigRepository(pricingConfigFilePath()),
+  repository: createPgPricingConfigRepository(pool),
   audit: auditService,
 });
-// Payments are append-only receipts, served under /api/payments.
-const paymentRepository = createJsonPaymentRepository(paymentsFilePath());
+// Payments are append-only receipts in PostgreSQL, served under /api/payments; their receipt numbers come from the shared counter.
+const paymentRepository = createPgPaymentRepository(pool);
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
-const activityPauseRepository = createJsonActivityPauseRepository(activityPausesFilePath());
+const activityPauseRepository = createPgActivityPauseRepository(pool);
 // A member who reaches deregistration is recorded and the debt stays frozen from then on. The record is derived state, so it is not audited.
 const deregistrationService = createDeregistrationService({
-  repository: createJsonDeregistrationRepository(deregistrationsFilePath()),
+  repository: createPgDeregistrationRepository(pool),
   members: memberService,
   memberships: membershipService,
   payments: paymentRepository,
   pricing: pricingConfigService,
   activityPauses: activityPauseRepository,
 });
-// Trial classes are charged to people who need not be members, so they have their own file. They share one receipt series
-// with the payments and the rentals; the series serializes the number allocation of both services inside this process.
-const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
-// Rentals keep the spaces, tenants, agreements and charges together in their own file, and their charges draw from the same series.
-const rentalRepository = createJsonRentalRepository(rentalsFilePath());
-const receiptSeries = createReceiptSeries([
-  highestReceiptNumberOf(() => paymentRepository.list()),
-  highestReceiptNumberOf(() => trialClassRepository.list()),
-  highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
-]);
-const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries });
+// Trial classes are charged to people who need not be members, so they have their own table. They share one receipt series
+// with the payments and the rentals: the counter in PostgreSQL, taken inside each charge's transaction.
+const trialClassRepository = createPgTrialClassRepository(pool);
+// Rentals keep the spaces, tenants, agreements and charges in their own tables, and their charges draw from the same series.
+const rentalRepository = createPgRentalRepository(pool);
+const rentalService = createRentalService({ repository: rentalRepository, audit: auditService });
 // What the revenue report reads to count rentals as income.
-const rentalSource: RentalSource = { list: async () => (await rentalRepository.read()).charges };
+const rentalSource: RentalSource = { list: () => rentalRepository.listCharges() };
 // What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
-  receiptSeries,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
   repository: paymentRepository,
@@ -171,7 +162,6 @@ const trialClassService = createTrialClassService({
   repository: trialClassRepository,
   disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }),
   audit: auditService,
-  receiptSeries,
 });
 // The receipt PDF is rendered on demand from the stored receipt, its member and the discipline names.
 const receiptPdfService = createReceiptPdfService({ payments: paymentService, members: memberService, disciplines: disciplineService });
@@ -194,7 +184,7 @@ const reportService = createReportService({
 });
 // The padron lists who may vote: members up to date through this month, so it shares the reports' account standing.
 const padronService = createPadronService({ members: memberService, disciplines: disciplineService, standing: accountStanding, today: () => toIsoDate(new Date()) });
-const cashCountRepository = createJsonCashCountRepository(cashCountsFilePath());
+const cashCountRepository = createPgCashCountRepository(pool);
 const cashCountService = createCashCountService({
   repository: cashCountRepository,
   revenue: reportService,
@@ -222,7 +212,7 @@ const noticeService = createNoticeService({
 // RF-26: the stored standing of every active member and its history, a read model for the Morosos section. The amounts and
 // the WhatsApp links come from the debt notices. The run is the scheduler's, and "Actualizar ahora" calls the same two steps.
 const standingService = createStandingService({
-  repository: createJsonStandingRepository(standingsFilePath()),
+  repository: createPgStandingRepository(pool),
   members: memberService,
   memberships: membershipService,
   payments: paymentRepository,
@@ -267,23 +257,18 @@ const accessService = createAccessService({
 const backup = backupDirectory();
 const backupService = createBackupService({
   sources: backupSources(),
-  database: connectionString ? createPgDumper({ connectionString, composeFile: COMPOSE_FILE }) : undefined,
+  database: createPgDumper({ connectionString, composeFile: COMPOSE_FILE }),
   destination: backup.path,
   isDefaultDestination: backup.isDefault,
   audit: auditService,
 });
-// Face profiles live in PostgreSQL. The database is optional: without DATABASE_URL, or when it is down at start,
-// the face routes answer 503 faces_unavailable until the server restarts and everything else runs as usual.
+// PostgreSQL is required: the migrations run before the server listens, and a database that is down or a failing
+// migration stops the start (the catch below). Face profiles and the entrance log live in it.
 let faceService: ReturnType<typeof createFaceService> | undefined;
-const facesReady = pool && connectionString
-  ? startFaces({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString })
-  : Promise.resolve(false);
 
-facesReady.then((available) => {
-  if (available && pool) {
-    faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
-    entryRepository = createPgEntryRepository(pool);
-  }
+prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString }).then(() => {
+  faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
+  entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
   const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });

@@ -7,14 +7,13 @@ The backend copies every data file, and the PostgreSQL database when `DATABASE_U
 - By default: `backend/backups`. This folder is on the same computer as the data, so it does not protect against a broken disk or a stolen computer. The Respaldo screen says so.
 - On an external drive: set the `BACKUP_DIR` environment variable to a folder on the drive before starting the backend, for example `E:\respaldos-club` on Windows. Plug the drive in before starting the backend. The backend never creates the `BACKUP_DIR` folder: if the drive or the folder is missing, the copy fails (code `DESTINATION_MISSING`), nothing is written, older copies are untouched, and the Respaldo screen tells staff to connect the external drive or check the folder. If the folder exists but cannot be read, the screen says so instead of showing "no copies". The next hourly check copies again once the drive is back. With the default folder, the backend creates it itself.
 
-Each copy folder holds `manifest.json` (the time, the list of files and the `database` part), `database.dump` (the PostgreSQL dump, when the database is configured) and one file per data file: `members.json`, `disciplines.json`, `memberships.json`, `pricing-config.json`, `payments.json`, `trial-classes.json`, `rentals.json`, `deregistrations.json`, `activity-pauses.json`, `standings.json`, `audit.json`, `cashcounts.json`, `users.json` and the two `*.seed.json` files. A file that does not exist yet (for example `cashcounts.json` before the first cash close, or `trial-classes.json` before the first trial class) is simply not in the copy.
+Each copy folder holds `manifest.json` (the time, the list of files and the `database` part), `database.dump` (the PostgreSQL dump, when the database is configured) and one file per data file: `members.json`, `disciplines.json`, `memberships.json`, `audit.json`, `users.json` and the two `*.seed.json` files. A file that does not exist yet is simply not in the copy. The pricing configuration, the payments, trial classes and rentals (and the receipt counter), the deregistrations, the months without activity, the standings with their history and the cash counts live in PostgreSQL, so `database.dump` covers them.
 
 Copies contain personal data. `database.dump` also holds the biometric face descriptors and the entrance log, so it is as sensitive as the database itself. Keep the drive in a safe place and protect it (see "Protect the external drive").
 
 ## The database dump
 
-When `DATABASE_URL` is set, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain. Without `DATABASE_URL` the database part is "not configured" and nothing else changes.
-
+Because `DATABASE_URL` is required, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain.
 How the backend finds `pg_dump`, in this order (this PC has no `pg_dump` installed; the database runs in Docker):
 
 1. `PG_DUMP_COMMAND`, if set: the command to run, as a JSON array (`["C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe","-Fc","-w"]`) or plain text split on spaces (`pg_dump -Fc -w`). It is used alone, and the connection reaches it through `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and `PGPASSWORD`. It must write a custom-format dump to standard output.
@@ -36,7 +35,7 @@ Do this with the backend stopped. It takes a few minutes. Steps 1 to 6 restore t
 1. Choose the copy. Open the backup folder and pick the folder with the newest date you trust. Open its `manifest.json` to check the time.
 2. Stop the backend. Close the window where it runs, or press `Ctrl+C` in it.
 3. Keep what is there now. In `backend/data`, make a new folder called `antes-de-restaurar` and move the current `.json` files into it. This lets you undo the restore.
-4. Copy the files back. Copy every `.json` file from the chosen copy folder, except `manifest.json`, into `backend/data`. If your installation uses other locations through `MEMBERS_FILE`, `PAYMENTS_FILE` or similar variables, copy each file to the place that variable names.
+4. Copy the files back. Copy every `.json` file from the chosen copy folder, except `manifest.json`, into `backend/data`. If your installation uses other locations through `MEMBERS_FILE` or similar variables, copy each file to the place that variable names.
 5. Start the backend again.
 6. Check. Sign in as the head secretary, open Socios, and look up a member you know. Open Cobros and check that the latest receipts are there. Data entered after the copy was made is not in it and has to be entered again.
 

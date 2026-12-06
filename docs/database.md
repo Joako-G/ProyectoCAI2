@@ -1,6 +1,6 @@
 # Database (PostgreSQL with pgvector)
 
-PostgreSQL holds face recognition (`face_profiles`) and the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name). Every other module still uses JSON files. The database is optional: without `DATABASE_URL` the server runs as before, the face endpoints answer `503 faces_unavailable`, `GET /api/access/entries` answers `503 entries_unavailable`, and entrance checks still answer but are not logged.
+PostgreSQL holds face recognition (`face_profiles`), the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name) and the receipt counter (`receipt_counter`, not used by any module yet). Every other module still uses JSON files while it waits for its migration (`postgres-migration-plan.md`). The database is **required**: without `DATABASE_URL` the server refuses to start and prints one line saying how to set it.
 
 Requires Docker Desktop (Docker Compose v2).
 
@@ -47,7 +47,18 @@ SQL files live in `backend/src/database/migrations`, named `NNN_description.sql`
 pnpm --filter @club-socios/backend migrate     # needs DATABASE_URL
 ```
 
-The server also applies pending migrations when it starts, if `DATABASE_URL` is set. The database only serves face recognition, so if it is down or a migration fails the server still starts: it logs one line without credentials and the face routes answer 503 `faces_unavailable` until the server restarts. The `migrate` script, by contrast, fails loudly. The pool waits at most 5 s to connect and cancels any statement after 10 s.
+The server applies pending migrations before it listens. If the database is down or a migration fails, the server does not start: it prints one line without credentials and exits. The `migrate` script fails loudly too. The pool waits at most 5 s to connect and cancels any statement after 10 s.
+
+Migration numbers are reserved per owner so parallel work never collides: shared foundations `004`-`099`, Manu `100`-`199`, Joaquín `200`-`299`.
+
+## Importing the JSON files
+
+```sh
+pnpm --filter @club-socios/backend import-json -- --dry-run   # counts only, writes nothing
+pnpm --filter @club-socios/backend import-json
+```
+
+It runs the migrations, then one importer per migrated store inside a single transaction, and prints `read / inserted / skipped` per store. It is idempotent, has a 120 s statement timeout, and never deletes or rewrites the JSON files.
 
 ## Tests
 
@@ -56,7 +67,7 @@ export TEST_DATABASE_URL=postgres://club:club_dev_password@127.0.0.1:5432/club_s
 pnpm --filter @club-socios/backend test
 ```
 
-Without `TEST_DATABASE_URL` the database tests are skipped, with a message naming the variable, and the rest of the suite runs. The tests in `backend/tests/database` run one file at a time because they share the test database.
+`backend/vitest.config.ts` defaults `TEST_DATABASE_URL` to the local Docker test database above, so `pnpm --filter @club-socios/backend test` needs `docker compose up -d` and nothing else. Set the variable to use another database; set it to an empty string to run without PostgreSQL: the suites in `tests/database` are then skipped with a message naming the variable, and the suites that require PostgreSQL (`tests/postgres`, and the migrated stores' tests) fail with the same message instead of skipping. The tests in `backend/tests/database` run one file at a time because they share the test database; the suites that use the isolated-schema helpers (`backend/tests/helpers/postgres.ts`) run in parallel.
 
 ## Backups
 

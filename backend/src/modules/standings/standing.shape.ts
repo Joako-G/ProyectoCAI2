@@ -1,6 +1,4 @@
-import { createJsonStore } from '../../database/json-store.js';
 import type { AccountStanding } from '../payments/payment.types.js';
-import type { StandingRepository } from './standing.repository.js';
 import type { StandingChange, StandingsData, StoredStanding } from './standing.types.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -8,6 +6,8 @@ const STANDINGS: readonly unknown[] = ['up_to_date', 'debtor', 'deregistered'] s
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isDate = (value: unknown): value is string => typeof value === 'string' && DATE_PATTERN.test(value);
+// An instant must be one the database can store as `timestamptz`.
+const isInstant = (value: unknown): value is string => typeof value === 'string' && value !== '' && !Number.isNaN(Date.parse(value));
 
 function isStoredStanding(value: unknown): value is StoredStanding {
   if (!isRecord(value)) return false;
@@ -21,28 +21,20 @@ function isChange(value: unknown): value is StandingChange {
     (value.from === null || STANDINGS.includes(value.from)) &&
     STANDINGS.includes(value.to) &&
     isDate(value.on) &&
-    typeof value.recordedAt === 'string'
+    isInstant(value.recordedAt)
   );
 }
 
-const EMPTY: StandingsData = { evaluatedAt: null, members: {}, history: [] };
-
-export function createJsonStandingRepository(filePath: string): StandingRepository {
-  const store = createJsonStore<StandingsData>(filePath, EMPTY);
-
-  // A parsed-but-wrong shape must never reach a mutation: writing back would destroy the file.
-  function assertData(value: unknown): StandingsData {
-    const wellShaped =
-      isRecord(value) &&
-      (value.evaluatedAt === null || typeof value.evaluatedAt === 'string') &&
-      isRecord(value.members) && Object.values(value.members).every(isStoredStanding) &&
-      Array.isArray(value.history) && value.history.every(isChange);
-    if (!wellShaped) throw new Error(`Invalid standings file ${filePath}: it must hold the last run, the members' standings and the history`);
-    return value as unknown as StandingsData;
-  }
-
-  return {
-    read: async () => assertData(await store.read()),
-    apply: (compute) => store.update((current) => compute(assertData(current))),
-  };
+/**
+ * Checks the standings read from `standings.json` or from the database before anyone uses them: a parsed-but-wrong shape
+ * must never reach a write. `source` names where it came from, for the message.
+ */
+export function assertStandings(value: unknown, source: string): StandingsData {
+  const wellShaped =
+    isRecord(value) &&
+    (value.evaluatedAt === null || isInstant(value.evaluatedAt)) &&
+    isRecord(value.members) && Object.values(value.members).every(isStoredStanding) &&
+    Array.isArray(value.history) && value.history.every(isChange);
+  if (!wellShaped) throw new Error(`Invalid standings ${source}: it must hold the last run, the members' standings and the history`);
+  return value as unknown as StandingsData;
 }

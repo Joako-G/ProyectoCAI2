@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
@@ -25,7 +23,7 @@ afterEach(async () => {
 
 const DEFAULT_CONFIG = {
   tariffs: [DEFAULT_TARIFF],
-  surchargeTiers: DEFAULT_SURCHARGE_TIERS,
+  surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
   deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
@@ -35,17 +33,17 @@ describe('pricing configuration: defaults', () => {
     expect(DEFAULT_DEREGISTRATION_THRESHOLD).toBe(2);
   });
 
-  it('returns the default configuration when the file is missing, without creating it', async () => {
-    const { service, file } = await setup();
+  it('returns the default configuration when nothing is stored, without storing it', async () => {
+    const { service, hasStoredConfig } = await setup();
     expect(await service.get()).toEqual(DEFAULT_CONFIG);
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 
   it('keeps the defaults and adds the change on the first write', async () => {
-    const { service, file } = await setup();
+    const { service } = await setup();
     await service.addTariff(tariffFrom('2026-12', { activityFee: 25_000 }), 'user-test');
-    const stored = JSON.parse(await readFile(file, 'utf8'));
-    expect(stored.tariffs.map((tariff: { effectiveFrom: string }) => tariff.effectiveFrom)).toEqual(['2026-01', '2026-12']);
+    const stored = await service.get();
+    expect(stored.tariffs.map((tariff) => tariff.effectiveFrom)).toEqual(['2026-01', '2026-12']);
     expect(stored.surchargeTiers).toEqual(DEFAULT_SURCHARGE_TIERS);
     expect(stored.prorationRule).toEqual(DEFAULT_PRORATION_RULE);
   });
@@ -67,11 +65,11 @@ describe('pricing configuration: adding tariffs', () => {
   });
 
   it('rejects a tariff that starts in a past month and writes nothing', async () => {
-    const { service, file } = await setup();
+    const { service, hasStoredConfig } = await setup();
     const error = await service.addTariff(tariffFrom('2026-09'), 'user-test').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ValidationError);
     expect((error as ValidationError).fieldErrors).toHaveProperty('effectiveFrom');
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 
   it('rejects a second tariff with the same effective date', async () => {
@@ -87,9 +85,9 @@ describe('pricing configuration: adding tariffs', () => {
     ['string amount', { enrollment: '20000' as unknown as number }],
     ['malformed period', { effectiveFrom: '2026-13' }],
   ])('rejects a tariff with a %s', async (_label, overrides) => {
-    const { service, file } = await setup();
+    const { service, hasStoredConfig } = await setup();
     await expect(service.addTariff(tariffFrom('2026-12', overrides), 'user-test')).rejects.toBeInstanceOf(ValidationError);
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 });
 
@@ -157,9 +155,8 @@ describe('pricing configuration: deleting tariffs', () => {
   });
 
   it('refuses to delete the tariff that is the only one covering the current month', async () => {
-    const { service, file } = await setup();
-    const only = { ...DEFAULT_CONFIG, tariffs: [tariffFrom('2026-10')] };
-    await writeFile(file, JSON.stringify(only));
+    const { service, seed } = await setup();
+    await seed({ ...DEFAULT_CONFIG, tariffs: [tariffFrom('2026-10')] });
     await service.addTariff(tariffFrom('2026-12'), 'user-test');
     await expect(service.deleteTariff('2026-10', 'user-test')).rejects.toBeInstanceOf(ConflictError);
     expect((await service.get()).tariffs.map((tariff) => tariff.effectiveFrom)).toEqual(['2026-10', '2026-12']);
@@ -186,9 +183,9 @@ describe('pricing configuration: surcharge tiers and proration rule', () => {
     ['with a negative amount', [{ fromDay: 1, amount: -1 }]],
     ['beyond the month', [{ fromDay: 1, amount: 0 }, { fromDay: 32, amount: 1 }]],
   ])('rejects tiers that are %s and writes nothing', async (_label, tiers) => {
-    const { service, file } = await setup();
+    const { service, hasStoredConfig } = await setup();
     await expect(service.replaceSurchargeTiers(tiers, 'user-test')).rejects.toBeInstanceOf(ValidationError);
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 
   it('replaces the proration rule', async () => {
@@ -204,9 +201,9 @@ describe('pricing configuration: surcharge tiers and proration rule', () => {
     { afterDay: 15, activityPercent: 50.5 },
     { afterDay: 15, activityPercent: -1 },
   ])('rejects the proration rule %j', async (rule) => {
-    const { service, file } = await setup();
+    const { service, hasStoredConfig } = await setup();
     await expect(service.replaceProrationRule(rule, 'user-test')).rejects.toBeInstanceOf(ValidationError);
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 
   it('keeps tariffs untouched when tiers or the rule change', async () => {
@@ -226,9 +223,9 @@ describe('pricing configuration: deregistration threshold', () => {
   });
 
   it.each([0, -1, 1.5, Number.NaN, '2', null, undefined])('rejects the threshold %j and writes nothing', async (value) => {
-    const { service, file } = await setup();
+    const { service, hasStoredConfig } = await setup();
     await expect(service.replaceDeregistrationThreshold(value as number, 'user-test')).rejects.toBeInstanceOf(ValidationError);
-    expect(existsSync(file)).toBe(false);
+    expect(await hasStoredConfig()).toBe(false);
   });
 
   it('audits the change as an update of the threshold', async () => {
@@ -243,22 +240,6 @@ describe('pricing configuration: deregistration threshold', () => {
       entityId: 'deregistration_threshold',
       changedFields: ['deregistrationThreshold'],
     });
-  });
-
-  it('loads a stored file that predates the threshold as 2 without rewriting it', async () => {
-    const { service, file } = await setup();
-    const legacy = JSON.stringify({ tariffs: [DEFAULT_TARIFF], surchargeTiers: DEFAULT_SURCHARGE_TIERS, prorationRule: DEFAULT_PRORATION_RULE });
-    await writeFile(file, legacy);
-    expect((await service.get()).deregistrationThreshold).toBe(2);
-    expect(await readFile(file, 'utf8')).toBe(legacy);
-  });
-
-  it('refuses a stored file with an invalid threshold and leaves it untouched', async () => {
-    const { service, file } = await setup();
-    const content = JSON.stringify({ ...DEFAULT_CONFIG, deregistrationThreshold: 0 });
-    await writeFile(file, content);
-    await expect(service.get()).rejects.toThrow();
-    expect(await readFile(file, 'utf8')).toBe(content);
   });
 });
 
@@ -287,37 +268,19 @@ describe('pricing configuration: resolveForPeriod', () => {
   });
 });
 
-describe('pricing configuration: file integrity', () => {
-  it.each([
-    ['invalid JSON', '{not json'],
-    ['a JSON array', '[]'],
-    ['no tariffs', JSON.stringify({ ...DEFAULT_CONFIG, tariffs: [] })],
-    ['a malformed tariff', JSON.stringify({ ...DEFAULT_CONFIG, tariffs: [{ effectiveFrom: '2026-01' }] })],
-    ['duplicate tariff dates', JSON.stringify({ ...DEFAULT_CONFIG, tariffs: [DEFAULT_TARIFF, DEFAULT_TARIFF] })],
-    ['invalid tiers', JSON.stringify({ ...DEFAULT_CONFIG, surchargeTiers: [{ fromDay: 5, amount: 0 }] })],
-    ['a missing proration rule', JSON.stringify({ tariffs: [DEFAULT_TARIFF], surchargeTiers: DEFAULT_SURCHARGE_TIERS })],
-    ['a non-integer threshold', JSON.stringify({ ...DEFAULT_CONFIG, deregistrationThreshold: 1.5 })],
-  ])('refuses a file with %s and leaves it untouched', async (_label, content) => {
-    const { service, file } = await setup();
-    await writeFile(file, content);
-    await expect(service.get()).rejects.toThrow();
-    await expect(service.addTariff(tariffFrom('2026-12'), 'user-test')).rejects.toThrow();
-    await expect(service.replaceProrationRule({ afterDay: 10, activityPercent: 10 }, 'user-test')).rejects.toThrow();
-    expect(await readFile(file, 'utf8')).toBe(content);
-  });
-
-  it('keeps a valid file when writes run concurrently', async () => {
-    const { service, file } = await setup();
+// What the repository refuses to read or change is covered by its contract (tests/payments/pricing-config.contract.ts).
+describe('pricing configuration: concurrent writes', () => {
+  it('keeps every change when writes run concurrently', async () => {
+    const { service } = await setup();
     const periods = ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04'];
     await Promise.all([
       ...periods.map((period) => service.addTariff(tariffFrom(period), 'user-test')),
       service.replaceSurchargeTiers([{ fromDay: 1, amount: 0 }, { fromDay: 5, amount: 1_000 }], 'user-test'),
       service.replaceProrationRule({ afterDay: 12, activityPercent: 40 }, 'user-test'),
     ]);
-    const stored = JSON.parse(await readFile(file, 'utf8'));
+    const stored = await service.get();
     expect(stored.tariffs).toHaveLength(periods.length + 1);
     expect(stored.surchargeTiers).toHaveLength(2);
     expect(stored.prorationRule).toEqual({ afterDay: 12, activityPercent: 40 });
-    expect(await service.get()).toEqual(stored);
   });
 });

@@ -1,7 +1,5 @@
-import { createJsonStore } from '../../database/json-store.js';
 import { isRealDate } from '../expenses/expense.validation.js';
 import { PAYMENT_METHODS } from '../payments/payment.types.js';
-import type { TrialClassRepository } from './trial-class.repository.js';
 import type { TrialClass } from './trial-class.types.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,34 +15,20 @@ function isWellShaped(value: unknown): value is TrialClass {
   if (!Number.isSafeInteger(value.receiptNumber) || (value.receiptNumber as number) < 1) return false;
   if (!Number.isSafeInteger(value.amount) || (value.amount as number) < 1) return false;
   if (!PAYMENT_METHODS.includes(value.method as never)) return false;
-  // The list sorts and filters by comparing these as text, so a malformed date would silently misplace a row.
+  // A malformed date would silently misplace a row in the list and the reports.
   if (typeof value.date !== 'string' || !isRealDate(value.date)) return false;
   if (value.annulment === undefined) return true;
   const { annulment } = value;
   return isRecord(annulment) && typeof annulment.reason === 'string' && typeof annulment.by === 'string' && typeof annulment.at === 'string';
 }
 
-export function createJsonTrialClassRepository(filePath: string): TrialClassRepository {
-  const store = createJsonStore<TrialClass[]>(filePath, []);
-
-  // A parsed-but-wrong shape must never reach a mutation: writing back would destroy the file.
-  function assertTrialClasses(value: unknown): TrialClass[] {
-    if (!Array.isArray(value) || !value.every(isWellShaped)) {
-      throw new Error(`Invalid trial classes file ${filePath}: it must contain a JSON array of trial classes`);
-    }
-    return value;
+/**
+ * Checks what was read from a JSON file before anyone uses it (the importer): a parsed-but-wrong shape must never
+ * reach the database. `source` names where it came from, for the message.
+ */
+export function assertTrialClasses(value: unknown, source: string): TrialClass[] {
+  if (!Array.isArray(value) || !value.every(isWellShaped)) {
+    throw new Error(`Invalid trial classes ${source}: it must contain a JSON array of trial classes`);
   }
-
-  return {
-    list: async () => assertTrialClasses(await store.read()),
-    async mutate(change) {
-      let result!: ReturnType<typeof change>['result'];
-      await store.update((current) => {
-        const outcome = change(assertTrialClasses(current));
-        result = outcome.result;
-        return outcome.trialClasses;
-      });
-      return result;
-    },
-  };
+  return value;
 }

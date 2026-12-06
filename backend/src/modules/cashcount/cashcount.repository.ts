@@ -1,13 +1,11 @@
 import type { CashCount } from './cashcount.types.js';
 
-export interface CashCountMutation<R> {
-  cashCounts: CashCount[];
-  result: R;
-}
-
 export interface CashCountRepository {
-  // A missing file reads as no closes.
+  /** Every close, in the order they were stored. Rejects a stored close with the wrong shape. */
   list(): Promise<CashCount[]>;
-  // Runs read-check-write as one unit; throwing inside `change` aborts without writing.
-  mutate<R>(change: (cashCounts: CashCount[]) => CashCountMutation<R>): Promise<R>;
+  /**
+   * Stores the close unless its business date already has one, as one atomic step (no read-then-write race).
+   * Rejects with a `ConflictError` ("The day … is already closed") when the date is taken; the first close is kept.
+   */
+  insertIfDayOpen(cashCount: CashCount): Promise<CashCount>;
 }

@@ -1,17 +1,17 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
-import { createJsonCashCountRepository } from '../../src/modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
 import type { IncomeEntry } from '../../src/modules/reports/report.types.js';
 import { ConflictError, ValidationError } from '../../src/shared/errors.js';
 import { noAudit } from '../audit/helpers.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 /** 2026-10-05 in the club time zone. */
 const TODAY = new Date('2026-10-05T15:00:00Z');
 const ACTOR = 'user-head';
+
+const db = usePostgres();
 
 function entry(overrides: Partial<IncomeEntry> = {}): IncomeEntry {
   return {
@@ -27,23 +27,15 @@ function entry(overrides: Partial<IncomeEntry> = {}): IncomeEntry {
   };
 }
 
-const cleanups: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  while (cleanups.length > 0) await cleanups.pop()!();
-});
-
 async function setup(entries: IncomeEntry[] = [entry({ amount: 1000 }), entry({ receiptNumber: 2, method: 'qr', amount: 500 })], now = () => TODAY) {
-  const dir = await mkdtemp(join(tmpdir(), 'cashcount-'));
-  cleanups.push(() => rm(dir, { recursive: true, force: true }));
-  const file = join(dir, 'cashcounts.json');
-  const repository = createJsonCashCountRepository(file);
+  const repository = createPgCashCountRepository(db.pool);
   const reports = createReportService({
     income: { list: async () => entries },
     standing: { upToDate: async () => new Set<string>() },
     members: { list: async () => [] },
     disciplines: { findByIds: async () => [] },
   });
-  return { service: createCashCountService({ audit: noAudit, repository, revenue: reports, now }), repository, file };
+  return { service: createCashCountService({ audit: noAudit, repository, revenue: reports, now }), repository };
 }
 
 describe('closing the day', () => {
@@ -89,14 +81,15 @@ describe('closing the day', () => {
   });
 
   it('keeps the reason for a difference when given, trimmed, and omits it otherwise', async () => {
-    const withReason = await setup([entry()]);
-    expect((await withReason.service.close({ countedCash: 900, varianceNote: '  Vuelto mal dado  ' }, ACTOR)).varianceNote).toBe('Vuelto mal dado');
+    // One close per day: the table is emptied between the three closes of the same day.
+    const { service } = await setup([entry()]);
+    expect((await service.close({ countedCash: 900, varianceNote: '  Vuelto mal dado  ' }, ACTOR)).varianceNote).toBe('Vuelto mal dado');
 
-    const blank = await setup([entry()]);
-    expect('varianceNote' in (await blank.service.close({ countedCash: 900, varianceNote: '   ' }, ACTOR))).toBe(false);
+    await db.pool.query('TRUNCATE cash_counts');
+    expect('varianceNote' in (await service.close({ countedCash: 900, varianceNote: '   ' }, ACTOR))).toBe(false);
 
-    const none = await setup([entry()]);
-    expect('varianceNote' in (await none.service.close({ countedCash: 1000 }, ACTOR))).toBe(false);
+    await db.pool.query('TRUNCATE cash_counts');
+    expect('varianceNote' in (await service.close({ countedCash: 1000 }, ACTOR))).toBe(false);
   });
 
   it.each([[-1], [1.5], ['1000'], [Number.NaN], [undefined], [null], [Number.MAX_SAFE_INTEGER + 1], [10_000_000_000]])(
@@ -176,25 +169,22 @@ describe('previewing the day', () => {
   });
 });
 
-describe('cash count file', () => {
-  it('reads a missing file as no closes', async () => {
+describe('cash count storage', () => {
+  it('reads nothing stored as no closes', async () => {
     const { repository } = await setup();
 
     expect(await repository.list()).toEqual([]);
   });
 
-  it('refuses a malformed file and never overwrites it', async () => {
-    const { service, file } = await setup();
-    await writeFile(file, JSON.stringify({ not: 'a list' }));
+  it('refuses a stored close with a wrong shape, and keeps it', async () => {
+    const { service, repository } = await setup();
+    await db.pool.query(
+      `INSERT INTO cash_counts (id, business_date, expected, counted_cash, variance, closed_by, closed_at)
+       VALUES ('c1', '2026-10-04', '{"total": 1}'::jsonb, 0, 0, 'user-head', '2026-10-04T21:00:00Z')`,
+    );
 
-    await expect(service.close({ countedCash: 1000 }, ACTOR)).rejects.toThrow(/Invalid cash counts file/);
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ not: 'a list' });
-  });
-
-  it('refuses a stored close with a wrong shape', async () => {
-    const { repository, file } = await setup();
-    await writeFile(file, JSON.stringify([{ id: 'c1', businessDate: '2026-10-05' }]));
-
-    await expect(repository.list()).rejects.toThrow(/Invalid cash counts file/);
+    await expect(repository.list()).rejects.toThrow(/Invalid cash counts/);
+    await expect(service.history()).rejects.toThrow(/Invalid cash counts/);
+    expect((await db.pool.query('SELECT 1 FROM cash_counts')).rowCount).toBe(1);
   });
 });

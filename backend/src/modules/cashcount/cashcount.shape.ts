@@ -1,7 +1,6 @@
-import { createJsonStore } from '../../database/json-store.js';
+import { isRealDate } from '../expenses/expense.validation.js';
 import { PAYMENT_METHODS } from '../payments/payment.types.js';
 import { INCOME_CONCEPTS } from '../reports/report.types.js';
-import type { CashCountRepository } from './cashcount.repository.js';
 import type { CashCount } from './cashcount.types.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,6 +16,8 @@ function isRows(value: unknown, key: string, kinds: readonly string[]): boolean 
 function isWellShaped(value: unknown): value is CashCount {
   if (!isRecord(value)) return false;
   if (!['id', 'businessDate', 'closedBy', 'closedAt'].every((field) => typeof value[field] === 'string')) return false;
+  // A malformed date or instant would silently misplace a close, or fail only when the database stores it.
+  if (!isRealDate(value.businessDate as string) || Number.isNaN(Date.parse(value.closedAt as string))) return false;
   if (!isMoney(value.countedCash) || (value.countedCash as number) < 0 || !isMoney(value.variance)) return false;
   if (value.varianceNote !== undefined && typeof value.varianceNote !== 'string') return false;
   const { expected } = value;
@@ -29,27 +30,16 @@ function isWellShaped(value: unknown): value is CashCount {
   );
 }
 
-export function createJsonCashCountRepository(filePath: string): CashCountRepository {
-  const store = createJsonStore<CashCount[]>(filePath, []);
+/** Checks one close read from the database before anyone uses it. `source` names where it came from, for the message. */
+export function assertCashCount(value: unknown, source: string): CashCount {
+  if (!isWellShaped(value)) throw new Error(`Invalid cash counts ${source}: a stored close has the wrong shape`);
+  return value;
+}
 
-  // A parsed-but-wrong shape must never reach a mutation: writing back would destroy the file.
-  function assertCashCounts(value: unknown): CashCount[] {
-    if (!Array.isArray(value) || !value.every(isWellShaped)) {
-      throw new Error(`Invalid cash counts file ${filePath}: it must contain a JSON array of cash counts`);
-    }
-    return value;
+/** Checks what was read from `cashcounts.json` (the importer): a parsed-but-wrong shape must never reach the database. */
+export function assertCashCounts(value: unknown, source: string): CashCount[] {
+  if (!Array.isArray(value) || !value.every(isWellShaped)) {
+    throw new Error(`Invalid cash counts ${source}: it must contain a JSON array of cash counts`);
   }
-
-  return {
-    list: async () => assertCashCounts(await store.read()),
-    async mutate(change) {
-      let result!: ReturnType<typeof change>['result'];
-      await store.update((current) => {
-        const outcome = change(assertCashCounts(current));
-        result = outcome.result;
-        return outcome.cashCounts;
-      });
-      return result;
-    },
-  };
+  return value;
 }

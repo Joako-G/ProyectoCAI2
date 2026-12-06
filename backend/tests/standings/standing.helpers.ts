@@ -1,15 +1,16 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { ChargeLine } from '../../src/modules/payments/charge.types.js';
 import { createDeregistrationService } from '../../src/modules/payments/deregistration.service.js';
-import { createJsonDeregistrationRepository } from '../../src/modules/payments/json-deregistration.repository.js';
+import { createPgDeregistrationRepository } from '../../src/modules/payments/pg-deregistration.repository.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
 import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
-import { createJsonStandingRepository } from '../../src/modules/standings/json-standing.repository.js';
+import { createPgStandingRepository } from '../../src/modules/standings/pg-standing.repository.js';
 import { createStandingService, type StandingMember } from '../../src/modules/standings/standing.service.js';
+import { usePostgres } from '../helpers/postgres.js';
+
+// The standings and the deregistration records live in PostgreSQL: importing this module gives the test file its own schema (emptied before each test).
+export const db = usePostgres();
 
 export function config(deregistrationThreshold = 2): PricingConfig {
   return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold };
@@ -50,13 +51,11 @@ export function person(id: string, memberNumber: string, overrides: Partial<Stan
   return { id, memberNumber, firstName: `Nombre${memberNumber}`, lastName: `Apellido${memberNumber}`, status: 'active', ...overrides };
 }
 
-/** A mutable clock and sources over temporary files; the deregistration pass runs through the same repository. */
+/** A mutable clock and sources (the standings and the deregistrations in PostgreSQL); the deregistration pass runs through the same repository. */
 export async function setupStandings(members: StandingMember[], memberships: Membership[], payments: Payment[] = [], nowIso = '2026-11-05T15:00:00Z') {
-  const dir = await mkdtemp(join(tmpdir(), 'standings-'));
-  const file = join(dir, 'standings.json');
   const state = { now: new Date(nowIso), members, memberships, payments, pricing: config() };
-  const repository = createJsonStandingRepository(file);
-  const deregistrationRepository = createJsonDeregistrationRepository(join(dir, 'deregistrations.json'));
+  const repository = createPgStandingRepository(db.pool);
+  const deregistrationRepository = createPgDeregistrationRepository(db.pool);
   const now = () => state.now;
   const sources = {
     members: { list: async () => state.members },
@@ -66,5 +65,5 @@ export async function setupStandings(members: StandingMember[], memberships: Mem
   };
   const deregistrations = createDeregistrationService({ repository: deregistrationRepository, ...sources, now });
   const service = createStandingService({ repository, ...sources, deregistrations, now });
-  return { service, repository, deregistrations, deregistrationRepository, file, state, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, deregistrations, deregistrationRepository, state, cleanup: async () => undefined };
 }

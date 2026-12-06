@@ -1,3 +1,4 @@
+import type { Queryable } from '../../database/transaction.js';
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { AccountMember } from './account.js';
@@ -57,9 +58,10 @@ export function createDeregistrationService({ repository, members, memberships, 
   }
 
   return {
-    list: () => repository.list(),
-    // Ends the member's freeze on the registration date; false when there was nothing open to end.
-    close: (memberId: string, closedOn: string): Promise<boolean> => repository.close(memberId, closedOn),
+    list: (client?: Queryable) => repository.list(client),
+    // Ends the member's freeze on the registration date; false when there was nothing open to end. With `client` it
+    // joins the caller's transaction, so a re-registration's payment and its close commit or roll back together.
+    close: (memberId: string, closedOn: string, client?: Queryable): Promise<boolean> => repository.close(memberId, closedOn, client),
     // Every active member; what the daily job and a manual run call.
     async evaluate(): Promise<{ recorded: DeregistrationRecord[] }> {
       return { recorded: await evaluateAmong(() => true) };

@@ -98,7 +98,7 @@ describe('a member whose debt is frozen at deregistration', () => {
       createdBy: ACTOR,
       createdAt: '2026-09-05T12:00:00.000Z',
     };
-    await repository.mutate((payments) => ({ payments: [...payments, september], result: undefined }));
+    await repository.inTransaction((tx) => tx.insert(september));
     await deregistrations.evaluate();
     expect(await deregistrations.list()).toMatchObject([{ deregisteredOn: '2026-11-11', frozenThrough: '2026-11' }]);
 

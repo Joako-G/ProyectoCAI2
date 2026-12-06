@@ -15,23 +15,22 @@ import { createExpenseService } from '../../src/modules/expenses/expense.service
 import { createJsonExpenseRepository } from '../../src/modules/expenses/json-expense.repository.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
-import { createJsonCashCountRepository } from '../../src/modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { createJsonDisciplineRepository } from '../../src/modules/disciplines/json-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
 import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
-import { createJsonActivityPauseRepository } from '../../src/modules/payments/json-activity-pause.repository.js';
-import { createJsonPaymentRepository } from '../../src/modules/payments/json-payment.repository.js';
-import { createJsonPricingConfigRepository } from '../../src/modules/payments/json-pricing-config.repository.js';
+import { createPgActivityPauseRepository } from '../../src/modules/payments/pg-activity-pause.repository.js';
+import { createPgPaymentRepository } from '../../src/modules/payments/pg-payment.repository.js';
+import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
-import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
-import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
+import { createPgRentalRepository } from '../../src/modules/rentals/pg-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
-import { createReceiptSeries, highestReceiptNumberOf } from '../../src/shared/receipt-series.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
@@ -41,8 +40,11 @@ import { UserRepository } from '../../src/modules/users/user.repository.js';
 import { createUsersFile, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
+// The pricing configuration and the activity pauses live in PostgreSQL; the rest of the application still runs over temporary JSON files.
+const db = usePostgres();
 
 // Routes that are not reads but write nothing: they only compute a preview, or send an email and store nothing
 // (no audit action fits a send; see docs/welcome-email.md).
@@ -447,21 +449,16 @@ async function startApp(failingAudit = false) {
     audit: auditService,
     now,
   });
-  const pricingConfigService = createPricingConfigService({ repository: createJsonPricingConfigRepository(join(dir, 'pricing.json')), audit: auditService, now });
-  const paymentRepository = createJsonPaymentRepository(join(dir, 'payments.json'));
-  const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
-  const rentalRepository = createJsonRentalRepository(join(dir, 'rentals.json'));
-  const receiptSeries = createReceiptSeries([
-    highestReceiptNumberOf(() => paymentRepository.list()),
-    highestReceiptNumberOf(() => trialClassRepository.list()),
-    highestReceiptNumberOf(async () => (await rentalRepository.read()).charges),
-  ]);
-  const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries, now });
-  const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
-  const paymentService = createPaymentService({ receiptSeries, activityPauses: createJsonActivityPauseRepository(join(dir, 'activity-pauses.json')), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
+  const paymentRepository = createPgPaymentRepository(db.pool);
+  const trialClassRepository = createPgTrialClassRepository(db.pool);
+  const rentalRepository = createPgRentalRepository(db.pool);
+  const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, now });
+  const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, now });
+  const paymentService = createPaymentService({ activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
-  const cashCountService = createCashCountService({ repository: createJsonCashCountRepository(join(dir, 'cashcounts.json')), revenue: reportService, audit: auditService, now });
+  const cashCountService = createCashCountService({ repository: createPgCashCountRepository(db.pool), revenue: reportService, audit: auditService, now });
   const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });
   // One real source file; the clock is fixed, so a second copy in the same second is refused.
   await writeFile(join(dir, 'sample.json'), '[]');

@@ -73,13 +73,22 @@ export interface RentalCharge {
   annulment?: RentalAnnulment;
 }
 
-/** Everything the module stores, in one file so a charge and the catalog it reads are written together. */
+/** Everything the module stores: the three catalogs and the charges. */
 export interface RentalData {
   spaces: RentalSpace[];
   tenants: RentalTenant[];
   agreements: RentalAgreement[];
   charges: RentalCharge[];
 }
+
+/** The three catalogs a repository stores row by row, keyed by what they hold. */
+export interface RentalRows {
+  space: RentalSpace;
+  tenant: RentalTenant;
+  agreement: RentalAgreement;
+}
+
+export type RentalKind = keyof RentalRows;
 
 export interface SpaceInput {
   name: string;

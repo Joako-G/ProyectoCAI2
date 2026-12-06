@@ -19,9 +19,9 @@ In another terminal, run `pnpm --filter @club-socios/backend start` after buildi
 
 While the backend runs it copies every data file, and the PostgreSQL database as `database.dump` when `DATABASE_URL` is set, once a day to `backend/backups`, or to the folder in `BACKUP_DIR` (for example an external drive), and keeps the newest copy of each of the last 30 days plus the 5 most recent copies. A configured folder must already exist: with the drive unplugged the copy fails and the screen says so. The head secretary sees the last copy in the Respaldo section. To restore a copy, follow `docs/backup-restore.md`.
 
-## Database (optional)
+## Database (required)
 
-Face recognition uses PostgreSQL with pgvector through Docker Compose. Without `DATABASE_URL` the app runs as before and the face features are off. Start it with `docker compose up -d`; setup, environment variables, migrations and tests are in `docs/database.md`.
+The backend needs PostgreSQL with pgvector through Docker Compose (face recognition, the entrance log and, as the migration progresses, the other modules). Without `DATABASE_URL` the backend refuses to start and says how to set it. Start it with `docker compose up -d`; setup, environment variables, migrations and tests are in `docs/database.md`.
 
 ## Members API (demo)
 

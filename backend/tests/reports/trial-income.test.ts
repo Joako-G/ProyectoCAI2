@@ -1,14 +1,12 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
-import { createJsonCashCountRepository } from '../../src/modules/cashcount/json-cashcount.repository.js';
+import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { combineIncomeSources, createTrialClassIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
 import type { IncomeEntry, IncomeSource } from '../../src/modules/reports/report.types.js';
 import type { TrialClass } from '../../src/modules/trialclasses/trial-class.types.js';
 import { noAudit } from '../audit/helpers.js';
+import { usePostgres } from '../helpers/postgres.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
 
@@ -168,15 +166,10 @@ describe('discipline income with trial classes', () => {
 });
 
 describe('cash count with trial classes', () => {
-  const cleanups: Array<() => Promise<void>> = [];
-  afterEach(async () => {
-    while (cleanups.length > 0) await cleanups.pop()!();
-  });
+  const db = usePostgres();
 
   async function cashCountOver(income: IncomeSource) {
-    const dir = await mkdtemp(join(tmpdir(), 'cashcount-trial-'));
-    cleanups.push(() => rm(dir, { recursive: true, force: true }));
-    const repository = createJsonCashCountRepository(join(dir, 'cashcounts.json'));
+    const repository = createPgCashCountRepository(db.pool);
     return createCashCountService({ audit: noAudit, repository, revenue: reportsOver(income), now: () => TODAY });
   }
 
