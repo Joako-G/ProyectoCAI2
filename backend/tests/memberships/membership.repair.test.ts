@@ -1,33 +1,25 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { bootstrap } from '../../src/startup.js';
-import { adultInput, BASKET, fakeDisciplineLookup, VOLLEY } from '../members/helpers.js';
+import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, VOLLEY } from '../members/helpers.js';
 import { trackContexts } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
-const dirs: string[] = [];
 
 afterEach(async () => {
   vi.restoreAllMocks();
   await contexts.cleanup();
-  while (dirs.length > 0) await rm(dirs.pop()!, { recursive: true, force: true });
 });
 
 describe('history repair after a failed sync', () => {
   it('dates the repair with the edit date, not the restart date', async () => {
     const { service: memberships } = await contexts.create();
-    const dir = await mkdtemp(join(tmpdir(), 'members-repair-'));
-    dirs.push(dir);
     let instant = new Date('2026-10-01T15:00:00Z');
     let failing = false;
     const members = createMemberService({
       audit: noAudit,
-      repository: createJsonMemberRepository(join(dir, 'members.json')),
+      repository: await createMemberRepository(),
       disciplineLookup: fakeDisciplineLookup(),
       now: () => instant,
       disciplineHistory: {

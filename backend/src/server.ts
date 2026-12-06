@@ -6,7 +6,6 @@ import {
   disciplinesFilePath,
   expensesFilePath,
   membershipsFilePath,
-  membersFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -55,7 +54,7 @@ import { createJsonDisciplineRepository } from './modules/disciplines/json-disci
 import { createDisciplineService } from './modules/disciplines/discipline.service.js';
 import { createJsonMembershipRepository } from './modules/memberships/json-membership.repository.js';
 import { createMembershipService } from './modules/memberships/membership.service.js';
-import { createJsonMemberRepository } from './modules/members/json-member.repository.js';
+import { createPgMemberRepository } from './modules/members/pg-member.repository.js';
 import { createCashCountService } from './modules/cashcount/cashcount.service.js';
 import { createPgCashCountRepository } from './modules/cashcount/pg-cashcount.repository.js';
 import { createNoticeService } from './modules/notices/notice.service.js';
@@ -110,7 +109,7 @@ const membershipService = createMembershipService({
 });
 // The members module only sees small ports, which the disciplines and memberships services satisfy.
 const memberService = createMemberService({
-  repository: createJsonMemberRepository(membersFilePath()),
+  repository: createPgMemberRepository(pool),
   disciplineLookup: disciplineService,
   audit: auditService,
   disciplineHistory: {

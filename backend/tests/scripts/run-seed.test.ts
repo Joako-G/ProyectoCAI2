@@ -1,14 +1,16 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Discipline } from '../../src/modules/disciplines/discipline.types.js';
+import type { DisciplineRepository } from '../../src/modules/disciplines/discipline.repository.js';
 import type { DisciplineSeedEntry } from '../../src/modules/disciplines/discipline.seed.js';
+import type { MemberRepository } from '../../src/modules/members/member.repository.js';
 import type { SeedEntry } from '../../src/modules/members/member.seed.js';
+import type { Member } from '../../src/modules/members/member.types.js';
 import { runSeed } from '../../src/scripts/run-seed.js';
 
-let dir: string;
-let disciplinesFile: string;
-let membersFile: string;
+let disciplines: Discipline[];
+let members: Member[];
 let disciplineEntries: DisciplineSeedEntry[];
 let memberEntries: SeedEntry[];
 
@@ -16,46 +18,58 @@ async function readSeed<T>(name: string): Promise<T> {
   return JSON.parse(await readFile(join(__dirname, '../../data', name), 'utf8')) as T;
 }
 
+// The seed only needs the repository port, so the orchestration is tested over plain arrays.
+const disciplineRepository: DisciplineRepository = {
+  list: async () => disciplines,
+  async mutate(change) {
+    const outcome = change(disciplines);
+    disciplines = outcome.disciplines;
+    return outcome.result;
+  },
+};
+const memberRepository: MemberRepository = {
+  list: async () => members,
+  async mutate(change) {
+    const outcome = change(members);
+    members = outcome.members;
+    return outcome.result;
+  },
+};
+
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'run-seed-'));
-  disciplinesFile = join(dir, 'disciplines.json');
-  membersFile = join(dir, 'members.json');
+  disciplines = [];
+  members = [];
   disciplineEntries = await readSeed('disciplines.seed.json');
   memberEntries = await readSeed('members.seed.json');
 });
 
-afterEach(() => rm(dir, { recursive: true, force: true }));
-
-const options = (force = false) => ({ disciplinesFile, membersFile, disciplineEntries, memberEntries, force });
-const missing = { code: 'ENOENT' };
+const options = (force = false) => ({ disciplineRepository, memberRepository, disciplineEntries, memberEntries, force });
 
 describe('runSeed', () => {
   it('seeds disciplines, then members that reference them', async () => {
     const counts = await runSeed(options());
 
     expect(counts).toEqual({ disciplines: disciplineEntries.length, members: memberEntries.length });
-    const disciplineIds = new Set((JSON.parse(await readFile(disciplinesFile, 'utf8')) as { id: string }[]).map((d) => d.id));
-    const members = JSON.parse(await readFile(membersFile, 'utf8')) as { disciplineIds: string[] }[];
+    const disciplineIds = new Set(disciplines.map((d) => d.id));
     for (const member of members) for (const id of member.disciplineIds) expect(disciplineIds.has(id)).toBe(true);
   });
 
-  it('writes nothing when the members file already has data', async () => {
-    await writeFile(membersFile, '[{"id":"keep"}]', 'utf8');
+  it('writes nothing when the members already have data', async () => {
+    members = [{ id: 'keep' } as Member];
 
-    await expect(runSeed(options())).rejects.toThrow(/Members file already has data/);
+    await expect(runSeed(options())).rejects.toThrow(/Members already have data/);
 
-    await expect(readFile(disciplinesFile, 'utf8')).rejects.toMatchObject(missing);
-    expect(await readFile(membersFile, 'utf8')).toBe('[{"id":"keep"}]');
+    expect(disciplines).toEqual([]);
+    expect(members).toEqual([{ id: 'keep' }]);
   });
 
-  it('writes nothing when the disciplines file already has data', async () => {
-    const existing = '[{"id":"keep","name":"Judo","teachers":["T"],"leadTeacher":"T","status":"active"}]';
-    await writeFile(disciplinesFile, existing, 'utf8');
+  it('writes nothing when the disciplines already have data', async () => {
+    disciplines = [{ id: 'keep', name: 'Judo', teachers: ['T'], leadTeacher: 'T', status: 'active', trialClassLimit: 1 }];
 
     await expect(runSeed(options())).rejects.toThrow(/Disciplines file already has data/);
 
-    expect(await readFile(disciplinesFile, 'utf8')).toBe(existing);
-    await expect(readFile(membersFile, 'utf8')).rejects.toMatchObject(missing);
+    expect(disciplines.map((d) => d.id)).toEqual(['keep']);
+    expect(members).toEqual([]);
   });
 
   it('writes nothing when a member references a discipline that is not in the seed', async () => {
@@ -63,11 +77,11 @@ describe('runSeed', () => {
 
     await expect(runSeed(options())).rejects.toThrow(/Validation failed/);
 
-    await expect(readFile(disciplinesFile, 'utf8')).rejects.toMatchObject(missing);
-    await expect(readFile(membersFile, 'utf8')).rejects.toMatchObject(missing);
+    expect(disciplines).toEqual([]);
+    expect(members).toEqual([]);
   });
 
-  it('replaces both files when forced', async () => {
+  it('replaces both stores when forced', async () => {
     await runSeed(options());
     await expect(runSeed(options(true))).resolves.toMatchObject({ members: memberEntries.length });
   });

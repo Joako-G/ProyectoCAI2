@@ -1,10 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
+import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import type { DisciplineLookup, DisciplineRef } from '../../src/modules/members/discipline-lookup.js';
-import type { MemberInput } from '../../src/modules/members/member.types.js';
+import type { MemberRepository } from '../../src/modules/members/member.repository.js';
+import type { Member, MemberInput } from '../../src/modules/members/member.types.js';
+import { resetTables, sharedPool } from '../helpers/postgres.js';
 import { noAudit } from '../audit/helpers.js';
 
 export const TODAY = new Date('2026-10-05T15:00:00Z');
@@ -47,15 +46,25 @@ export const minorInput: MemberInput = {
   disciplineIds: [VOLLEY],
 };
 
+/** An empty members table in this test file's PostgreSQL schema, as a new temporary file used to be. */
+export async function createMemberRepository(): Promise<MemberRepository> {
+  const pool = await sharedPool();
+  await resetTables(pool, 'members');
+  return createPgMemberRepository(pool);
+}
+
+/** Puts exactly these members in the repository, whatever it held (the way a test sets up stored data). */
+export async function storeMembers(repository: MemberRepository, members: Member[]): Promise<void> {
+  await repository.mutate(() => ({ members, result: undefined }));
+}
+
 export async function createTestContext(
   now: () => Date = () => TODAY,
   disciplineLookup: DisciplineLookup = fakeDisciplineLookup(),
 ) {
-  const dir = await mkdtemp(join(tmpdir(), 'members-'));
-  const file = join(dir, 'members.json');
-  const repository = createJsonMemberRepository(file);
+  const repository = await createMemberRepository();
   const service = createMemberService({ audit: noAudit, repository, now, disciplineLookup });
-  return { service, repository, file, cleanup: () => rm(dir, { recursive: true, force: true }) };
+  return { service, repository, cleanup: async () => undefined };
 }
 
 export function trackContexts() {

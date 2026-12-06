@@ -49,7 +49,7 @@ export async function buildSeededMembers(
 
 export function assertCanSeedMembers(existing: Member[], force: boolean): void {
   if (existing.length > 0 && !force) {
-    throw new Error(`Members file already has data (${existing.length} members). Use --force to replace it.`);
+    throw new Error(`Members already have data (${existing.length} members). Use --force to replace it.`);
   }
 }
 

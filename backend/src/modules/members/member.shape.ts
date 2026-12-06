@@ -1,0 +1,39 @@
+import { MEMBER_CATEGORIES, type Member } from './member.types.js';
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isWellShaped(value: unknown): value is Member {
+  if (!isRecord(value)) return false;
+  const required = ['id', 'memberNumber', 'firstName', 'lastName', 'dni', 'whatsapp', 'createdAt', 'updatedAt'] as const;
+  if (!required.every((field) => isText(value[field]) && value[field] !== '')) return false;
+  if (!isText(value.birthDate) || !DATE_PATTERN.test(value.birthDate)) return false;
+  if (!isText(value.memberSince) || !DATE_PATTERN.test(value.memberSince)) return false;
+  if (!MEMBER_CATEGORIES.includes(value.category as never)) return false;
+  if (value.status !== 'active' && value.status !== 'inactive') return false;
+  // A member stored before disciplines existed has no list; it reads as unassigned.
+  if (value.disciplineIds !== undefined && !(Array.isArray(value.disciplineIds) && value.disciplineIds.every(isText))) return false;
+  if (value.disciplinesChangedOn !== undefined && !(isText(value.disciplinesChangedOn) && DATE_PATTERN.test(value.disciplinesChangedOn))) return false;
+  if (value.email !== undefined && !isText(value.email)) return false;
+  if (value.guardian !== undefined && !(isRecord(value.guardian) && isText(value.guardian.name) && isText(value.guardian.contact))) return false;
+  const { deactivation } = value;
+  return deactivation === undefined || (isRecord(deactivation) && isText(deactivation.date) && DATE_PATTERN.test(deactivation.date) && isText(deactivation.reason));
+}
+
+/**
+ * Checks what was read from `members.json` before the importer uses it, and gives a member stored before disciplines
+ * existed an empty list. `source` names where the value came from, for the message.
+ */
+export function assertMembers(value: unknown, source: string): Member[] {
+  if (!Array.isArray(value)) throw new Error(`Invalid members ${source}: it must contain a JSON array of members`);
+  const bad = value.findIndex((member) => !isWellShaped(member));
+  if (bad !== -1) throw new Error(`Invalid members ${source}: element ${bad} is not a member`);
+  return (value as Member[]).map((member) => (Array.isArray(member.disciplineIds) ? member : { ...member, disciplineIds: [] }));
+}

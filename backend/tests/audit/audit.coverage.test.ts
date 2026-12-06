@@ -18,7 +18,7 @@ import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { createJsonDisciplineRepository } from '../../src/modules/disciplines/json-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
-import { createJsonMemberRepository } from '../../src/modules/members/json-member.repository.js';
+import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { createJsonMembershipRepository } from '../../src/modules/memberships/json-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
@@ -443,7 +443,7 @@ async function startApp(failingAudit = false) {
   const disciplineService = createDisciplineService({ repository: createJsonDisciplineRepository(join(dir, 'disciplines.json')), audit: auditService, now });
   const membershipService = createMembershipService({ repository: createJsonMembershipRepository(join(dir, 'memberships.json')), now });
   const memberService = createMemberService({
-    repository: createJsonMemberRepository(join(dir, 'members.json')),
+    repository: createPgMemberRepository(db.pool),
     disciplineLookup: disciplineService,
     disciplineHistory: { onDisciplinesChanged: (memberId, disciplineIds, date) => membershipService.syncMember(memberId, disciplineIds, date) },
     audit: auditService,
