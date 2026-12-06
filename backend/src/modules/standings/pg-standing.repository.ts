@@ -28,12 +28,11 @@ const HISTORY_COLUMNS = 'member_id AS "memberId", from_standing AS "from", to_st
 // One lock for the whole snapshot: the daily run and "Actualizar ahora" (and two servers) take turns.
 const APPLY_LOCK = 'standings:apply';
 
+// One query at a time: `client` is a single transaction connection, which must not run queries in parallel.
 async function readAll(client: Queryable): Promise<StandingsData> {
-  const [members, history, run] = await Promise.all([
-    client.query<MemberRow>(`SELECT ${MEMBER_COLUMNS} FROM member_standings`),
-    client.query<HistoryRow>(`SELECT ${HISTORY_COLUMNS} FROM standing_history ORDER BY seq`),
-    client.query<{ evaluatedAt: Date }>('SELECT evaluated_at AS "evaluatedAt" FROM standing_run'),
-  ]);
+  const members = await client.query<MemberRow>(`SELECT ${MEMBER_COLUMNS} FROM member_standings`);
+  const history = await client.query<HistoryRow>(`SELECT ${HISTORY_COLUMNS} FROM standing_history ORDER BY seq`);
+  const run = await client.query<{ evaluatedAt: Date }>('SELECT evaluated_at AS "evaluatedAt" FROM standing_run');
   const entries: Record<string, StoredStanding> = {};
   for (const { memberId, ...entry } of members.rows) entries[memberId] = entry;
   const changes: StandingChange[] = history.rows.map(({ recordedAt, ...row }) => ({ ...row, recordedAt: recordedAt.toISOString() }));
