@@ -4,6 +4,7 @@ import { createActivityPausesImporter } from './activity-pauses.importer.js';
 import { createDeregistrationsImporter } from './deregistrations.importer.js';
 import { createPaymentsImporter } from './payments.importer.js';
 import { createPricingConfigImporter } from './pricing-config.importer.js';
+import { createTrialClassesImporter } from './trial-classes.importer.js';
 
 /**
  * The importers `pnpm import-json` runs, in order (members, memberships and disciplines first once they exist, then
@@ -15,5 +16,6 @@ export const storeImporters: readonly StoreImporter[] = [
   createDeregistrationsImporter(deregistrationsFilePath()),
   createActivityPausesImporter(activityPausesFilePath()),
   // Last of the receipt stores: raises the shared receipt counter over the payments, trial classes and rentals files.
-  createPaymentsImporter({ payments: paymentsFilePath(), trialClasses: trialClassesFilePath(), rentals: rentalsFilePath() }),
+  createPaymentsImporter({ payments: paymentsFilePath(), rentals: rentalsFilePath() }),
+  createTrialClassesImporter(trialClassesFilePath()),
 ];

@@ -20,7 +20,6 @@ const counter = async () => (await db.pool.query<{ last_number: number }>('SELEC
 describe('payments importer', () => {
   const importer = () => createPaymentsImporter({
     payments: join(dir, 'payments.json'),
-    trialClasses: join(dir, 'trial-classes.json'),
     rentals: join(dir, 'rentals.json'),
   });
   const run = (options?: { dryRun?: boolean }) => runImport(db.pool, [importer()], options);
@@ -40,12 +39,11 @@ describe('payments importer', () => {
     expect(await createPgPaymentRepository(db.pool).list()).toEqual([first, second]);
   });
 
-  it('raises the counter to the highest receipt number over payments, trial classes and rentals', async () => {
+  it('raises the counter to the highest receipt number over payments and rentals', async () => {
     await write('payments.json', [payment({ receiptNumber: 4 })]);
-    await write('trial-classes.json', [{ receiptNumber: 11 }, { receiptNumber: 2 }]);
     await write('rentals.json', { spaces: [], tenants: [], agreements: [], charges: [{ receiptNumber: 7 }] });
     await run();
-    expect(await counter()).toBe(11);
+    expect(await counter()).toBe(7);
   });
 
   it('counts the other series even when there are no payments', async () => {
@@ -90,9 +88,9 @@ describe('payments importer', () => {
   });
 
   describe('the other files', () => {
-    it('stops with the file name when a trial classes file is not valid JSON', async () => {
-      await writeFile(join(dir, 'trial-classes.json'), '{ nope');
-      await expect(run()).rejects.toThrow(/trial-classes\.json/);
+    it('stops with the file name when a rentals file is not valid JSON', async () => {
+      await writeFile(join(dir, 'rentals.json'), '{ nope');
+      await expect(run()).rejects.toThrow(/rentals\.json/);
     });
   });
 });

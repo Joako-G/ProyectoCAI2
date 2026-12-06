@@ -27,7 +27,7 @@ import { createPgPaymentRepository } from '../../src/modules/payments/pg-payment
 import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
-import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
 import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
@@ -452,11 +452,11 @@ async function startApp(failingAudit = false) {
   });
   const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
   const paymentRepository = createPgPaymentRepository(db.pool);
-  const trialClassRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
+  const trialClassRepository = createPgTrialClassRepository(db.pool);
   const rentalRepository = createJsonRentalRepository(join(dir, 'rentals.json'));
   const receiptSeries = createCounterReceiptSeries(db.pool);
   const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries, now });
-  const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, receiptSeries, now });
+  const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, now });
   const paymentService = createPaymentService({ activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });

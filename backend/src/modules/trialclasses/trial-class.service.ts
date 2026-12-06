@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
-import { createReceiptSeries, highestReceiptNumberOf, type ReceiptSeries } from '../../shared/receipt-series.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { TrialClassRepository } from './trial-class.repository.js';
 import type { ChargeTrialClassInput, TrialClass, TrialClassDiscipline, TrialClassQuery } from './trial-class.types.js';
@@ -16,11 +15,6 @@ export interface TrialClassServiceDeps {
   repository: TrialClassRepository;
   disciplines: TrialClassDisciplineLookup;
   audit: AuditRecorder;
-  /**
-   * The receipt series shared with member payments. Without it the series holds only the trial classes, which is
-   * right only when nothing else issues receipts; the server always passes the one the payment service uses.
-   */
-  receiptSeries?: ReceiptSeries;
   now?: () => Date;
 }
 
@@ -34,9 +28,7 @@ function sameRequest(stored: TrialClass, input: ChargeTrialClassInput): boolean 
   );
 }
 
-export function createTrialClassService({ repository, disciplines, audit, receiptSeries, now = () => new Date() }: TrialClassServiceDeps) {
-  const series = receiptSeries ?? createReceiptSeries([highestReceiptNumberOf(() => repository.list())]);
-
+export function createTrialClassService({ repository, disciplines, audit, now = () => new Date() }: TrialClassServiceDeps) {
   async function disciplineOf(id: string): Promise<TrialClassDiscipline> {
     try {
       return await disciplines.getById(id);
@@ -62,52 +54,50 @@ export function createTrialClassService({ repository, disciplines, audit, receip
     },
 
     // The price, teacher and date are decided here from the discipline and the clock, never taken from the request.
-    // The limit check and the write are one repository step, and the receipt number is taken while holding the series.
+    // The limit check and the write are one transaction under the person's lock, and the receipt number is taken last.
     async charge(raw: unknown, actorId: string): Promise<TrialClass> {
       const input = parseChargeBody(raw);
       if (typeof actorId !== 'string' || actorId.trim() === '') throw new ValidationError({ actorId: 'Required' });
       const discipline = await disciplineOf(input.disciplineId);
       let created = false as boolean;
 
-      const stored = await series.exclusive(async () => {
-        const floor = await series.highest();
-        return repository.mutate((records) => {
-          // A repeated request returns what it already created and writes nothing. It runs before the discipline and
-          // limit checks, because a replay must still answer after the limit was reached or the discipline closed.
-          const previous = records.find((record) => record.requestId === input.requestId && !record.annulment);
-          if (previous) {
-            if (!sameRequest(previous, input)) throw new ConflictError('Request id was already used for a different trial class');
-            return { trialClasses: records, result: previous };
-          }
-          if (discipline.status !== 'active') throw new ConflictError('The discipline is inactive');
-          if (discipline.trialClassPrice === undefined) throw new ConflictError('The discipline has no trial class price');
-          const taken = records.filter((record) => record.dni === input.dni && record.disciplineId === discipline.id && !record.annulment).length;
-          if (taken >= discipline.trialClassLimit) {
-            throw new ConflictError(`Trial class limit reached: ${discipline.trialClassLimit} per person in this discipline`);
-          }
-          const instant = now();
-          // Annulled records stay in the file, so the maximum never goes back and numbers are never reused.
-          const receiptNumber = Math.max(floor, records.reduce((highest, record) => Math.max(highest, record.receiptNumber), 0)) + 1;
-          const trialClass: TrialClass = {
-            id: randomUUID(),
-            receiptNumber,
-            requestId: input.requestId,
-            dni: input.dni,
-            firstName: input.firstName,
-            lastName: input.lastName,
-            disciplineId: discipline.id,
-            disciplineName: discipline.name,
-            teacherId: discipline.leadTeacherId,
-            teacherName: discipline.leadTeacher,
-            amount: discipline.trialClassPrice,
-            method: input.method,
-            date: toIsoDate(instant),
-            createdBy: actorId,
-            createdAt: instant.toISOString(),
-          };
-          created = true;
-          return { trialClasses: [...records, trialClass], result: trialClass };
-        });
+      const stored = await repository.inTransaction(async (tx) => {
+        created = false;
+        await tx.lockPerson(input.dni, discipline.id);
+        // A repeated request returns what it already created and writes nothing. It runs before the discipline and
+        // limit checks, because a replay must still answer after the limit was reached or the discipline closed.
+        const previous = await tx.findByRequestId(input.requestId);
+        if (previous) {
+          if (!sameRequest(previous, input)) throw new ConflictError('Request id was already used for a different trial class');
+          return previous;
+        }
+        if (discipline.status !== 'active') throw new ConflictError('The discipline is inactive');
+        if (discipline.trialClassPrice === undefined) throw new ConflictError('The discipline has no trial class price');
+        if ((await tx.countLive(input.dni, discipline.id)) >= discipline.trialClassLimit) {
+          throw new ConflictError(`Trial class limit reached: ${discipline.trialClassLimit} per person in this discipline`);
+        }
+        const instant = now();
+        const trialClass: TrialClass = {
+          id: randomUUID(),
+          // Taken last: the counter's row lock is held from here to the commit, so the series stays gap-free.
+          receiptNumber: await tx.nextReceiptNumber(),
+          requestId: input.requestId,
+          dni: input.dni,
+          firstName: input.firstName,
+          lastName: input.lastName,
+          disciplineId: discipline.id,
+          disciplineName: discipline.name,
+          teacherId: discipline.leadTeacherId,
+          teacherName: discipline.leadTeacher,
+          amount: discipline.trialClassPrice,
+          method: input.method,
+          date: toIsoDate(instant),
+          createdBy: actorId,
+          createdAt: instant.toISOString(),
+        };
+        await tx.insert(trialClass);
+        created = true;
+        return trialClass;
       });
 
       // A replayed request wrote nothing, so it leaves no entry either. The audit log never holds the person.
@@ -119,13 +109,11 @@ export function createTrialClassService({ repository, disciplines, audit, receip
     async annul(id: string, reason: unknown, actorId: string): Promise<TrialClass> {
       const text = parseAnnulReason(reason);
       if (typeof actorId !== 'string' || actorId.trim() === '') throw new ValidationError({ actorId: 'Required' });
-      const annulled = await repository.mutate((records) => {
-        const index = records.findIndex((record) => record.id === id);
-        if (index === -1) throw new NotFoundError('Trial class not found');
-        const current = records[index]!;
+      const annulled = await repository.inTransaction(async (tx) => {
+        const current = await tx.lockForAnnulment(id);
+        if (!current) throw new NotFoundError('Trial class not found');
         if (current.annulment) throw new ConflictError('Trial class is already annulled');
-        const result: TrialClass = { ...current, annulment: { reason: text, by: actorId, at: now().toISOString() } };
-        return { trialClasses: records.map((record, position) => (position === index ? result : record)), result };
+        return tx.annul(id, { reason: text, by: actorId, at: now().toISOString() });
       });
       // The reason is free text and stays out of the log.
       await audit.record({ actorId, action: 'annul', entityType: 'trial_class', entityId: annulled.id });

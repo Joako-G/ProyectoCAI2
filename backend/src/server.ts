@@ -10,7 +10,6 @@ import {
   membersFilePath,
   rentalsFilePath,
   standingsFilePath,
-  trialClassesFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -46,7 +45,7 @@ import { startDeregistrationScheduler } from './modules/payments/deregistration.
 import { createPgActivityPauseRepository } from './modules/payments/pg-activity-pause.repository.js';
 import { createPgDeregistrationRepository } from './modules/payments/pg-deregistration.repository.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
-import { createJsonTrialClassRepository } from './modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from './modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
 import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
 import { createJsonRentalRepository } from './modules/rentals/json-rental.repository.js';
@@ -143,10 +142,9 @@ const deregistrationService = createDeregistrationService({
   pricing: pricingConfigService,
   activityPauses: activityPauseRepository,
 });
-// Trial classes are charged to people who need not be members, so they have their own file. They share one receipt series
-// with the payments and the rentals: the counter in PostgreSQL. Payments take their number from it inside their own
-// transaction; the two JSON-backed services reach it through this adapter until they move to PostgreSQL (T5, T6).
-const trialClassRepository = createJsonTrialClassRepository(trialClassesFilePath());
+// Trial classes are charged to people who need not be members, so they have their own table. They share one receipt series
+// with the payments and the rentals: the counter in PostgreSQL, taken inside each charge's transaction.
+const trialClassRepository = createPgTrialClassRepository(pool);
 // Rentals keep the spaces, tenants, agreements and charges together in their own file, and their charges draw from the same series.
 const rentalRepository = createJsonRentalRepository(rentalsFilePath());
 const receiptSeries = createCounterReceiptSeries(pool);
@@ -169,7 +167,6 @@ const trialClassService = createTrialClassService({
   repository: trialClassRepository,
   disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }),
   audit: auditService,
-  receiptSeries,
 });
 // The receipt PDF is rendered on demand from the stored receipt, its member and the discipline names.
 const receiptPdfService = createReceiptPdfService({ payments: paymentService, members: memberService, disciplines: disciplineService });

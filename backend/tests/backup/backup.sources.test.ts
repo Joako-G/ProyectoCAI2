@@ -21,15 +21,17 @@ describe('backupDirectory', () => {
 describe('backupSources', () => {
   const usersFile = resolve('/srv/club/users.json');
 
-  it('no longer copies the payments file: payments live in the PostgreSQL dump', () => {
-    expect(backupSources({}, usersFile).map(({ name }) => name)).not.toContain('payments.json');
+  it('no longer copies the payments or trial classes files: they live in the PostgreSQL dump', () => {
+    const names = backupSources({}, usersFile).map(({ name }) => name);
+    expect(names).not.toContain('payments.json');
+    expect(names).not.toContain('trial-classes.json');
   });
 
   it('names every data file, the users file and the two seed files, and nothing else', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
       'audit.json', 'cashcounts.json', 'disciplines.json', 'disciplines.seed.json', 'expenses.json', 'members.json', 'members.seed.json',
-      'memberships.json', 'rentals.json', 'standings.json', 'trial-classes.json', 'users.json',
+      'memberships.json', 'rentals.json', 'standings.json', 'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
     expect(sources.find(({ name }) => name === 'members.json')?.path).toBe(resolve(__dirname, '../../data/members.json'));
@@ -39,12 +41,6 @@ describe('backupSources', () => {
     const file = resolve('/srv/club/morosos.json');
     expect(backupSources({}, usersFile).find(({ name }) => name === 'standings.json')?.path).toBe(resolve(__dirname, '../../data/standings.json'));
     expect(backupSources({ STANDINGS_FILE: file }, usersFile).find(({ name }) => name === 'standings.json')?.path).toBe(file);
-  });
-
-  it('copies the trial classes file, wherever the operator keeps it', () => {
-    const file = resolve('/srv/club/pruebas.json');
-    expect(backupSources({}, usersFile).find(({ name }) => name === 'trial-classes.json')?.path).toBe(resolve(__dirname, '../../data/trial-classes.json'));
-    expect(backupSources({ TRIAL_CLASSES_FILE: file }, usersFile).find(({ name }) => name === 'trial-classes.json')?.path).toBe(file);
   });
 
   it('copies the rentals file, wherever the operator keeps it', () => {

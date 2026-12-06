@@ -5,7 +5,7 @@ import { createCounterReceiptSeries } from '../../src/database/counter-receipt-s
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
-import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
 import { noAudit } from '../audit/helpers.js';
 import { createTestContext as createPayments } from '../payments/payment.helpers.js';
@@ -25,15 +25,13 @@ export async function createTestContext(options: { audit?: AuditRecorder; now?: 
   const file = join(dir, 'rentals.json');
   const repository = createJsonRentalRepository(file);
   const now = options.now ?? (() => TODAY);
-  const trialRepository = createJsonTrialClassRepository(join(dir, 'trial-classes.json'));
   // Rentals, trial classes and payments take their numbers from the one shared counter.
   const payments = await createPayments({ now });
   const receiptSeries = createCounterReceiptSeries(payments.pool);
   const trialClasses = createTrialClassService({
-    repository: trialRepository,
+    repository: createPgTrialClassRepository(payments.pool),
     disciplines: { getById: async () => ({ ...basket }) },
     audit: noAudit,
-    receiptSeries,
     now,
   });
   const audit = options.audit ?? noAudit;

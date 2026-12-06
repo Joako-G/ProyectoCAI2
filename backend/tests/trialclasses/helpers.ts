@@ -1,10 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createCounterReceiptSeries } from '../../src/database/counter-receipt-series.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
-import { createJsonTrialClassRepository } from '../../src/modules/trialclasses/json-trial-class.repository.js';
+import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
 import type { TrialClassDiscipline } from '../../src/modules/trialclasses/trial-class.types.js';
 import { noAudit } from '../audit/helpers.js';
@@ -26,16 +22,15 @@ export const basket: TrialClassDiscipline = {
 
 export const validBody = { dni: '30123456', firstName: 'Nora', lastName: 'Díaz', disciplineId: 'basket', method: 'cash', requestId: 'request-0001' };
 
-/** The real trial class service over temporary files, a fixed clock, and the series shared with a real payment service. */
+/**
+ * The real trial class service over PostgreSQL (the schema of the payments test context, which it shares so both take
+ * receipt numbers from the same counter, as server.ts wires them) and a fixed clock.
+ */
 export async function createTestContext(options: { disciplines?: TrialClassDiscipline[]; audit?: AuditRecorder; now?: () => Date } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'trial-classes-'));
-  const file = join(dir, 'trial-classes.json');
-  const repository = createJsonTrialClassRepository(file);
   const disciplines = options.disciplines ?? [{ ...basket }];
   const now = options.now ?? (() => TODAY);
-  // Trial classes take their numbers from the shared counter, the one payments use, as server.ts wires them.
   const payments = await createPayments({ now });
-  const receiptSeries = createCounterReceiptSeries(payments.pool);
+  const repository = createPgTrialClassRepository(payments.pool);
   const service = createTrialClassService({
     repository,
     disciplines: {
@@ -46,19 +41,15 @@ export async function createTestContext(options: { disciplines?: TrialClassDisci
       },
     },
     audit: options.audit ?? noAudit,
-    receiptSeries,
     now,
   });
   return {
     service,
     repository,
     payments,
-    receiptSeries,
     disciplines,
-    file,
     cleanup: async () => {
       await payments.cleanup();
-      await rm(dir, { recursive: true, force: true });
     },
   };
 }
