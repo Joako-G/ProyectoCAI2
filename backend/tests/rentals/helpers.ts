@@ -1,9 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createCounterReceiptSeries } from '../../src/database/counter-receipt-series.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
-import { createJsonRentalRepository } from '../../src/modules/rentals/json-rental.repository.js';
+import { createPgRentalRepository } from '../../src/modules/rentals/pg-rental.repository.js';
 import { createRentalService } from '../../src/modules/rentals/rental.service.js';
 import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from '../../src/modules/trialclasses/trial-class.service.js';
@@ -17,17 +13,14 @@ export const ACTOR = 'user-secretary';
 export const HEAD = 'user-head';
 
 /**
- * The real rental service over temporary files and a fixed clock, sharing one receipt series with a real payment service
- * and a real trial class service, as server.ts wires them. A space, a tenant and an agreement of 50.000 are already there.
+ * The real rental service over PostgreSQL (the schema of the payments test context, so all three take receipt numbers from
+ * the same counter, as server.ts wires them) and a fixed clock. A space, a tenant and an agreement of 50.000 are already there.
  */
 export async function createTestContext(options: { audit?: AuditRecorder; now?: () => Date } = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'rentals-'));
-  const file = join(dir, 'rentals.json');
-  const repository = createJsonRentalRepository(file);
   const now = options.now ?? (() => TODAY);
   // Rentals, trial classes and payments take their numbers from the one shared counter.
   const payments = await createPayments({ now });
-  const receiptSeries = createCounterReceiptSeries(payments.pool);
+  const repository = createPgRentalRepository(payments.pool);
   const trialClasses = createTrialClassService({
     repository: createPgTrialClassRepository(payments.pool),
     disciplines: { getById: async () => ({ ...basket }) },
@@ -35,7 +28,7 @@ export async function createTestContext(options: { audit?: AuditRecorder; now?: 
     now,
   });
   const audit = options.audit ?? noAudit;
-  const service = createRentalService({ repository, audit, receiptSeries, now });
+  const service = createRentalService({ repository, audit, now });
 
   /** A catalog with one space, one tenant and an agreement between them. */
   async function seed() {
@@ -50,12 +43,9 @@ export async function createTestContext(options: { audit?: AuditRecorder; now?: 
     repository,
     payments,
     trialClasses,
-    receiptSeries,
-    file,
     seed,
     cleanup: async () => {
       await payments.cleanup();
-      await rm(dir, { recursive: true, force: true });
     },
   };
 }

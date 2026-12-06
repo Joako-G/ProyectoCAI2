@@ -4,6 +4,7 @@ import { createActivityPausesImporter } from './activity-pauses.importer.js';
 import { createDeregistrationsImporter } from './deregistrations.importer.js';
 import { createPaymentsImporter } from './payments.importer.js';
 import { createPricingConfigImporter } from './pricing-config.importer.js';
+import { createRentalsImporter } from './rentals.importer.js';
 import { createTrialClassesImporter } from './trial-classes.importer.js';
 
 /**
@@ -15,7 +16,8 @@ export const storeImporters: readonly StoreImporter[] = [
   createPricingConfigImporter(pricingConfigFilePath()),
   createDeregistrationsImporter(deregistrationsFilePath()),
   createActivityPausesImporter(activityPausesFilePath()),
-  // Last of the receipt stores: raises the shared receipt counter over the payments, trial classes and rentals files.
-  createPaymentsImporter({ payments: paymentsFilePath(), rentals: rentalsFilePath() }),
+  // The three receipt stores each raise the shared receipt counter over their own file, so it ends at the highest of the three.
+  createPaymentsImporter({ payments: paymentsFilePath() }),
   createTrialClassesImporter(trialClassesFilePath()),
+  createRentalsImporter(rentalsFilePath()),
 ];

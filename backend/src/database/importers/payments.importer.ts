@@ -5,26 +5,14 @@ import { receiptCounter } from '../receipt-counter.js';
 
 export interface PaymentsImporterFiles {
   payments: string;
-  /** Read only for its charges' receipt numbers, until rentals have their own importer (T6). */
-  rentals: string;
-}
-
-// Payments, trial classes and rentals share one receipt series, so the counter must continue after the highest number
-// any of the three files already holds (each importer raises it over its own file). Anything that is not a receipt number is ignored: those files are checked by
-// their own importers.
-function highestReceiptNumber(records: unknown): number {
-  if (!Array.isArray(records)) return 0;
-  return records.reduce<number>((highest, record) => {
-    const number = (record as { receiptNumber?: unknown } | null)?.receiptNumber;
-    return Number.isSafeInteger(number) && (number as number) > highest ? (number as number) : highest;
-  }, 0);
 }
 
 /**
  * Imports `payments.json` in file order, keeping every id, receipt number, request id and annulment. Idempotent: a
  * payment whose id is already there is skipped. A different payment that reuses a receipt number or a live request id
  * is a real conflict and stops the whole import, so no payment is silently dropped. Then the shared receipt counter is
- * raised to the highest number over payments and rentals (it never goes down); the trial classes importer raises it over its own file.
+ * raised to the highest number in the file (it never goes down). Trial classes and rentals share the counter and raise
+ * it over their own files in their importers, so after a full import it holds the highest number of the three.
  */
 export function createPaymentsImporter(files: PaymentsImporterFiles): StoreImporter {
   return {
@@ -56,9 +44,7 @@ export function createPaymentsImporter(files: PaymentsImporterFiles): StoreImpor
         inserted += result.rowCount ?? 0;
       }
 
-      const rentals = await readJsonFileIfPresent(files.rentals);
-      const rentalCharges = (rentals as { charges?: unknown } | undefined)?.charges;
-      const highest = Math.max(highestReceiptNumber(payments), highestReceiptNumber(rentalCharges));
+      const highest = payments.reduce((top, payment) => Math.max(top, payment.receiptNumber), 0);
       if (highest > 0) await receiptCounter.ensureAtLeast(client, highest);
       return { read: payments.length, inserted, skipped: payments.length - inserted };
     },

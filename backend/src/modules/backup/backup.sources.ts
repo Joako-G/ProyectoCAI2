@@ -8,7 +8,6 @@ import {
   membershipsFilePath,
   membersFilePath,
   standingsFilePath,
-  rentalsFilePath,
 } from '../../config/paths.js';
 import { defaultUsersFilePath } from '../users/user.repository.js';
 import type { BackupSource } from './backup.types.js';
@@ -23,7 +22,6 @@ export function backupSources(env: NodeJS.ProcessEnv = process.env, usersFile: s
     { name: 'members.json', path: membersFilePath(env) },
     { name: 'disciplines.json', path: disciplinesFilePath(env) },
     { name: 'memberships.json', path: membershipsFilePath(env) },
-    { name: 'rentals.json', path: rentalsFilePath(env) },
     { name: 'standings.json', path: standingsFilePath(env) },
     { name: 'audit.json', path: auditFilePath(env) },
     { name: 'cashcounts.json', path: cashCountsFilePath(env) },

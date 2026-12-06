@@ -149,7 +149,7 @@ Decided 2026-11-30 by the project owners (user, all ten proposed rules); feature
 
 | Topic | Rule |
 | --- | --- |
-| Store | `backend/data/rentals.json` (`RENTALS_FILE`, part of the backup): `{ spaces, tenants, agreements, charges }` in one file, so a charge and the catalog it reads are written together. A malformed file is refused and never overwritten. |
+| Store | PostgreSQL tables `rental_spaces`, `rental_tenants`, `rental_agreements` and `rental_charges` (migration 105; the old `backend/data/rentals.json` is only read once by `import-json`). The one-active-agreement, unique-space-name and one-charge-per-month rules are database constraints. |
 | Endpoints | All under `/api/rentals`, behind `payments:read`. Catalogs: `GET`, `POST` (201), `PUT /:id`, `POST /:id/deactivate` and `/:id/reactivate` on `/spaces`, `/tenants` and `/agreements`; the writes need the new capability `rentals:manage` (head secretary only). Charges: `GET /charges?tenantId=&spaceId=&period=` (newest first), `GET /charges/:id`, `GET /charges/:id/receipt.pdf`, `POST /charges` (`payments:collect`, 201; a repeated `requestId` with the same body returns the same record, another body is 409) and `POST /charges/:id/annul` `{ reason }` (`payments:annul`, head secretary). |
 | Charge body | `{ tenantId, spaceId, period: 'YYYY-MM', amount?, method, transferReference?, transferDate?, requestId }`. `period` is the rented month, from 12 months back to 3 ahead of the club month. `amount` defaults to the active agreement's monthly amount and can be corrected; without an agreement it is required. `transferReference` (at most 100 characters) and `transferDate` (a real date, not in the future) are only allowed with method `transfer`. The tenant and the space must be active. |
 
@@ -161,7 +161,7 @@ The ten rules:
 4. No rent debt: only the charge is recorded and nothing is owed.
 5. One receipt per tenant, space and month (a second non-annulled charge is 409); two months are two receipts.
 6. The same four payment methods as member payments.
-7. The receipt number comes from the series shared with member payments and trial classes (in-process lock, one backend process); PDF "Comprobante de alquiler".
+7. The receipt number comes from the receipt counter shared with member payments and trial classes (PostgreSQL, taken inside the charge's transaction); PDF "Comprobante de alquiler".
 8. Annulment by the head secretary only, with a reason; never deleted, and an annulled charge frees the month.
 9. Cobros gets an "Alquileres" tab for transfers: method fixed to transfer, optional bank reference and transfer date. No automatic matching.
 10. Rentals appear in the revenue report and the Arqueo as concept `rental` ("Alquileres"), on the day they were charged; a transfer does not change the expected cash, cash does; they never enter the teacher settlement.

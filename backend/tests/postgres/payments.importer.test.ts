@@ -20,7 +20,6 @@ const counter = async () => (await db.pool.query<{ last_number: number }>('SELEC
 describe('payments importer', () => {
   const importer = () => createPaymentsImporter({
     payments: join(dir, 'payments.json'),
-    rentals: join(dir, 'rentals.json'),
   });
   const run = (options?: { dryRun?: boolean }) => runImport(db.pool, [importer()], options);
   const write = (name: string, value: unknown) => writeFile(join(dir, name), JSON.stringify(value));
@@ -39,17 +38,10 @@ describe('payments importer', () => {
     expect(await createPgPaymentRepository(db.pool).list()).toEqual([first, second]);
   });
 
-  it('raises the counter to the highest receipt number over payments and rentals', async () => {
-    await write('payments.json', [payment({ receiptNumber: 4 })]);
-    await write('rentals.json', { spaces: [], tenants: [], agreements: [], charges: [{ receiptNumber: 7 }] });
+  it('raises the counter to the highest receipt number of its file', async () => {
+    await write('payments.json', [payment({ receiptNumber: 4 }), payment({ id: 'pay-b', receiptNumber: 9 })]);
     await run();
-    expect(await counter()).toBe(7);
-  });
-
-  it('counts the other series even when there are no payments', async () => {
-    await write('rentals.json', { charges: [{ receiptNumber: 6 }] });
-    await run();
-    expect(await counter()).toBe(6);
+    expect(await counter()).toBe(9);
   });
 
   it('never lowers a counter that is already higher', async () => {
@@ -85,12 +77,5 @@ describe('payments importer', () => {
     expect(await run({ dryRun: true })).toEqual([{ store: 'payments', read: 1, inserted: 1, skipped: 0 }]);
     expect(await createPgPaymentRepository(db.pool).list()).toEqual([]);
     expect(await counter()).toBe(0);
-  });
-
-  describe('the other files', () => {
-    it('stops with the file name when a rentals file is not valid JSON', async () => {
-      await writeFile(join(dir, 'rentals.json'), '{ nope');
-      await expect(run()).rejects.toThrow(/rentals\.json/);
-    });
   });
 });

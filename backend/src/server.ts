@@ -8,7 +8,6 @@ import {
   expensesFilePath,
   membershipsFilePath,
   membersFilePath,
-  rentalsFilePath,
   standingsFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
@@ -48,11 +47,10 @@ import { createPaymentService } from './modules/payments/payment.service.js';
 import { createPgTrialClassRepository } from './modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
 import type { TrialClassSource } from './modules/trialclasses/trial-class.types.js';
-import { createJsonRentalRepository } from './modules/rentals/json-rental.repository.js';
+import { createPgRentalRepository } from './modules/rentals/pg-rental.repository.js';
 import { createRentalService } from './modules/rentals/rental.service.js';
 import type { RentalSource } from './modules/rentals/rental.types.js';
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
-import { createCounterReceiptSeries } from './database/counter-receipt-series.js';
 import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createJsonDisciplineRepository } from './modules/disciplines/json-discipline.repository.js';
@@ -145,12 +143,11 @@ const deregistrationService = createDeregistrationService({
 // Trial classes are charged to people who need not be members, so they have their own table. They share one receipt series
 // with the payments and the rentals: the counter in PostgreSQL, taken inside each charge's transaction.
 const trialClassRepository = createPgTrialClassRepository(pool);
-// Rentals keep the spaces, tenants, agreements and charges together in their own file, and their charges draw from the same series.
-const rentalRepository = createJsonRentalRepository(rentalsFilePath());
-const receiptSeries = createCounterReceiptSeries(pool);
-const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, receiptSeries });
+// Rentals keep the spaces, tenants, agreements and charges in their own tables, and their charges draw from the same series.
+const rentalRepository = createPgRentalRepository(pool);
+const rentalService = createRentalService({ repository: rentalRepository, audit: auditService });
 // What the revenue report reads to count rentals as income.
-const rentalSource: RentalSource = { list: async () => (await rentalRepository.read()).charges };
+const rentalSource: RentalSource = { list: () => rentalRepository.listCharges() };
 // What the revenue report reads to count trial classes as income.
 const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
