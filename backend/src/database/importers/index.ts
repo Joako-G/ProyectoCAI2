@@ -1,6 +1,7 @@
-import { activityPausesFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, expensesFilePath, membersFilePath, membershipsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../config/paths.js';
+import { activityPausesFilePath, auditFilePath, cashCountsFilePath, deregistrationsFilePath, disciplinesFilePath, expensesFilePath, membersFilePath, membershipsFilePath, paymentsFilePath, pricingConfigFilePath, rentalsFilePath, standingsFilePath, trialClassesFilePath } from '../../config/paths.js';
 import type { StoreImporter } from '../importer.js';
 import { createActivityPausesImporter } from './activity-pauses.importer.js';
+import { createAuditImporter } from './audit.importer.js';
 import { createCashCountsImporter } from './cashcounts.importer.js';
 import { createDeregistrationsImporter } from './deregistrations.importer.js';
 import { createDisciplinesImporter } from './disciplines.importer.js';
@@ -33,4 +34,6 @@ export const storeImporters: readonly StoreImporter[] = [
   // The standings carry the history of changes, which cannot be regenerated; the cash counts are append-only closes.
   createStandingsImporter(standingsFilePath()),
   createCashCountsImporter(cashCountsFilePath()),
+  // The audit log names records of every other store, but by id only (no foreign keys), so it can go last.
+  createAuditImporter(auditFilePath()),
 ];

@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLabelSources } from '../../src/modules/audit/audit.labels.js';
 import type { AuditEntityType } from '../../src/modules/audit/audit.types.js';
@@ -157,11 +156,11 @@ describe('audit labels', () => {
   });
 
   it('adds the label at read time only: the stored entry keeps the id and holds no label or personal data', async () => {
-    const { service, file } = await setup(sources());
+    const { service, storedText } = await setup(sources());
     await service.record({ actorId: HEAD_ACTOR.id, action: 'update', entityType: 'member', entityId: 'ea722372-1111-4222-8333-444455556666', changedFields: ['category'] });
     expect((await service.list())[0]!.entityLabel).toBe('Socio 0007');
-    const stored = await readFile(file, 'utf8');
-    expect(JSON.parse(stored)[0]).not.toHaveProperty('entityLabel');
+    const stored = await storedText();
+    expect(JSON.parse(stored)[0]).not.toHaveProperty('entity_label');
     for (const forbidden of ['0007', 'Carla', 'Prueba', '30111222']) expect(stored).not.toContain(forbidden);
     expect(stored).toContain('ea722372-1111-4222-8333-444455556666');
   });

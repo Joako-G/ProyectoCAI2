@@ -1,6 +1,6 @@
 # Database (PostgreSQL with pgvector)
 
-PostgreSQL holds face recognition (`face_profiles`), the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name) and the receipt counter (`receipt_counter`, not used by any module yet). Every other module still uses JSON files while it waits for its migration (`postgres-migration-plan.md`). The database is **required**: without `DATABASE_URL` the server refuses to start and prints one line saying how to set it.
+PostgreSQL holds face recognition (`face_profiles`), the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name) and the receipt counter (`receipt_counter`, not used by any module yet). Every module's data now lives here too (`postgres-migration-plan.md`); only the users file and the seed files stay JSON. The database is **required**: without `DATABASE_URL` the server refuses to start and prints one line saying how to set it.
 
 Requires Docker Desktop (Docker Compose v2).
 

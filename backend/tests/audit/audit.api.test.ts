@@ -1,4 +1,3 @@
-import { writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -154,8 +153,8 @@ describe('audit API', () => {
     expect(await context.service.list()).toEqual([]);
   });
 
-  it('answers 500 when the audit file is corrupt instead of returning a partial log', async () => {
-    await writeFile(context.file, '{nope');
+  it('answers 500 when a stored entry is corrupt instead of returning a partial log', async () => {
+    await context.corrupt();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const response = await send('GET', '/api/audit', 'head_secretary');
     expect(response.status).toBe(500);

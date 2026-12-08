@@ -24,7 +24,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 | `cashcounts.json` | Manu | Unique business date. |
 | `members.json`, `memberships.json`, `disciplines.json` | Joaquín | Done (see "Members, memberships and disciplines" below). Read by Manu's modules through services. |
 | `expenses.json` | Joaquín | Done (see "Expenses" below). |
-| `audit.json` | Joaquín | Append-only. |
+| `audit.json` | Joaquín | Done (see "Audit log" below). |
 | `users.json` (not a JSON store), sessions (in memory) | Out of scope | See the decisions below. |
 
 ## Decisions to agree first (recommendation in each row)
@@ -99,7 +99,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 
 ## Members, memberships and disciplines (done, 2026-12-06)
 
-Joaquín moved these three before the consent (RNF-09) and the historical import (RF-28), so both are built on PostgreSQL. `audit.json` is still JSON; the expenses followed (below).
+Joaquín moved these three before the consent (RNF-09) and the historical import (RF-28), so both are built on PostgreSQL. The expenses and the audit log followed (below).
 
 - **Port kept**: the three services keep `mutate(change)`. The PostgreSQL repository runs it in one transaction under a per-table advisory lock (`lockTable`), reads the rows, runs the pure change and writes back only the rows that changed or disappeared (`database/collection-changes.ts`). The change functions, and their tests, did not move. It reads the whole table per change, which is fine for a club of a few hundred members; if a table grows past that, move that service to intent methods like payments.
 - **Members** (`200_create_members.sql`): `dni` and `member_number` are `UNIQUE`, the category and status have CHECKs, `discipline_ids` is `text[]` (order kept), `guardian` and `deactivation` are JSONB, club dates are `date` read back as text. A member stored before disciplines existed is imported with an empty list.
@@ -112,7 +112,11 @@ Joaquín moved these three before the consent (RNF-09) and the historical import
 
 ## Expenses (done, 2026-12-07)
 
-Migration `203_create_expenses.sql`: an append-only table (`seq` keeps the stored order), the amount as `bigint > 0`, the category checked against the provisional list in `expense.types.ts` (changing that list needs a new migration). `createPgExpenseRepository` keeps the `list`/`add` port, so the service and its tests did not change. `expenses.importer.ts` runs after the memberships importer and checks the file with `expense.shape.ts`; `expenses.json` left the backup list. The consent (RNF-09) takes migration `204`.
+Migration `203_create_expenses.sql`: an append-only table (`seq` keeps the stored order), the amount as `bigint > 0`, the category checked against the provisional list in `expense.types.ts` (changing that list needs a new migration). `createPgExpenseRepository` keeps the `list`/`add` port, so the service and its tests did not change. `expenses.importer.ts` runs after the memberships importer and checks the file with `expense.shape.ts`; `expenses.json` left the backup list. The consent (RNF-09) takes the next free number.
+
+## Audit log (done, 2026-12-07)
+
+Migration `204_create_audit_entries.sql`: an append-only `audit_entries` table read in `seq` order, the actor snapshot as three columns and the changed fields as `text[]`. The action and the entity type are not CHECKed in SQL, because both lists grow with the modules; `audit.shape.ts` refuses to read an entry outside them, so the screen never shows a partial log. `createPgAuditRepository` keeps the `append`/`list` port. `audit.importer.ts` runs last; `audit.json` left the backup list, which now holds only the users file and the seeds. The consent (RNF-09) takes migration `205`.
 
 ## Risks
 

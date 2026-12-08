@@ -1,6 +1,5 @@
 import { createApp } from './app.js';
 import {
-  auditFilePath,
   backupDirectory,
   COMPOSE_FILE,
 } from './config/paths.js';
@@ -26,7 +25,7 @@ import { startBackupScheduler } from './modules/backup/backup.scheduler.js';
 import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
-import { createJsonAuditRepository } from './modules/audit/json-audit.repository.js';
+import { createPgAuditRepository } from './modules/audit/pg-audit.repository.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
 import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
@@ -93,7 +92,7 @@ const auditLabels: AuditLabelSources = {
   expenses: async () => expenseRepository.list(),
 };
 const auditService = createAuditService({
-  repository: createJsonAuditRepository(auditFilePath()),
+  repository: createPgAuditRepository(pool),
   actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
   labels: auditLabels,
 });
