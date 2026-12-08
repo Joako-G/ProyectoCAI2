@@ -12,7 +12,7 @@ import { createBackupService } from '../../src/modules/backup/backup.service.js'
 import { createJsonAuditRepository } from '../../src/modules/audit/json-audit.repository.js';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
 import { createExpenseService } from '../../src/modules/expenses/expense.service.js';
-import { createJsonExpenseRepository } from '../../src/modules/expenses/json-expense.repository.js';
+import { createPgExpenseRepository } from '../../src/modules/expenses/pg-expense.repository.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
@@ -459,7 +459,7 @@ async function startApp(failingAudit = false) {
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createPgCashCountRepository(db.pool), revenue: reportService, audit: auditService, now });
-  const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });
+  const expenseService = createExpenseService({ repository: createPgExpenseRepository(db.pool), audit: auditService, now });
   // One real source file; the clock is fixed, so a second copy in the same second is refused.
   await writeFile(join(dir, 'sample.json'), '[]');
   // A configured destination must exist before a copy.

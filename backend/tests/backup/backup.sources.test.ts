@@ -31,12 +31,13 @@ describe('backupSources', () => {
     expect(names).not.toContain('disciplines.json');
     expect(names).not.toContain('standings.json');
     expect(names).not.toContain('cashcounts.json');
+    expect(names).not.toContain('expenses.json');
   });
 
   it('names every data file, the users file and the two seed files, and nothing else', () => {
     const sources = backupSources({}, usersFile);
     expect(sources.map(({ name }) => name).sort()).toEqual([
-      'audit.json', 'disciplines.seed.json', 'expenses.json', 'members.seed.json',
+      'audit.json', 'disciplines.seed.json', 'members.seed.json',
       'users.json',
     ]);
     expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);

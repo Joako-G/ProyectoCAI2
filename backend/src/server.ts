@@ -3,7 +3,6 @@ import {
   auditFilePath,
   backupDirectory,
   COMPOSE_FILE,
-  expensesFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -11,7 +10,7 @@ import { createPool } from './database/pool.js';
 import { prepareDatabase } from './database/startup.js';
 import { createFaceEnrollmentService } from './modules/faces/face-enrollment.service.js';
 import { createExpenseService } from './modules/expenses/expense.service.js';
-import { createJsonExpenseRepository } from './modules/expenses/json-expense.repository.js';
+import { createPgExpenseRepository } from './modules/expenses/pg-expense.repository.js';
 import { createFaceService } from './modules/faces/face.service.js';
 import { createPgFaceRepository } from './modules/faces/pg-face.repository.js';
 import { createEntriesService } from './modules/access/access.entries.js';
@@ -187,7 +186,7 @@ const cashCountService = createCashCountService({
   revenue: reportService,
   audit: auditService,
 });
-const expenseService = createExpenseService({ repository: createJsonExpenseRepository(expensesFilePath()), audit: auditService });
+const expenseService = createExpenseService({ repository: createPgExpenseRepository(pool), audit: auditService });
 // Debt notices read the four sources once per request and prepare wa.me links; a Business API sender can replace the sender later.
 // The mailbox is optional: without SMTP_HOST and MAIL_FROM the welcome simply offers no email. Values are never logged.
 const mail = mailConfig();
