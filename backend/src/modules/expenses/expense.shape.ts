@@ -1,5 +1,3 @@
-import { createJsonStore } from '../../database/json-store.js';
-import type { ExpenseRepository } from './expense.repository.js';
 import { isRealDate } from './expense.validation.js';
 import { EXPENSE_CATEGORIES, type Expense } from './expense.types.js';
 
@@ -20,21 +18,16 @@ function isWellShaped(value: unknown): value is Expense {
   );
 }
 
-export function createJsonExpenseRepository(filePath: string): ExpenseRepository {
-  const store = createJsonStore<Expense[]>(filePath, []);
+/** Checks one expense read from the database before anyone uses it. `source` names where it came from, for the message. */
+export function assertExpense(value: unknown, source: string): Expense {
+  if (!isWellShaped(value)) throw new Error(`Invalid expenses ${source}: a stored expense has the wrong shape`);
+  return value;
+}
 
-  // A parsed-but-wrong shape must never reach a write: saving it back would destroy the file.
-  function assertExpenses(value: unknown): Expense[] {
-    if (!Array.isArray(value) || !value.every(isWellShaped)) {
-      throw new Error(`Invalid expenses file ${filePath}: it must contain a JSON array of expenses`);
-    }
-    return value;
+/** Checks what was read from `expenses.json` (the importer): a parsed-but-wrong shape must never reach the database. */
+export function assertExpenses(value: unknown, source: string): Expense[] {
+  if (!Array.isArray(value) || !value.every(isWellShaped)) {
+    throw new Error(`Invalid expenses ${source}: it must contain a JSON array of expenses`);
   }
-
-  return {
-    list: async () => assertExpenses(await store.read()),
-    async add(expense) {
-      await store.update((current) => [...assertExpenses(current), expense]);
-    },
-  };
+  return value;
 }

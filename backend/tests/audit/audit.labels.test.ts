@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLabelSources } from '../../src/modules/audit/audit.labels.js';
 import type { AuditEntityType } from '../../src/modules/audit/audit.types.js';
@@ -26,6 +25,8 @@ const sources = () => ({
     agreements: [{ id: 'agree-0000-1111', tenantId: 'tenant-0000-1111', spaceId: 'space-0000-1111', monthlyAmount: 50000 }],
     charges: [{ id: 'rent-0000-1111', receiptNumber: 12, transferReference: 'Op 98765' }],
   })),
+  // An expense description is free text that may name a person, so it must never reach a label.
+  expenses: vi.fn(async () => [{ id: 'exp-0000-1111', date: '2026-10-05', category: 'salaries' as const, description: 'Sueldo de Juan Pérez', amount: 50000 }]),
 }) satisfies AuditLabelSources;
 
 async function setup(labels?: AuditLabelSources) {
@@ -81,6 +82,18 @@ describe('audit labels', () => {
     const { rentals: _omitted, ...without } = sources();
     const { service } = await setup(without);
     expect(await labelOf(service, 'rental', 'rent-0000-1111')).toBe('Alquiler rent-000…');
+  });
+
+  it('shows an expense by its category, as the expenses screen names it, and its date, never its description or amount', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'expense', 'exp-0000-1111')).toBe('Gasto Sueldos del 05/10/2026');
+    expect(await labelOf(service, 'expense', 'unknown-exp-1234')).toBe('Gasto unknown-…');
+  });
+
+  it('falls back for an expense when no expenses source is given', async () => {
+    const { expenses: _omitted, ...without } = sources();
+    const { service } = await setup(without);
+    expect(await labelOf(service, 'expense', 'exp-0000-1111')).toBe('Gasto exp-0000…');
   });
 
   it('falls back for a trial class when no trial class source is given', async () => {
@@ -143,11 +156,11 @@ describe('audit labels', () => {
   });
 
   it('adds the label at read time only: the stored entry keeps the id and holds no label or personal data', async () => {
-    const { service, file } = await setup(sources());
+    const { service, storedText } = await setup(sources());
     await service.record({ actorId: HEAD_ACTOR.id, action: 'update', entityType: 'member', entityId: 'ea722372-1111-4222-8333-444455556666', changedFields: ['category'] });
     expect((await service.list())[0]!.entityLabel).toBe('Socio 0007');
-    const stored = await readFile(file, 'utf8');
-    expect(JSON.parse(stored)[0]).not.toHaveProperty('entityLabel');
+    const stored = await storedText();
+    expect(JSON.parse(stored)[0]).not.toHaveProperty('entity_label');
     for (const forbidden of ['0007', 'Carla', 'Prueba', '30111222']) expect(stored).not.toContain(forbidden);
     expect(stored).toContain('ea722372-1111-4222-8333-444455556666');
   });

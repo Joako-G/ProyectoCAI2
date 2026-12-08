@@ -1,9 +1,7 @@
 import { createApp } from './app.js';
 import {
-  auditFilePath,
   backupDirectory,
   COMPOSE_FILE,
-  expensesFilePath,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { runMigrations } from './database/migrate.js';
@@ -11,7 +9,7 @@ import { createPool } from './database/pool.js';
 import { prepareDatabase } from './database/startup.js';
 import { createFaceEnrollmentService } from './modules/faces/face-enrollment.service.js';
 import { createExpenseService } from './modules/expenses/expense.service.js';
-import { createJsonExpenseRepository } from './modules/expenses/json-expense.repository.js';
+import { createPgExpenseRepository } from './modules/expenses/pg-expense.repository.js';
 import { createFaceService } from './modules/faces/face.service.js';
 import { createPgFaceRepository } from './modules/faces/pg-face.repository.js';
 import { createEntriesService } from './modules/access/access.entries.js';
@@ -27,7 +25,7 @@ import { startBackupScheduler } from './modules/backup/backup.scheduler.js';
 import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
-import { createJsonAuditRepository } from './modules/audit/json-audit.repository.js';
+import { createPgAuditRepository } from './modules/audit/pg-audit.repository.js';
 import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
 import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
@@ -91,9 +89,10 @@ const auditLabels: AuditLabelSources = {
   cashCounts: async () => cashCountRepository.list(),
   trialClasses: async () => trialClassRepository.list(),
   rentals: async () => rentalRepository.read(),
+  expenses: async () => expenseRepository.list(),
 };
 const auditService = createAuditService({
-  repository: createJsonAuditRepository(auditFilePath()),
+  repository: createPgAuditRepository(pool),
   actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
   labels: auditLabels,
 });
@@ -187,7 +186,8 @@ const cashCountService = createCashCountService({
   revenue: reportService,
   audit: auditService,
 });
-const expenseService = createExpenseService({ repository: createJsonExpenseRepository(expensesFilePath()), audit: auditService });
+const expenseRepository = createPgExpenseRepository(pool);
+const expenseService = createExpenseService({ repository: expenseRepository, audit: auditService });
 // Debt notices read the four sources once per request and prepare wa.me links; a Business API sender can replace the sender later.
 // The mailbox is optional: without SMTP_HOST and MAIL_FROM the welcome simply offers no email. Values are never logged.
 const mail = mailConfig();

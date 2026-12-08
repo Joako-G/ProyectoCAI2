@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -9,10 +9,10 @@ import type { AuditRepository } from '../../src/modules/audit/audit.repository.j
 import { createAuditService } from '../../src/modules/audit/audit.service.js';
 import type { AuditEntry } from '../../src/modules/audit/audit.types.js';
 import { createBackupService } from '../../src/modules/backup/backup.service.js';
-import { createJsonAuditRepository } from '../../src/modules/audit/json-audit.repository.js';
+import { createPgAuditRepository } from '../../src/modules/audit/pg-audit.repository.js';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
 import { createExpenseService } from '../../src/modules/expenses/expense.service.js';
-import { createJsonExpenseRepository } from '../../src/modules/expenses/json-expense.repository.js';
+import { createPgExpenseRepository } from '../../src/modules/expenses/pg-expense.repository.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
@@ -41,6 +41,7 @@ import { createUsersFile, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
 import { usePostgres } from '../helpers/postgres.js';
+import { storedAuditText } from './helpers.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
 // The pricing configuration and the activity pauses live in PostgreSQL; the rest of the application still runs over temporary JSON files.
@@ -433,10 +434,9 @@ async function startApp(failingAudit = false) {
   cleanups.push(users.cleanup, () => rm(dir, { recursive: true, force: true }));
   const now = () => TODAY;
   const userRepository = new UserRepository(users.storePath);
-  const auditFile = join(dir, 'audit.json');
   const failing: AuditRepository = { append: async () => { throw new Error('audit disk full'); }, list: async () => [] };
   const auditService = createAuditService({
-    repository: failingAudit ? failing : createJsonAuditRepository(auditFile),
+    repository: failingAudit ? failing : createPgAuditRepository(db.pool),
     actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
     now,
   });
@@ -459,7 +459,7 @@ async function startApp(failingAudit = false) {
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createPgCashCountRepository(db.pool), revenue: reportService, audit: auditService, now });
-  const expenseService = createExpenseService({ repository: createJsonExpenseRepository(join(dir, 'expenses.json')), audit: auditService, now });
+  const expenseService = createExpenseService({ repository: createPgExpenseRepository(db.pool), audit: auditService, now });
   // One real source file; the clock is fixed, so a second copy in the same second is refused.
   await writeFile(join(dir, 'sample.json'), '[]');
   // A configured destination must exist before a copy.
@@ -510,7 +510,7 @@ async function startApp(failingAudit = false) {
     return { status: response.status, body: text ? JSON.parse(text) : {} };
   };
   const api: Api = { call, entries: async () => ((await call('GET', '/api/audit')).body as unknown as { entries: AuditEntry[] }).entries };
-  return { api, auditFile, userId: 'user-head_secretary' };
+  return { api, userId: 'user-head_secretary' };
 }
 
 describe('audit coverage of the write routes', () => {
@@ -557,9 +557,9 @@ describe('audit coverage of the write routes', () => {
   }, 30_000);
 
   it('never stores reasons, notes, passwords, hashes, names, emails or DNIs', async () => {
-    const { api, auditFile } = await startApp();
+    const { api } = await startApp();
     for (const scenario of Object.values(scenarios)) await (await scenario(api)).send();
-    const stored = await readFile(auditFile, 'utf8');
+    const stored = await storedAuditText(db.pool);
     expect(JSON.parse(stored).length).toBeGreaterThan(Object.keys(scenarios).length);
     for (const forbidden of FORBIDDEN) expect(stored, forbidden).not.toContain(forbidden);
   }, 30_000);

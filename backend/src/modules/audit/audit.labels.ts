@@ -1,5 +1,6 @@
 import { toIsoDate } from '../../shared/date.js';
 import { copyFolderInstant } from '../backup/backup.naming.js';
+import type { ExpenseCategory } from '../expenses/expense.types.js';
 import type { AuditEntityType, AuditEntry } from './audit.types.js';
 
 /**
@@ -25,10 +26,12 @@ export interface AuditLabelSources {
     agreements: ReadonlyArray<{ id: string; tenantId: string; spaceId: string }>;
     charges: ReadonlyArray<{ id: string; receiptNumber: number }>;
   }>;
+  /** Only the category and the date are read: the description is free text that may name a person. Optional: without it the short fallback is shown. */
+  expenses?(): Promise<ReadonlyArray<{ id: string; date: string; category: ExpenseCategory }>>;
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental' | 'expense';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -54,6 +57,15 @@ const kindLabels: Record<AuditEntityType, string> = {
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
 const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'deregistration_threshold']);
+
+// The names the expenses screen shows (frontend/src/features/expenses/utils/expense-format.ts).
+const expenseCategoryLabels: Record<ExpenseCategory, string> = {
+  services: 'Servicios',
+  maintenance: 'Mantenimiento',
+  supplies: 'Insumos',
+  salaries: 'Sueldos',
+  other: 'Otros',
+};
 
 /** `2026-11-01` -> `01/11/2026`. */
 const dayMonthYear = (isoDate: string) => isoDate.split('-').reverse().join('/');
@@ -82,6 +94,10 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   },
   rental: { read: async (s) => ((await s.rentals?.())?.charges ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Alquiler N.º ${value}` },
   cash_count: { read: async (s) => (await s.cashCounts()).map((row) => [row.id, row.businessDate]), text: (value) => `Arqueo del ${dayMonthYear(value)}` },
+  expense: {
+    read: async (s) => ((await s.expenses?.()) ?? []).map((row) => [row.id, `Gasto ${expenseCategoryLabels[row.category]} del ${dayMonthYear(row.date)}`]),
+    text: (value) => value,
+  },
 };
 
 const isLookup = (type: AuditEntityType): type is LookupType => type in lookups;
