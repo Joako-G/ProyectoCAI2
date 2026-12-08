@@ -90,6 +90,7 @@ const auditLabels: AuditLabelSources = {
   cashCounts: async () => cashCountRepository.list(),
   trialClasses: async () => trialClassRepository.list(),
   rentals: async () => rentalRepository.read(),
+  expenses: async () => expenseRepository.list(),
 };
 const auditService = createAuditService({
   repository: createJsonAuditRepository(auditFilePath()),
@@ -186,7 +187,8 @@ const cashCountService = createCashCountService({
   revenue: reportService,
   audit: auditService,
 });
-const expenseService = createExpenseService({ repository: createPgExpenseRepository(pool), audit: auditService });
+const expenseRepository = createPgExpenseRepository(pool);
+const expenseService = createExpenseService({ repository: expenseRepository, audit: auditService });
 // Debt notices read the four sources once per request and prepare wa.me links; a Business API sender can replace the sender later.
 // The mailbox is optional: without SMTP_HOST and MAIL_FROM the welcome simply offers no email. Values are never logged.
 const mail = mailConfig();
