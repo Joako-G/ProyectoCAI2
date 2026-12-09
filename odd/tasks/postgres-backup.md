@@ -122,3 +122,13 @@ Limits: the development database is tiny (about 7 KB), so the timings say nothin
 
 ## Next step
 Caller: restart the backend, check the Respaldo screen in the browser, and take a first real copy with "Hacer un respaldo ahora". Owners still decide the external drive, copies to keep, who may restore, and encryption.
+
+## Restore rehearsal after the PostgreSQL migration (2026-12-09)
+Every store except users now lives in PostgreSQL, so this rehearsal covers a total loss of the database.
+1. Row counts of all 23 tables recorded (`members` 14, `payments` 12, `audit_entries` 68, `receipt_counter` 14, ...).
+2. Backup taken from the Respaldo screen ("Hacer un respaldo ahora"): `backend/backups/backup-20261209T182847Z`, `database.dump` 64,722 bytes, `manifest.json` `database.state` `included`.
+3. Backend stopped; `DROP DATABASE club_socios WITH (FORCE)` and `CREATE DATABASE club_socios OWNER club` to simulate a lost Docker volume.
+4. Restored with the three commands of `docs/backup-restore.md` ("Restore the database", any shell, Git Bash with `MSYS_NO_PATHCONV=1`), run from the project folder: `pg_restore` exit 0, about 3 seconds, no errors.
+5. All 23 table counts identical to step 1; receipt counter 14; `vector` extension present.
+6. Backend started on the restored database with no migration to apply; sign-in, members, a member's receipts and standing, the debtors list and the Respaldo status all worked.
+Context: earlier the same day WSL lost Docker Desktop's distribution and the database volume with it; the data was reloaded from the JSON files with `import-json`. Once the JSON files are retired, the database dump is the only copy: the backup must go to an external drive (owners' decision still pending).
