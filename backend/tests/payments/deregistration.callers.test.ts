@@ -48,13 +48,13 @@ describe('access check with a frozen debt', () => {
     expect(await service([], [open('2026-08')]).check('30111222')).toEqual({
       result: 'red',
       reason: 'deregistered',
-      member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 3, debtSince: '2026-06' },
+      member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 3, dueMonthCount: 3, debtSince: '2026-06' },
     });
   });
 
   it('keeps the member out after every old month is paid, with no debt shown and no paid-through month', async () => {
     const answer = await service([paidMonths(...OLD_MONTHS)], [open('2026-08')]).check('30111222');
-    expect(answer).toEqual({ result: 'red', reason: 'deregistered', member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 0 } });
+    expect(answer).toEqual({ result: 'red', reason: 'deregistered', member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 0, dueMonthCount: 0 } });
   });
 
   it('derives the standing when the record is absent', async () => {
