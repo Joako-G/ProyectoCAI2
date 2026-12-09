@@ -6,6 +6,8 @@ export interface AccessMemberSummary {
   memberNumber: string;
   name: string;
   unpaidPeriodCount: number;
+  /** Debtor and deregistered members only: the owed months already due, the ones the standing counts. */
+  dueMonthCount?: number;
   /** Up to date members only: the last month, as YYYY-MM, with nothing owed from the start through it. */
   paidThrough?: string;
   /** Up to date members with a paidThrough month only: the last day, as YYYY-MM-DD, to pay the next month without surcharge. */

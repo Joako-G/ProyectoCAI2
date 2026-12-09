@@ -111,13 +111,13 @@ describe('access check', () => {
     expect(await service.check('30111222')).toEqual({
       result: 'yellow',
       reason: 'debtor',
-      member: { memberNumber: 'N-one', name: 'one Prueba', unpaidPeriodCount: 1, debtSince: '2026-10' },
+      member: { memberNumber: 'N-one', name: 'one Prueba', unpaidPeriodCount: 1, dueMonthCount: 1, debtSince: '2026-10' },
     });
   });
 
-  it('still lets in a member with one due month and the current month not yet due (yellow)', async () => {
+  it('still lets in a member with one due month and the current month not yet due, counting only the due month (yellow)', async () => {
     const { service } = setup([member('two', '30111222')], [membership('two', '2026-10-01')]);
-    expect(await service.check('30111222')).toMatchObject({ result: 'yellow', reason: 'debtor', member: { unpaidPeriodCount: 2, debtSince: '2026-10' } });
+    expect(await service.check('30111222')).toMatchObject({ result: 'yellow', reason: 'debtor', member: { unpaidPeriodCount: 2, dueMonthCount: 1, debtSince: '2026-10' } });
   });
 
   it('keeps a member with two due months out (red)', async () => {
@@ -167,7 +167,8 @@ describe('access check', () => {
     expect(await service.check('30111222')).toEqual({
       result: 'red',
       reason: 'deregistered',
-      member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 6, debtSince: '2026-06' },
+      // Owes June to November; on 1 November the current month is not due yet, so five months are due.
+      member: { memberNumber: 'N-gone', name: 'gone Prueba', unpaidPeriodCount: 6, dueMonthCount: 5, debtSince: '2026-06' },
     });
   });
 

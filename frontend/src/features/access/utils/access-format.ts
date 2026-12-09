@@ -29,8 +29,9 @@ export function accessHeadline({ reason, member }: AccessCheck): string {
   if (reason === 'up_to_date') return 'Puede ingresar';
   if (reason === 'not_recognized') return 'No reconocido — ingrese el DNI';
   if (reason === 'debtor') {
-    const months = member?.unpaidPeriodCount ?? 0;
-    return `Puede ingresar — tiene ${months} ${months === 1 ? 'mes adeudado' : 'meses adeudados'}`;
+    // Only due fees count: the current month before its due day is payable but not yet owed.
+    const due = member?.dueMonthCount ?? member?.unpaidPeriodCount ?? 0;
+    return `Puede ingresar — tiene ${due} ${due === 1 ? 'cuota vencida' : 'cuotas vencidas'}`;
   }
   return `No puede ingresar — ${REFUSAL_REASON[reason]}`;
 }

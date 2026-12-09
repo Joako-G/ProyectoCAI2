@@ -1,6 +1,6 @@
 import { toIsoDate } from '../../shared/date.js';
 import type { Membership } from '../memberships/membership.types.js';
-import { accountStanding, owedConcepts } from '../payments/account.js';
+import { accountStanding, dueSummary, owedConcepts } from '../payments/account.js';
 import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
 import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
@@ -90,7 +90,8 @@ export function createAccessService({ members, memberships, payments, pricing, d
     const standing = accountStanding(owed, asOf, config, frozenThrough !== undefined);
     if (standing !== 'up_to_date') {
       // A frozen member may have paid every old month, so there may be no month to date the debt from.
-      const indebted = { ...summary, ...(owed[0] ? { debtSince: owed[0].period } : {}) };
+      const { dueMonthCount } = dueSummary(owed, asOf, config.surchargeTiers);
+      const indebted = { ...summary, dueMonthCount, ...(owed[0] ? { debtSince: owed[0].period } : {}) };
       return standing === 'deregistered' ? { result: 'red', reason: 'deregistered', member: indebted } : { result: 'yellow', reason: 'debtor', member: indebted };
     }
     // Only the current month is owed and it is not due yet: the member enters, but no month counts as paid through.

@@ -10,6 +10,8 @@ export interface AccessCheck {
     memberNumber: string;
     name: string;
     unpaidPeriodCount: number;
+    /** Debtor and deregistered members only: the owed months already due. */
+    dueMonthCount?: number;
     /** YYYY-MM; up to date members only. */
     paidThrough?: string;
     /** YYYY-MM-DD; only with paidThrough: last day to pay the next month without surcharge. */
