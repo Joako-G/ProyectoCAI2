@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { MemberForm } from '../../members/components/MemberForm';
+import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type ConsentDraft } from '../../members/consent/consent-draft';
 import { describeError } from '../../members/hooks/useMemberDetail';
 import { ApiError, createMember, fetchMembers } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
@@ -54,6 +55,8 @@ function conceptsFrom(charge: Charge): ChargeConcept[] {
 export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: EnrollmentScreenProps) {
   const [step, setStep] = useState<Step>('data');
   const [draft, setDraft] = useState<MemberFormValues>(() => emptyMemberForm(today));
+  // The consent to the processing of personal data is asked in the data step; a member cannot be registered without it.
+  const [consent, setConsent] = useState<ConsentDraft>(() => emptyConsentDraft(today));
   const [dataFailure, setDataFailure] = useState<DataFailure>();
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -112,7 +115,8 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
 
   async function confirm(method: PaymentMethod, charge: Charge) {
     const input = validateMemberForm(draft, today).input;
-    if (!input) {
+    const consentInput = validateConsentDraft(consent, today).input;
+    if (!input || !consentInput) {
       setStep('data');
       return;
     }
@@ -121,7 +125,7 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
     let member = saved;
     if (!member) {
       try {
-        member = await createMember(input);
+        member = await createMember({ ...input, consent: consentInput });
         setSaved(member);
       } catch (error) {
         setSaving(false);
@@ -129,7 +133,7 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
           setStep('data');
         } else if (error instanceof ApiError && error.code === 'validation_error') {
-          setDataFailure({ fieldErrors: error.fieldErrors, message: 'Revisá los datos ingresados.' });
+          setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
           setStep('data');
         } else {
           setPaymentError(describeError(error));
@@ -163,6 +167,7 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           fieldErrors={dataFailure?.fieldErrors}
           submitError={dataFailure?.message}
           sections={['data']}
+          consent={{ value: consent, onChange: setConsent }}
           submitLabel="Continuar"
           onContinue={continueFromData}
           onSubmit={() => undefined}

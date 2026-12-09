@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import type { Member } from '../../src/modules/members/member.types.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts } from './helpers.js';
+import { adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts, withoutConsent } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -82,6 +82,7 @@ describe('create', () => {
     expect(Object.keys(errors).sort()).toEqual([
       'birthDate',
       'category',
+      'consent',
       'disciplineIds',
       'dni',
       'email',
@@ -555,7 +556,7 @@ describe('member numbers with corrupted data', () => {
   it('ignores stored numbers that are not non-negative integers', async () => {
     const repository = await createMemberRepository();
     const stored = (memberNumber: string, dni: string): Member => ({
-      ...adultInput,
+      ...withoutConsent(adultInput),
       id: dni,
       dni,
       memberNumber,

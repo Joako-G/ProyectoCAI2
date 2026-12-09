@@ -100,7 +100,7 @@ function listCalls() {
   return calls.filter((call) => call.method === 'GET' && call.url.startsWith('/api/members?') || call.url === '/api/members' && call.method === 'GET');
 }
 
-async function fillCreateForm(user: ReturnType<typeof userEvent.setup>, { discipline = true } = {}) {
+async function fillCreateForm(user: ReturnType<typeof userEvent.setup>, { discipline = true, consent = true } = {}) {
   await user.type(await screen.findByLabelText('Nombre'), 'Valentina');
   await user.type(screen.getByLabelText('Apellido'), 'Ferreyra');
   await user.type(screen.getByLabelText('DNI'), '39884120');
@@ -108,6 +108,8 @@ async function fillCreateForm(user: ReturnType<typeof userEvent.setup>, { discip
   await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '3814903321');
   if (discipline) await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+  // Registering a member needs its consent (RNF-09): here, a signed paper dated today.
+  if (consent) await user.click(screen.getByRole('radio', { name: 'Consentimiento en papel' }));
 }
 
 describe('MembersView navigation', () => {
@@ -330,7 +332,20 @@ describe('MembersView create', () => {
       dni: '39884120',
       memberSince: TODAY,
       disciplineIds: ['disc-1'],
+      consent: { form: 'paper', givenOn: TODAY },
     });
+  });
+
+  it('blocks the submit without a consent and shows it in Spanish', async () => {
+    const user = renderView();
+    await screen.findByText('Ana Álvarez');
+    await user.click(screen.getByRole('button', { name: 'Alta de socio' }));
+    await fillCreateForm(user, { consent: false });
+
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(screen.getByText('Elegí cómo se dio el consentimiento.')).toBeInTheDocument();
   });
 
   it('sends several chosen disciplines and never offers an inactive one', async () => {

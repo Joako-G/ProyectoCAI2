@@ -1,4 +1,4 @@
-import { MEMBER_CATEGORIES, type Member } from './member.types.js';
+import { CONSENT_FORMS, MEMBER_CATEGORIES, type Member } from './member.types.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -8,6 +8,15 @@ function isText(value: unknown): value is string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// A consent is complete: how it was given, the day, who recorded it and when; only a virtual one has the text version.
+function isWellShapedConsent(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!CONSENT_FORMS.includes(value.form as never)) return false;
+  if (value.form === 'virtual' ? !(isText(value.textVersion) && value.textVersion !== '') : value.textVersion !== undefined) return false;
+  if (!isText(value.givenOn) || !DATE_PATTERN.test(value.givenOn)) return false;
+  return isText(value.recordedBy) && value.recordedBy !== '' && isText(value.recordedAt) && !Number.isNaN(Date.parse(value.recordedAt));
 }
 
 function isWellShaped(value: unknown): value is Member {
@@ -23,6 +32,7 @@ function isWellShaped(value: unknown): value is Member {
   if (value.disciplinesChangedOn !== undefined && !(isText(value.disciplinesChangedOn) && DATE_PATTERN.test(value.disciplinesChangedOn))) return false;
   if (value.email !== undefined && !isText(value.email)) return false;
   if (value.guardian !== undefined && !(isRecord(value.guardian) && isText(value.guardian.name) && isText(value.guardian.contact))) return false;
+  if (value.consent !== undefined && value.consent !== null && !isWellShapedConsent(value.consent)) return false;
   const { deactivation } = value;
   return deactivation === undefined || (isRecord(deactivation) && isText(deactivation.date) && DATE_PATTERN.test(deactivation.date) && isText(deactivation.reason));
 }

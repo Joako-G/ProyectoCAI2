@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { collectionChanges, lockTable } from '../../database/collection-changes.js';
 import { withTransaction, type Queryable } from '../../database/transaction.js';
 import type { MemberRepository } from './member.repository.js';
-import type { Member } from './member.types.js';
+import type { ConsentForm, Member, MemberConsent } from './member.types.js';
 
 interface MemberRow {
   id: string;
@@ -20,6 +20,11 @@ interface MemberRow {
   status: Member['status'];
   deactivation: Member['deactivation'] | null;
   disciplinesChangedOn: string | null;
+  consentForm: ConsentForm | null;
+  consentTextVersion: string | null;
+  consentGivenOn: string | null;
+  consentRecordedBy: string | null;
+  consentRecordedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,20 +33,41 @@ interface MemberRow {
 const COLUMNS = `id, member_number AS "memberNumber", first_name AS "firstName", last_name AS "lastName", dni,
   birth_date::text AS "birthDate", category, member_since::text AS "memberSince", whatsapp, discipline_ids AS "disciplineIds",
   email, guardian, status, deactivation, disciplines_changed_on::text AS "disciplinesChangedOn",
-  created_at AS "createdAt", updated_at AS "updatedAt"`;
+  consent_form AS "consentForm", consent_text_version AS "consentTextVersion", consent_given_on::text AS "consentGivenOn",
+  consent_recorded_by AS "consentRecordedBy", consent_recorded_at AS "consentRecordedAt", created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 // Optional fields that are absent are not part of the member, as they were not part of the JSON record.
 function toMember(row: MemberRow): Member {
-  const { email, guardian, deactivation, disciplinesChangedOn, createdAt, updatedAt, ...required } = row;
+  const {
+    email, guardian, deactivation, disciplinesChangedOn, consentForm, consentTextVersion, consentGivenOn, consentRecordedBy,
+    consentRecordedAt, createdAt, updatedAt, ...required
+  } = row;
+  // The columns are all set or all empty (a CHECK of the table), so the form says whether there is a consent.
+  const consent: MemberConsent | undefined =
+    consentForm === null
+      ? undefined
+      : {
+          form: consentForm,
+          ...(consentTextVersion !== null && { textVersion: consentTextVersion }),
+          givenOn: consentGivenOn!,
+          recordedBy: consentRecordedBy!,
+          recordedAt: consentRecordedAt!.toISOString(),
+        };
   return {
     ...required,
     ...(email !== null && { email }),
     ...(guardian !== null && { guardian }),
     ...(deactivation !== null && { deactivation }),
     ...(disciplinesChangedOn !== null && { disciplinesChangedOn }),
+    ...(consent && { consent }),
     createdAt: createdAt.toISOString(),
     updatedAt: updatedAt.toISOString(),
   };
+}
+
+/** The five consent columns of an `INSERT`, in table order; all NULL when the member has no consent. */
+export function consentColumns(consent: MemberConsent | undefined): unknown[] {
+  return [consent?.form ?? null, consent?.textVersion ?? null, consent?.givenOn ?? null, consent?.recordedBy ?? null, consent?.recordedAt ?? null];
 }
 
 async function readAll(client: Queryable): Promise<Member[]> {
@@ -52,18 +78,23 @@ async function readAll(client: Queryable): Promise<Member[]> {
 async function upsert(client: Queryable, member: Member): Promise<void> {
   await client.query(
     `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, discipline_ids,
-                          email, guardian, status, deactivation, disciplines_changed_on, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17)
+                          email, guardian, status, deactivation, disciplines_changed_on, created_at, updated_at,
+                          consent_form, consent_text_version, consent_given_on, consent_recorded_by, consent_recorded_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
      ON CONFLICT (id) DO UPDATE SET
        member_number = EXCLUDED.member_number, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, dni = EXCLUDED.dni,
        birth_date = EXCLUDED.birth_date, category = EXCLUDED.category, member_since = EXCLUDED.member_since,
        whatsapp = EXCLUDED.whatsapp, discipline_ids = EXCLUDED.discipline_ids, email = EXCLUDED.email, guardian = EXCLUDED.guardian,
        status = EXCLUDED.status, deactivation = EXCLUDED.deactivation, disciplines_changed_on = EXCLUDED.disciplines_changed_on,
-       created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at`,
+       created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at,
+       consent_form = EXCLUDED.consent_form, consent_text_version = EXCLUDED.consent_text_version,
+       consent_given_on = EXCLUDED.consent_given_on, consent_recorded_by = EXCLUDED.consent_recorded_by,
+       consent_recorded_at = EXCLUDED.consent_recorded_at`,
     [
       member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate, member.category, member.memberSince,
       member.whatsapp, member.disciplineIds, member.email ?? null, member.guardian ? JSON.stringify(member.guardian) : null, member.status,
       member.deactivation ? JSON.stringify(member.deactivation) : null, member.disciplinesChangedOn ?? null, member.createdAt, member.updatedAt,
+      ...consentColumns(member.consent),
     ],
   );
 }

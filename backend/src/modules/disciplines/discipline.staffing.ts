@@ -36,8 +36,10 @@ export function createDisciplineStaffing({ disciplines, users }: DisciplineStaff
 
   function view(discipline: Discipline): StaffedDiscipline {
     const { leadTeacherId, ...rest } = discipline;
-    if (leadTeacherId === undefined) return { ...rest, teacherIds: [], leadTeacherId: null };
     const assigned = activeTeachers().filter((teacher) => teacher.disciplineIds?.includes(discipline.id));
+    // A discipline saved before teachers were accounts keeps its typed names only while no account teaches it;
+    // once the head secretary assigns it to a teacher from Usuarios, the accounts are what the club means.
+    if (leadTeacherId === undefined && assigned.length === 0) return { ...rest, teacherIds: [], leadTeacherId: null };
     // An account can lose the discipline from the users screen; the first remaining teacher is then in charge.
     const lead = assigned.find((teacher) => teacher.id === leadTeacherId) ?? assigned[0];
     return { ...rest, teachers: assigned.map(({ name }) => name), leadTeacher: lead?.name ?? '', teacherIds: assigned.map(({ id }) => id), leadTeacherId: lead?.id ?? null };

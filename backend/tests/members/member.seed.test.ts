@@ -43,6 +43,17 @@ describe('seedMembers', () => {
     expect(members.some((m) => m.guardian)).toBe(true);
   });
 
+  it('leaves seeded members without consent unless an entry carries one, which is kept', async () => {
+    const { service, repository, entries, disciplineLookup } = await setup();
+    const consent = { form: 'paper' as const, givenOn: '2026-09-20' };
+
+    await seedMembers({ repository, disciplineLookup, entries: entries.map((entry, index) => (index === 0 ? { ...entry, consent } : entry)) });
+
+    const members = await service.list();
+    expect(members.filter((member) => member.consent)).toHaveLength(1);
+    expect(members.find((member) => member.consent)!.consent).toMatchObject({ form: 'paper', givenOn: '2026-09-20' });
+  });
+
   it('refuses to overwrite existing data without force', async () => {
     const { service, repository, entries, disciplineLookup } = await setup();
     await seedMembers({ repository, disciplineLookup, entries });

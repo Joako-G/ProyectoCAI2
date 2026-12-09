@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineNames } from '../../disciplines/utils/discipline-labels';
+import { describeConsent } from '../consent/consent-draft';
 import type { Member } from '../types/member';
 import { calculateAge, formatAge, formatIsoDate } from '../utils/member-format';
 
@@ -16,6 +17,8 @@ interface MemberDetailProps {
   onEdit: () => void;
   onDeactivate: () => void;
   onReactivate: () => void;
+  /** Opens the dialog that records the consent of a member without one; only offered with `canWrite`. */
+  onRecordConsent: () => void;
 }
 
 const STATUS_LABEL = { active: 'Activo', inactive: 'Inactivo' } as const;
@@ -23,7 +26,7 @@ const MISSING = '—';
 
 interface FactProps {
   term: string;
-  children: string;
+  children: ReactNode;
   /** A figure that is read or copied (DNI, date, phone): IBM Plex Mono. */
   figure?: boolean;
   /** Takes the whole row of the grid. */
@@ -56,11 +59,12 @@ export function MemberDetail({
   onEdit,
   onDeactivate,
   onReactivate,
+  onRecordConsent,
 }: MemberDetailProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
 
-  const { guardian, deactivation } = member;
+  const { guardian, deactivation, consent } = member;
 
   return (
     <>
@@ -113,6 +117,20 @@ export function MemberDetail({
           <Fact term="Email">{member.email ?? MISSING}</Fact>
           <Fact term="Disciplinas">{disciplineNames(member.disciplineIds, disciplines).join(', ') || MISSING}</Fact>
           {guardian ? <Fact term="Tutor" wide>{`${guardian.name} · ${guardian.contact}`}</Fact> : null}
+          <Fact term="Consentimiento" wide>
+            {consent ? (
+              describeConsent(consent)
+            ) : (
+              <span className="consent-missing">
+                <span className="consent-chip">Sin consentimiento</span>
+                {canWrite ? (
+                  <button type="button" className="button button--secondary" onClick={onRecordConsent}>
+                    Registrar consentimiento
+                  </button>
+                ) : null}
+              </span>
+            )}
+          </Fact>
         </dl>
 
         {deactivation ? (

@@ -5,6 +5,8 @@ export interface MembersSummary {
   upToDate: number;
   debtors: number;
   overdue: number;
+  /** Members of any status that have no consent to the processing of personal data yet (RNF-09). */
+  withoutConsent: number;
   /** Member ids of the three standing groups, to filter the loaded list. */
   ids: {
     upToDate: string[];

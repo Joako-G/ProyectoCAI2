@@ -71,6 +71,8 @@ async function fillData(user: User) {
   await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
   await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
+  // The consent is part of the data step: a signed paper, dated today by default.
+  await user.click(screen.getByRole('radio', { name: 'Consentimiento en papel' }));
 }
 
 const next = (user: User) => user.click(screen.getByRole('button', { name: 'Continuar' }));
@@ -107,6 +109,23 @@ describe('EnrollmentScreen: steps', () => {
 
     expect(screen.getByText('Ingresá el nombre.')).toBeInTheDocument();
     expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
+  });
+
+  it('asks for the consent in the data step and does not move on without it', async () => {
+    const fetchMock = stubApi();
+    const { user } = setup();
+    await user.type(screen.getByLabelText('Nombre'), 'Lucía');
+    await user.type(screen.getByLabelText('Apellido'), 'Ríos');
+    await user.type(screen.getByLabelText('DNI'), '30123456');
+    await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
+    await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
+    await next(user);
+
+    expect(screen.getByText('Elegí cómo se dio el consentimiento.')).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Consentimiento virtual' })).toBeInTheDocument();
+    expect(keysOf(fetchMock)).toEqual([]);
   });
 
   it('keeps Cancelar on every step', async () => {
@@ -181,6 +200,97 @@ describe('EnrollmentScreen: steps', () => {
     expect(await screen.findByText('Ya existe un socio con ese DNI.')).toBeInTheDocument();
     expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
     expect(keysOf(fetchMock)).not.toContain('POST /api/members');
+  });
+});
+
+describe('EnrollmentScreen: consent', () => {
+  it('shows the text of the virtual consent and needs its acceptance to continue', async () => {
+    stubApi();
+    const { user } = setup();
+    await fillData(user);
+    await user.click(screen.getByRole('radio', { name: 'Consentimiento virtual' }));
+
+    const text = screen.getByRole('region', { name: 'Consentimiento para el tratamiento de datos personales' });
+    expect(within(text).getByText(/Ley 25\.326 de Protección de los Datos Personales/)).toBeInTheDocument();
+    expect(within(text).getByText(/\[nombre legal del club\]/)).toBeInTheDocument();
+
+    await next(user);
+    expect(screen.getByText('Marcá que el socio leyó la información y presta su consentimiento.')).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'El socio leyó la información y presta su consentimiento' }));
+    await next(user);
+    expect(await screen.findByText('Paso 2 de 3 · Disciplinas')).toBeInTheDocument();
+  });
+
+  it('asks for the signing date of the paper, today by default, and refuses a future one', async () => {
+    stubApi();
+    const { user } = setup();
+    await fillData(user);
+
+    const date = screen.getByLabelText('Fecha de firma');
+    expect(date).toHaveValue(TODAY);
+    await user.clear(date);
+    await user.type(date, '2026-10-06');
+    await next(user);
+    expect(screen.getByText('La fecha de firma no puede ser futura.')).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
+  });
+
+  it('sends the virtual consent with the text version and its acceptance when the member is created', async () => {
+    const fetchMock = stubApi();
+    const { user } = setup();
+    await fillData(user);
+    await user.click(screen.getByRole('radio', { name: 'Consentimiento virtual' }));
+    await user.click(screen.getByRole('checkbox', { name: 'El socio leyó la información y presta su consentimiento' }));
+    await next(user);
+    await screen.findByRole('checkbox', { name: 'Básquet' });
+    await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+    await next(user);
+    await screen.findByRole('table', { name: 'Detalle del cobro' });
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+    await screen.findByRole('heading', { name: 'Socio dado de alta' });
+
+    const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
+    expect(member.consent).toEqual({ form: 'virtual', textVersion: 'draft-2026-11', accepted: true });
+  });
+
+  it('sends the paper consent with its date', async () => {
+    const fetchMock = stubApi();
+    const { user } = setup();
+    await reachPayment(user);
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+    await screen.findByRole('heading', { name: 'Socio dado de alta' });
+
+    const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
+    expect(member.consent).toEqual({ form: 'paper', givenOn: TODAY });
+  });
+
+  it('keeps the consent when going back and forth between the steps', async () => {
+    stubApi();
+    const { user } = setup();
+    await reachDisciplines(user);
+
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+    expect(await screen.findByRole('radio', { name: 'Consentimiento en papel' })).toBeChecked();
+    expect(screen.getByLabelText('Fecha de firma')).toHaveValue(TODAY);
+  });
+
+  it('goes back to the data step with a Spanish message when the server refuses the consent', async () => {
+    const fetchMock = stubApi({
+      'POST /api/members': () =>
+        jsonResponse({ error: 'validation_error', message: 'Validation failed', fieldErrors: { consent: 'Consent text version is not the current one' } }, 400),
+    });
+    const { user } = setup();
+    await reachPayment(user);
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(await screen.findByText('El texto del consentimiento cambió. Recargá la página e intentá de nuevo.')).toBeInTheDocument();
+    expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
+    expect(keysOf(fetchMock)).not.toContain('POST /api/payments');
   });
 });
 

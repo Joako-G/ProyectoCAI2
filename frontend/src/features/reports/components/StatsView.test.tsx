@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
 import type { DebtNotice } from '../../notices/types/notice';
+import { buildPricingConfig } from '../../pricing/test/fixtures';
 import { buildRevenue } from '../test/fixtures';
 import { ReportsView } from './ReportsView';
 import { StatsView } from './StatsView';
@@ -24,23 +25,26 @@ const INCOME = {
 };
 
 const debt = (overrides: Partial<DebtNotice>): DebtNotice => ({
-  memberId: 'm1', memberNumber: '0001', name: 'Lucía Ríos', standing: 'debtor', unpaidPeriodCount: 1, total: 3000,
+  memberId: 'm1', memberNumber: '0001', name: 'Lucía Ríos', standing: 'debtor', unpaidPeriodCount: 2, dueMonthCount: 1, upcoming: null, total: 3000,
   recipient: 'member', recipientName: 'Lucía Ríos', recipientContact: '', link: null, numberIssue: true, ...overrides,
 });
-const DEBTS = [debt({}), debt({ memberId: 'm2', memberNumber: '0002', name: 'Ana Gómez', unpaidPeriodCount: 5, total: 30000, standing: 'deregistered' })];
+const DEBTS = [debt({}), debt({ memberId: 'm2', memberNumber: '0002', name: 'Ana Gómez', unpaidPeriodCount: 5, dueMonthCount: 4, total: 30000, standing: 'deregistered' })];
 
 interface Routes {
   expenses?: unknown;
   expensesStatus?: number;
+  threshold?: number;
+  pricingStatus?: number;
 }
 
-function stubApi({ expenses = EXPENSES, expensesStatus = 200 }: Routes = {}) {
+function stubApi({ expenses = EXPENSES, expensesStatus = 200, threshold = 2, pricingStatus = 200 }: Routes = {}) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url.startsWith('/api/reports/revenue')) {
       return jsonResponse(buildRevenue({ granularity: 'monthly', total: url.includes('date=2026-10') ? 4500 : 3000, annulled: { count: url.includes('date=2026-10') ? 2 : 0, total: 800 } }));
     }
     if (url.startsWith('/api/reports/discipline-income')) return jsonResponse(INCOME);
     if (url.startsWith('/api/expenses')) return jsonResponse(expenses, expensesStatus);
+    if (url.startsWith('/api/pricing')) return jsonResponse({ ...buildPricingConfig(), deregistrationThreshold: threshold }, pricingStatus);
     if (url.startsWith('/api/notices/debt')) return jsonResponse({ asOf: '2026-10-15', rows: DEBTS });
     if (url.startsWith('/api/members')) return jsonResponse(Array.from({ length: 10 }, (_unused, index) => buildMember({ id: `m${index + 1}` })));
     throw new Error(`Unexpected request ${url}`);
@@ -198,10 +202,28 @@ describe('StatsView: collection', () => {
     expect(standing).toHaveTextContent('De 10 socios activos, 8 están al día y 2 deben. Entre todos deben $ 33.000,00.');
     const key = within(within(standing).getByRole('list', { name: 'Estado de los socios activos' }));
     expect(key.getByText(/Están al día/)).toHaveTextContent('8 socios (80 %)');
-    expect(key.getByText(/Deben más de 3 meses/)).toHaveTextContent('1 socio (10 %)');
+    expect(key.getByText(/De baja \(2 o más vencidas\)/)).toHaveTextContent('1 socio (10 %)');
+    expect(key.getByText(/Deben 1 cuota vencida/)).toHaveTextContent('1 socio (10 %)');
     const top = within(screen.getByRole('region', { name: 'Mayores deudas' }));
     expect(top.getByText(/Ana Gómez/)).toBeInTheDocument();
-    expect(top.getByText(/N° 0002 · 5 meses/)).toBeInTheDocument();
+    expect(top.getByText(/N° 0002 · 4 cuotas vencidas/)).toBeInTheDocument();
+  });
+
+  it('follows the configured threshold and still shows the debts without access to the pricing', async () => {
+    stubApi({ threshold: 3 });
+    const user = userEvent.setup();
+    const { unmount } = render(<StatsView today="2026-10-15" />);
+    await summary();
+    await user.click(screen.getByRole('button', { name: /Deudas/ }));
+    expect(await screen.findByText(/De baja \(3 o más vencidas\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Deben hasta 2 cuotas vencidas/)).toBeInTheDocument();
+    unmount();
+
+    stubApi({ pricingStatus: 403 });
+    render(<StatsView today="2026-10-15" />);
+    await summary();
+    await user.click(screen.getByRole('button', { name: /Deudas/ }));
+    expect(await screen.findByText(/Deben cuotas vencidas/)).toBeInTheDocument();
   });
 });
 

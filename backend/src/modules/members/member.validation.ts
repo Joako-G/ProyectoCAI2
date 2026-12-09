@@ -1,5 +1,6 @@
 import { ValidationError } from '../../shared/errors.js';
 import type { DisciplineRef } from './discipline-lookup.js';
+import { validateConsentInput } from './member.consent.js';
 import { MEMBER_CATEGORIES, type Guardian, type MemberCategory, type MemberInput } from './member.types.js';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -90,6 +91,39 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
     ...(emailRaw && { email: emailRaw }),
     ...(guardian && { guardian }),
   };
+}
+
+/**
+ * Validates a registration: the member and its consent, reporting the field errors of both together. The seed and the
+ * importer may leave the consent out (`consentOptional`); a consent they do carry is still checked.
+ */
+export function validateRegistration(
+  raw: unknown,
+  today: string,
+  consentOptional: boolean,
+): { input: MemberInput; consent?: ReturnType<typeof validateConsentInput> } {
+  const errors: Record<string, string> = {};
+  let input: MemberInput | undefined;
+  let consent: ReturnType<typeof validateConsentInput> | undefined;
+  const collect = (check: () => void) => {
+    try {
+      check();
+    } catch (error) {
+      if (!(error instanceof ValidationError)) throw error;
+      Object.assign(errors, error.fieldErrors);
+    }
+  };
+  collect(() => {
+    input = validateMemberInput(raw, today);
+  });
+  const rawConsent = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).consent : undefined;
+  if (!(consentOptional && rawConsent === undefined)) {
+    collect(() => {
+      consent = validateConsentInput(rawConsent, today);
+    });
+  }
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+  return { input: input!, ...(consent && { consent }) };
 }
 
 function validateGuardian(raw: unknown, required: boolean, errors: Record<string, string>): Guardian | undefined {

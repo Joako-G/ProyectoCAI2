@@ -93,6 +93,17 @@ describe('debtNotices', () => {
     expect(rows).toEqual([expect.objectContaining({ memberId: 'debtor', unpaidPeriodCount: 3, total: 141000 })]);
   });
 
+  it('splits the owed months into due ones and the one not due yet', async () => {
+    const { service } = setup(
+      [member('debtor'), member('gone')],
+      [membership('debtor', '2026-10-01'), membership('gone', '2026-06-01')],
+    );
+    const { rows } = await service.debtNotices();
+    // October is due and November (today is the 1st) is not: two owed months, one of them due.
+    expect(rows[0]).toMatchObject({ memberId: 'debtor', unpaidPeriodCount: 2, dueMonthCount: 1, upcoming: { period: '2026-11', dueDate: '2026-11-11' } });
+    expect(rows[1]).toMatchObject({ memberId: 'gone', unpaidPeriodCount: 6, dueMonthCount: 5 });
+  });
+
   it('leaves out a member whose only unpaid month is the current one, which is not due yet', async () => {
     const { service } = setup([member('new')], [membership('new', '2026-11-01')]);
     expect((await service.debtNotices()).rows).toEqual([]);

@@ -18,7 +18,7 @@ const rows: DebtNotice[] = [
     memberNumber: '1',
     name: 'A B',
     standing: 'debtor',
-    unpaidPeriodCount: 1,
+    unpaidPeriodCount: 1, dueMonthCount: 1, upcoming: null,
     total: 40000,
     recipient: 'member',
     recipientName: 'A B',

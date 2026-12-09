@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { FaceEnrollment } from '../../faces/components/FaceEnrollment';
 import { DisciplineCatalogNotice } from '../../disciplines/components/DisciplineCatalogNotice';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
+import { describeConsentError } from '../consent/consent-draft';
 import { describeError, useMemberDetail } from '../hooks/useMemberDetail';
-import { ApiError, deactivateMember, reactivateMember } from '../services/members-api';
-import type { Member } from '../types/member';
+import { ApiError, deactivateMember, reactivateMember, recordConsent } from '../services/members-api';
+import type { ConsentInput, Member } from '../types/member';
+import { ConsentDialog } from './ConsentDialog';
 import { MemberAccountCard } from './MemberAccountCard';
 import { MemberDetail } from './MemberDetail';
 import { DeactivateDialog, ReactivateDialog } from './MemberDialogs';
@@ -26,7 +28,7 @@ interface MemberDetailScreenProps {
   onEdit: (id: string) => void;
 }
 
-type Dialog = 'deactivate' | 'reactivate' | null;
+type Dialog = 'deactivate' | 'reactivate' | 'consent' | null;
 
 /** Container: loads the member and runs the deactivate / reactivate actions. */
 export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFaces = false, canReadPayments = false, onBack, onEdit }: MemberDetailScreenProps) {
@@ -55,6 +57,29 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
         setStaleNotice(error.message);
         setDialog(null);
         retry();
+      } else {
+        setActionError(describeError(error));
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // A second consent is refused by the server (409): the record is reloaded and the secretary is told in Spanish.
+  async function saveConsent(memberId: string, input: ConsentInput) {
+    setSaving(true);
+    setActionError(undefined);
+    setStaleNotice(undefined);
+    try {
+      replace(await recordConsent(memberId, input));
+      setDialog(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setStaleNotice(describeConsentError(error.message));
+        setDialog(null);
+        retry();
+      } else if (error instanceof ApiError && error.fieldErrors.consent) {
+        setActionError(describeConsentError(error.fieldErrors.consent));
       } else {
         setActionError(describeError(error));
       }
@@ -125,6 +150,7 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
           onEdit={() => onEdit(member.id)}
           onDeactivate={() => setDialog('deactivate')}
           onReactivate={() => setDialog('reactivate')}
+          onRecordConsent={() => setDialog('consent')}
         />
         {showFaces || showAccount ? (
           <div className="member-record__side">
@@ -142,6 +168,16 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
           error={actionError}
           onCancel={closeDialog}
           onConfirm={(reason) => run(() => deactivateMember(member.id, reason))}
+        />
+      ) : null}
+      {dialog === 'consent' ? (
+        <ConsentDialog
+          memberName={memberName}
+          today={today}
+          saving={saving}
+          error={actionError}
+          onCancel={closeDialog}
+          onConfirm={(input) => saveConsent(member.id, input)}
         />
       ) : null}
       {dialog === 'reactivate' ? (

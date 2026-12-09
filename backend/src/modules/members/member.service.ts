@@ -7,8 +7,9 @@ import type { DisciplineHistory } from './discipline-history.js';
 import type { DisciplineLookup } from './discipline-lookup.js';
 import type { MemberLifecycle } from './member-lifecycle.js';
 import type { MemberRepository } from './member.repository.js';
-import type { Member, MemberInput, MemberListQuery } from './member.types.js';
-import { assertDisciplinesAssignable, validateMemberInput } from './member.validation.js';
+import { buildConsent, validateConsentInput } from './member.consent.js';
+import type { Member, MemberCreateInput, MemberInput, MemberListQuery } from './member.types.js';
+import { assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
 
 export interface MemberServiceDeps {
   repository: MemberRepository;
@@ -135,8 +136,9 @@ export function createMemberService({
   }
 
   return {
-    async create(raw: MemberInput, actorId: string): Promise<Member> {
-      const input = validateMemberInput(raw, today());
+    // A new member needs its consent (RNF-09). Only the seed and the importer may register without one.
+    async create(raw: MemberCreateInput, actorId: string, { consentOptional = false } = {}): Promise<Member> {
+      const { input, consent } = validateRegistration(raw, today(), consentOptional);
       assertDisciplinesAssignable(input.disciplineIds, await disciplineLookup.findByIds(input.disciplineIds));
       const created = await repository.mutate((members) => {
         assertDniAvailable(members, input.dni);
@@ -146,6 +148,7 @@ export function createMemberService({
           id: randomUUID(),
           memberNumber: nextMemberNumber(members),
           status: 'active',
+          ...(consent && { consent: buildConsent(consent, actorId, at) }),
           disciplinesChangedOn: today(),
           createdAt: at,
           updatedAt: at,
@@ -155,6 +158,22 @@ export function createMemberService({
       await recordDisciplines(created.id);
       await audit.record({ actorId, action: 'create', entityType: 'member', entityId: created.id });
       return created;
+    },
+
+    // Records the consent of a member that has none (stored before RNF-09). It is never overwritten; withdrawal is out of scope.
+    async recordConsent(id: string, raw: unknown, actorId: string): Promise<Member> {
+      const given = validateConsentInput(raw, today());
+      const recorded = await repository.mutate((members) => {
+        const index = findIndex(members, id);
+        const current = members[index]!;
+        if (current.consent) throw new ConflictError('The member already has a consent');
+        const at = timestamp();
+        const member: Member = { ...current, consent: buildConsent(given, actorId, at), updatedAt: at };
+        return { members: replaceAt(members, index, member), result: member };
+      });
+      // No personal data: the entry only says that the consent field of the member changed.
+      await audit.record({ actorId, action: 'update', entityType: 'member', entityId: recorded.id, changedFields: ['consent'] });
+      return recorded;
     },
 
     async update(id: string, raw: MemberInput, actorId: string): Promise<Member> {
@@ -229,13 +248,14 @@ export function createMemberService({
       return members[findIndex(members, id)]!;
     },
 
-    async list({ search = '', status, disciplineId }: MemberListQuery = {}): Promise<Member[]> {
+    async list({ search = '', status, disciplineId, consent }: MemberListQuery = {}): Promise<Member[]> {
       const members = await repository.list();
       return members
         .filter(
           (member) =>
             (!status || member.status === status) &&
             (!disciplineId || member.disciplineIds.includes(disciplineId)) &&
+            (consent !== 'missing' || !member.consent) &&
             matchesSearch(member, search),
         )
         .sort(compareByName);

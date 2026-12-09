@@ -37,6 +37,7 @@ const NO_MEMBERS: Member[] = [];
 
 const STATUS_FILTER_LABEL = { all: 'Todos', active: 'Activos', inactive: 'Inactivos' } as const;
 const STANDING_FILTER_LABEL: Record<StandingGroup, string> = { upToDate: 'Al día', debtors: 'Deudores', overdue: 'Vencidos' };
+const CONSENT_FILTER_LABEL = 'Sin consentimiento';
 
 function resultsLabel(count: number): string {
   return `${count} ${count === 1 ? 'resultado' : 'resultados'}`;
@@ -55,7 +56,7 @@ export function MembersPage({
   standing = null,
   onStandingChange,
 }: MembersPageProps) {
-  const { search, status, disciplineId = '' } = query;
+  const { search, status, disciplineId = '', consent } = query;
   const { state, retry } = useMembersList(query);
   // A new search or filter starts again from the first page.
   // The standing groups come from the summary; after a failed refresh the last loaded ids keep the filter applied.
@@ -78,16 +79,20 @@ export function MembersPage({
     retry();
   }
 
-  const selectedCard: StatCardKey | null = activeStanding ?? (status === 'all' ? null : status);
+  const selectedCard: StatCardKey | null = consent === 'missing' ? 'withoutConsent' : (activeStanding ?? (status === 'all' ? null : status));
 
   // Clicking the selected card clears its filter; any card replaces the previous one.
   function selectCard(key: StatCardKey) {
     const clearing = key === selectedCard;
-    if (key === 'active' || key === 'inactive') {
-      onQueryChange({ ...query, status: clearing ? 'all' : key });
+    // Every card replaces the previous filter, the consent one included.
+    if (key === 'withoutConsent') {
+      onQueryChange({ ...query, status: 'all', consent: clearing ? undefined : 'missing' });
+      onStandingChange?.(null);
+    } else if (key === 'active' || key === 'inactive') {
+      onQueryChange({ ...query, status: clearing ? 'all' : key, consent: undefined });
       onStandingChange?.(null);
     } else {
-      onQueryChange({ ...query, status: 'all' });
+      onQueryChange({ ...query, status: 'all', consent: undefined });
       onStandingChange?.(clearing ? null : key);
     }
   }
@@ -111,14 +116,14 @@ export function MembersPage({
           catalogPhase={catalog?.state.phase}
           onSearchSubmit={submitSearch}
           onStatusChange={(next) => {
-            onQueryChange({ ...query, status: next });
+            onQueryChange({ ...query, status: next, consent: undefined });
             onStandingChange?.(null);
           }}
           onDisciplineChange={(next) => onQueryChange({ ...query, disciplineId: next })}
         />
 
         <div className="members-page__summary">
-          Filtro: <strong>{activeStanding ? STANDING_FILTER_LABEL[activeStanding] : STATUS_FILTER_LABEL[status]}</strong>
+          Filtro: <strong>{consent === 'missing' ? CONSENT_FILTER_LABEL : activeStanding ? STANDING_FILTER_LABEL[activeStanding] : STATUS_FILTER_LABEL[status]}</strong>
           {state.phase === 'ready' ? (
             <>
               {' · '}

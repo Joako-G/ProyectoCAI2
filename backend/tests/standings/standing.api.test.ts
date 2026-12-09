@@ -30,7 +30,7 @@ beforeAll(async () => {
     pricing: { get: async () => context.state.pricing },
     deregistrations: context.deregistrations,
     // b still owes November: the live debt notices list it, so the debtor stays in the list.
-    notices: { debtNotices: async () => ({ asOf: '2026-11-20', rows: [{ memberId: 'b', memberNumber: '2', name: 'x', standing: 'debtor', unpaidPeriodCount: 1, total: 40000, recipient: 'member', recipientName: 'x', recipientContact: '1', link: null, numberIssue: true }] }) },
+    notices: { debtNotices: async () => ({ asOf: '2026-11-20', rows: [{ memberId: 'b', memberNumber: '2', name: 'x', standing: 'debtor', unpaidPeriodCount: 1, dueMonthCount: 1, upcoming: null, total: 40000, recipient: 'member', recipientName: 'x', recipientContact: '1', link: null, numberIssue: true }] }) },
     now: () => context.state.now,
   });
   server = await listenOnFetchSafePort(createApp({

@@ -7,6 +7,8 @@ export function buildNotice(overrides: Partial<DebtNotice> = {}): DebtNotice {
     name: 'Lucía Prueba',
     standing: 'debtor',
     unpaidPeriodCount: 2,
+    dueMonthCount: 2,
+    upcoming: null,
     total: 80000,
     recipient: 'member',
     recipientName: 'Lucía Prueba',

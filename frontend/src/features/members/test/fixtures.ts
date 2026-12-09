@@ -13,6 +13,7 @@ export function buildMember(overrides: Partial<Member> = {}): Member {
     whatsapp: '1155551234',
     disciplineIds: ['disc-1'],
     status: 'active',
+    consent: { form: 'virtual', textVersion: 'draft-2026-11', givenOn: '2026-10-05', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' },
     createdAt: '2026-10-05T15:00:00.000Z',
     updatedAt: '2026-10-05T15:00:00.000Z',
     ...overrides,

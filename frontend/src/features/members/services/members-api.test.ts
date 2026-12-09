@@ -7,9 +7,10 @@ import {
   fetchMembers,
   getMember,
   reactivateMember,
+  recordConsent,
   updateMember,
 } from './members-api';
-import type { MemberInput } from '../types/member';
+import type { MemberCreateInput } from '../types/member';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -49,6 +50,12 @@ describe('fetchMembers', () => {
     await fetchMembers({ search: '', status: 'all', disciplineId: '' });
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/members');
+  });
+
+  it('asks only for the members without consent when the consent filter is missing', async () => {
+    stubFetch(jsonResponse([]));
+    await fetchMembers({ search: '', status: 'all', consent: 'missing' });
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/members?consent=missing');
   });
 
   it('omits empty search and the "all" status', async () => {
@@ -103,7 +110,8 @@ describe('fetchMembers', () => {
   });
 });
 
-const input: MemberInput = {
+const input: MemberCreateInput = {
+  consent: { form: 'paper', givenOn: '2026-10-01' },
   firstName: 'Lucía',
   lastName: 'Ríos',
   dni: '30123456',
@@ -211,5 +219,25 @@ describe('member detail and mutations', () => {
     const error = await createMember(input).catch((e: unknown) => e);
 
     expect(error).toMatchObject({ status: 409, code: 'conflict', fieldErrors: {} });
+  });
+});
+
+describe('recordConsent', () => {
+  it('POSTs the consent to the member and returns the updated member', async () => {
+    const updated = buildMember();
+    stubFetch(jsonResponse(updated, 201));
+
+    await expect(recordConsent('member 1', { form: 'paper', givenOn: '2026-09-20' })).resolves.toEqual(updated);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/members/member%201/consent');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ form: 'paper', givenOn: '2026-09-20' });
+  });
+
+  it('throws the ApiError of a second consent', async () => {
+    stubFetch(jsonResponse({ error: 'conflict', message: 'The member already has a consent' }, 409));
+
+    await expect(recordConsent('member-1', { form: 'paper', givenOn: '2026-09-20' })).rejects.toMatchObject({ status: 409 });
   });
 });

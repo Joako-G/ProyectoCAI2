@@ -23,7 +23,12 @@ export interface DebtNotice {
   memberNumber: string;
   name: string;
   standing: Exclude<AccountStanding, 'up_to_date'>;
+  /** Every owed month, due or not; kept for compatibility. The standing counts only `dueMonthCount`. */
   unpaidPeriodCount: number;
+  /** Owed months already due: the ones that count toward the standing. */
+  dueMonthCount: number;
+  /** The owed month not yet due (at most the current one) and its due date, `YYYY-MM-DD`. */
+  upcoming: { period: string; dueDate: string } | null;
   /** Pesos owed as of `asOf`; it changes with the surcharge tier of the payment date. */
   total: number;
   recipient: NoticeRecipient;
@@ -66,7 +71,7 @@ export interface WelcomeEmailSent {
 }
 
 /** A member whose only unpaid month is the current one, which falls due soon. */
-export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount'>;
+export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount' | 'dueMonthCount' | 'upcoming'>;
 
 export interface DueSoonList {
   asOf: string;

@@ -118,6 +118,10 @@ Migration `203_create_expenses.sql`: an append-only table (`seq` keeps the store
 
 Migration `204_create_audit_entries.sql`: an append-only `audit_entries` table read in `seq` order, the actor snapshot as three columns and the changed fields as `text[]`. The action and the entity type are not CHECKed in SQL, because both lists grow with the modules; `audit.shape.ts` refuses to read an entry outside them, so the screen never shows a partial log. `createPgAuditRepository` keeps the `append`/`list` port. `audit.importer.ts` runs last; `audit.json` left the backup list, which now holds only the users file and the seeds. The consent (RNF-09) takes migration `205`.
 
+## Member consent (done, 2026-12-09)
+
+Migration `205_add_member_consent.sql` adds the consent (RNF-09) as five columns of `members` instead of a table of its own: the member is always read and written whole, and the consent is one immutable value per member. A CHECK keeps the five columns all empty (a member stored before, so without consent) or complete (`virtual` needs a text version, `paper` has none). `createPgMemberRepository` and `members.importer.ts` read and write them; the importer carries the consent a member has in the JSON and leaves the others without. The numbers `206` and up are free in Joaquín's range.
+
 ## Risks
 
 - Refactoring `mutate` in payments touches the busiest code; keep the existing service tests as the safety net and run them against PostgreSQL.

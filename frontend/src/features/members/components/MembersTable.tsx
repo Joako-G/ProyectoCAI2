@@ -60,6 +60,7 @@ export function MembersTable({ members, today, disciplines = [], standingById, o
                 <span className="members-table__meta">
                   {member.category} · {formatAge(calculateAge(member.birthDate, today))}
                 </span>
+                {member.consent ? null : <span className="consent-chip">Sin consentimiento</span>}
               </div>
             </td>
             <td className="members-table__mono" data-label="DNI">{member.dni}</td>

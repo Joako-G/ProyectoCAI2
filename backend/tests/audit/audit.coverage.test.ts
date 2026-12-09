@@ -19,6 +19,7 @@ import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cash
 import { createPgDisciplineRepository } from '../../src/modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
 import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
+import { CURRENT_CONSENT_TEXT_VERSION } from '../../src/modules/members/member.consent.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { createPgMembershipRepository } from '../../src/modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from '../../src/modules/memberships/membership.service.js';
@@ -106,6 +107,7 @@ function memberBody(disciplineId: string, overrides: Record<string, unknown> = {
     memberSince: '2015-02-01',
     whatsapp: '1155551234',
     disciplineIds: [disciplineId],
+    consent: { form: 'virtual', textVersion: CURRENT_CONSENT_TEXT_VERSION, accepted: true },
     ...overrides,
   };
 }
@@ -206,6 +208,18 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     const { id } = await createMember(api);
     await api.call('POST', `/api/members/${id}/deactivate`, { reason: 'Se mudó de ciudad' });
     return { send: () => api.call('POST', `/api/members/${id}/reactivate`), expected: () => ({ action: 'reactivate', entityType: 'member', entityId: id, changedFields: [] }) };
+  },
+  // A member registered today always has a consent; the one to record is a member stored before RNF-09, so it is cleared first.
+  'POST /api/members/missing/consent': async (api) => {
+    const { id } = await createMember(api);
+    await db.pool.query(
+      'UPDATE members SET consent_form = NULL, consent_text_version = NULL, consent_given_on = NULL, consent_recorded_by = NULL, consent_recorded_at = NULL WHERE id = $1',
+      [id],
+    );
+    return {
+      send: () => api.call('POST', `/api/members/${id}/consent`, { form: 'paper', givenOn: '2026-09-20' }),
+      expected: () => ({ action: 'update', entityType: 'member', entityId: id, changedFields: ['consent'] }),
+    };
   },
   'POST /api/disciplines': async (api) => ({
     send: () => api.call('POST', '/api/disciplines', { name: `Disciplina ${next()}`, teacherIds: ['user-teacher'], leadTeacherId: 'user-teacher' }),

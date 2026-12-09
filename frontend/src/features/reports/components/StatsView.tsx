@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fetchExpenses } from '../../expenses/services/expenses-api';
+import { fetchPricing } from '../../pricing/services/pricing-api';
 import { fetchMembers } from '../../members/services/members-api';
 import { fetchDebtNotices } from '../../notices/services/notices-api';
 import { useLoad } from '../hooks/useLoad';
@@ -30,8 +31,13 @@ export function StatsView({ today = todayDate() }: { today?: string }) {
   const expenses = useLoad((signal) => fetchExpenses(signal), 'expenses');
   const collection = useLoad(
     async (signal) => {
-      const [debts, active] = await Promise.all([fetchDebtNotices(signal), fetchMembers({ search: '', status: 'active', disciplineId: '' }, signal)]);
-      return { rows: debts.rows, active: active.length };
+      // The threshold needs the pricing permission; a role without it still gets the debts, with generic wording.
+      const [debts, active, threshold] = await Promise.all([
+        fetchDebtNotices(signal),
+        fetchMembers({ search: '', status: 'active', disciplineId: '' }, signal),
+        fetchPricing(signal).then(({ deregistrationThreshold }) => deregistrationThreshold, () => undefined),
+      ]);
+      return { rows: debts.rows, active: active.length, threshold };
     },
     'collection',
   );
