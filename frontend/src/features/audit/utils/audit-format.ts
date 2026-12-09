@@ -98,6 +98,7 @@ const fieldLabels: Record<string, string> = {
   whatsapp: 'WhatsApp',
   email: 'Correo electrónico',
   guardian: 'Responsable',
+  consent: 'Consentimiento',
   disciplineIds: 'Disciplinas',
   name: 'Nombre',
   teachers: 'Profesores',

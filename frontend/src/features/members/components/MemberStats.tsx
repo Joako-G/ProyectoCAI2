@@ -2,7 +2,7 @@ import { lastSummary, type MembersSummaryState } from '../hooks/useMembersSummar
 import type { MembersSummary, StandingGroup } from '../types/member-summary';
 
 /** What a filter button of the register bar applies: a member status or an account standing group. */
-export type StatCardKey = 'active' | 'inactive' | StandingGroup;
+export type StatCardKey = 'active' | 'inactive' | StandingGroup | 'withoutConsent';
 
 interface MemberStatsProps {
   state: MembersSummaryState;
@@ -17,6 +17,8 @@ type Entry = { key: StatCardKey; label: string; count: (summary: MembersSummary)
 
 const ACTIVE: Entry = { key: 'active', label: 'Activos', count: (summary) => summary.active };
 const INACTIVE: Entry = { key: 'inactive', label: 'Inactivos', count: (summary) => summary.inactive };
+// Not an account standing: it counts members of any status, so it has no segment in the bar.
+const WITHOUT_CONSENT: Entry = { key: 'withoutConsent', label: 'Sin consentimiento', count: (summary) => summary.withoutConsent };
 const STANDINGS: ReadonlyArray<Entry & { key: StandingGroup }> = [
   { key: 'upToDate', label: 'Al día', count: (summary) => summary.upToDate },
   { key: 'debtors', label: 'Deudores', count: (summary) => summary.debtors },
@@ -87,7 +89,10 @@ export function MemberStats({ state, selected, onSelect, onRetry }: MemberStatsP
           })}
         </div>
 
-        <div className="padron__legend">{STANDINGS.map(filterButton)}</div>
+        <div className="padron__legend">
+          {STANDINGS.map(filterButton)}
+          {filterButton(WITHOUT_CONSENT)}
+        </div>
       </div>
       {retryLine}
     </>

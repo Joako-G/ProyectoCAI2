@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, t
 import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
+import { validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
 import { MEMBER_CATEGORIES, type MemberInput } from '../types/member';
 import {
   MAX_EMAIL_LENGTH,
@@ -11,6 +12,7 @@ import {
   type FieldErrors,
   type MemberFormValues,
 } from '../utils/member-validation';
+import { ConsentFields } from './ConsentFields';
 
 interface MemberFormProps {
   mode: 'create' | 'edit';
@@ -37,6 +39,8 @@ interface MemberFormProps {
   onBack?: (values: MemberFormValues) => void;
   /** Label of the main button; defaults to the create / edit wording. */
   submitLabel?: string;
+  /** Registration only: asks for the consent to the processing of personal data after the data, and blocks the step without it. */
+  consent?: { value: ConsentDraft; onChange: (value: ConsentDraft) => void };
 }
 
 export type FormSection = 'data' | 'disciplines';
@@ -129,6 +133,7 @@ export function MemberForm({
   onContinue,
   onBack,
   submitLabel,
+  consent,
 }: MemberFormProps) {
   const showData = sections.includes('data');
   const showDisciplines = sections.includes('disciplines');
@@ -182,6 +187,8 @@ export function MemberForm({
     if (saving) return;
     const result = validateMemberForm(values, today);
     const visible = errorsForSections(result.errors, sections);
+    const consentError = showData && consent ? validateConsentDraft(consent.value, today).error : undefined;
+    if (consentError) visible.consent = consentError;
     setErrors(visible);
     if (Object.keys(visible).length > 0) setFocusRequest((current) => current + 1);
     else if (onContinue) onContinue(values);
@@ -249,6 +256,21 @@ export function MemberForm({
         </div>
       </fieldset>
       </>
+      ) : null}
+
+      {showData && consent ? (
+        <ConsentFields
+          value={consent.value}
+          today={today}
+          error={errors.consent}
+          onChange={(next) => {
+            consent.onChange(next);
+            setErrors((current) => {
+              const { consent: _cleared, ...rest } = current;
+              return rest;
+            });
+          }}
+        />
       ) : null}
 
       {showDisciplines ? (

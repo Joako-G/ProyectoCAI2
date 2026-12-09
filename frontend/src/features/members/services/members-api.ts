@@ -1,4 +1,4 @@
-import type { Member, MemberInput, MemberListQuery } from '../types/member';
+import type { ConsentInput, Member, MemberCreateInput, MemberInput, MemberListQuery } from '../types/member';
 import type { MembersSummary } from '../types/member-summary';
 
 export class ApiError extends Error {
@@ -16,11 +16,12 @@ export class ApiError extends Error {
   }
 }
 
-function buildListUrl({ search, status, disciplineId }: MemberListQuery): string {
+function buildListUrl({ search, status, disciplineId, consent }: MemberListQuery): string {
   const params = new URLSearchParams();
   if (search.trim()) params.set('search', search.trim());
   if (status !== 'all') params.set('status', status);
   if (disciplineId) params.set('disciplineId', disciplineId);
+  if (consent) params.set('consent', consent);
   const query = params.toString();
   return query ? `/api/members?${query}` : '/api/members';
 }
@@ -75,12 +76,17 @@ export function getMember(id: string, signal?: AbortSignal): Promise<Member> {
   return request<Member>(memberUrl(id), { signal });
 }
 
-export function createMember(input: MemberInput): Promise<Member> {
+export function createMember(input: MemberCreateInput): Promise<Member> {
   return request<Member>('/api/members', sendJson('POST', input));
 }
 
 export function updateMember(id: string, input: MemberInput): Promise<Member> {
   return request<Member>(memberUrl(id), sendJson('PUT', input));
+}
+
+/** Records the consent of a member that has none; the server refuses a second one with a 409. */
+export function recordConsent(id: string, input: ConsentInput): Promise<Member> {
+  return request<Member>(memberUrl(id, '/consent'), sendJson('POST', input));
 }
 
 export function deactivateMember(id: string, reason: string): Promise<Member> {

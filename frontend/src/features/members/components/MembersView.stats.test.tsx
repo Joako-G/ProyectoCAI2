@@ -11,7 +11,7 @@ const TODAY = '2026-10-05';
 const fetchMock = vi.fn<typeof fetch>();
 
 const lucia = buildMember();
-const ana = buildMember({ id: 'member-2', memberNumber: '0002', firstName: 'Ana', lastName: 'Álvarez', dni: '30222222' });
+const ana = buildMember({ id: 'member-2', memberNumber: '0002', firstName: 'Ana', lastName: 'Álvarez', dni: '30222222', consent: null });
 const beto = buildMember({ id: 'member-3', memberNumber: '0003', firstName: 'Beto', lastName: 'Benítez', dni: '30333333', status: 'inactive' });
 
 let members: Member[];
@@ -22,7 +22,7 @@ let listUrls: string[];
 
 beforeEach(() => {
   members = [lucia, ana, beto];
-  summary = { active: 2, inactive: 1, upToDate: 1, debtors: 1, overdue: 0, ids: { upToDate: [lucia.id], debtors: [ana.id], overdue: [] } };
+  summary = { active: 2, inactive: 1, upToDate: 1, debtors: 1, overdue: 0, withoutConsent: 1, ids: { upToDate: [lucia.id], debtors: [ana.id], overdue: [] } };
   summaryResponse = () => jsonResponse(summary);
   summaryCalls = 0;
   listUrls = [];
@@ -36,8 +36,10 @@ beforeEach(() => {
     if (url === '/api/disciplines') return jsonResponse([buildDiscipline()]);
     if (method === 'GET' && (url === '/api/members' || url.startsWith('/api/members?'))) {
       listUrls.push(url);
-      const status = new URL(url, 'http://club.test').searchParams.get('status');
-      return jsonResponse(status ? members.filter((member) => member.status === status) : members);
+      const params = new URL(url, 'http://club.test').searchParams;
+      const status = params.get('status');
+      const missingConsent = params.get('consent') === 'missing';
+      return jsonResponse(members.filter((member) => (!status || member.status === status) && (!missingConsent || !member.consent)));
     }
     const byId = /^\/api\/members\/([^/]+)(\/\w+)?$/.exec(url);
     const member = members.find((candidate) => candidate.id === byId?.[1]);
@@ -139,6 +141,46 @@ describe('Members stat cards', () => {
     expect(segments()[2].style.flexGrow).toBe('0');
   });
 
+  it('counts the members without consent and narrows the list to them, clearing the other filters', async () => {
+    const user = renderView();
+    await waitFor(() => expect(card('Sin consentimiento')).toHaveTextContent('1'));
+    await screen.findByText('Lucía Ríos');
+
+    await user.click(card('Deudores'));
+    await user.click(card('Sin consentimiento'));
+    expect(card('Sin consentimiento')).toHaveAttribute('aria-pressed', 'true');
+    expect(card('Deudores')).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(listUrls.at(-1)).toBe('/api/members?consent=missing'));
+    expect(await screen.findByText('Ana Álvarez')).toBeInTheDocument();
+    expect(screen.queryByText('Lucía Ríos')).not.toBeInTheDocument();
+    expect(screen.getByText('1 resultado')).toBeInTheDocument();
+
+    await user.click(card('Inactivos'));
+    expect(card('Sin consentimiento')).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(listUrls.at(-1)).toBe('/api/members?status=inactive'));
+  });
+
+  it('clears the consent filter on a second click', async () => {
+    const user = renderView();
+    await waitFor(() => expect(card('Sin consentimiento')).toBeEnabled());
+
+    await user.click(card('Sin consentimiento'));
+    await waitFor(() => expect(screen.queryByText('Lucía Ríos')).not.toBeInTheDocument());
+    await user.click(card('Sin consentimiento'));
+
+    expect(card('Sin consentimiento')).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByText('Lucía Ríos')).toBeInTheDocument();
+  });
+
+  it('marks the members without consent in the list, and only them', async () => {
+    renderView();
+    await waitFor(() => expect(card('Deudores')).toBeEnabled());
+
+    const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
+    expect(within(row('Ana Álvarez')).getByText('Sin consentimiento')).toBeInTheDocument();
+    expect(within(row('Lucía Ríos')).queryByText('Sin consentimiento')).not.toBeInTheDocument();
+  });
+
   it('shows the account standing of each active member in the list', async () => {
     renderView();
     await waitFor(() => expect(card('Deudores')).toBeEnabled());
@@ -190,7 +232,7 @@ describe('Members stat cards', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Confirmar baja' }));
     await screen.findByRole('button', { name: 'Reactivar' });
 
-    summary = { active: 1, inactive: 2, upToDate: 1, debtors: 0, overdue: 0, ids: { upToDate: [lucia.id], debtors: [], overdue: [] } };
+    summary = { active: 1, inactive: 2, upToDate: 1, debtors: 0, overdue: 0, withoutConsent: 1, ids: { upToDate: [lucia.id], debtors: [], overdue: [] } };
     await user.click(screen.getByRole('button', { name: /Volver al listado/ }));
 
     await waitFor(() => expect(card('Activos')).toHaveTextContent('1'));

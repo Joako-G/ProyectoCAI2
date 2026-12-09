@@ -8,17 +8,49 @@ import { MemberDetail } from './MemberDetail';
 
 const TODAY = '2026-10-05';
 
-function renderDetail(member = buildMember(), disciplines: Discipline[] = []) {
+function renderDetail(member = buildMember(), disciplines: Discipline[] = [], canWrite = true) {
   const handlers = {
     onBack: vi.fn(),
     onEdit: vi.fn(),
     onDeactivate: vi.fn(),
     onReactivate: vi.fn(),
+    onRecordConsent: vi.fn(),
   };
   const user = userEvent.setup();
-  render(<MemberDetail member={member} today={TODAY} disciplines={disciplines} canWrite {...handlers} />);
+  render(<MemberDetail member={member} today={TODAY} disciplines={disciplines} canWrite={canWrite} {...handlers} />);
   return { user, ...handlers };
 }
+
+describe('MemberDetail consent', () => {
+  it('says how and when a virtual consent was given', () => {
+    renderDetail(buildMember({ consent: { form: 'virtual', textVersion: 'draft-2026-11', givenOn: '2026-12-09', recordedBy: 'user-1', recordedAt: '2026-12-09T15:00:00.000Z' } }));
+
+    expect(screen.getByText('Consentimiento').nextElementSibling).toHaveTextContent('virtual (09/12/2026)');
+    expect(screen.queryByText('Sin consentimiento')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar consentimiento' })).not.toBeInTheDocument();
+  });
+
+  it('says that a paper consent was signed, and when', () => {
+    renderDetail(buildMember({ consent: { form: 'paper', givenOn: '2026-09-20', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' } }));
+
+    expect(screen.getByText('Consentimiento').nextElementSibling).toHaveTextContent('en papel (firmado el 20/09/2026)');
+  });
+
+  it('warns about a member without consent and offers to record it', async () => {
+    const { user, onRecordConsent } = renderDetail(buildMember({ consent: null }));
+
+    expect(screen.getByText('Sin consentimiento')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Registrar consentimiento' }));
+    expect(onRecordConsent).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the warning to a reader but offers no action without the write capability', () => {
+    renderDetail(buildMember({ consent: null }), [], false);
+
+    expect(screen.getByText('Sin consentimiento')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar consentimiento' })).not.toBeInTheDocument();
+  });
+});
 
 describe('MemberDetail', () => {
   it('shows the personal data of an active member', () => {
@@ -112,7 +144,7 @@ describe('MemberDetail', () => {
   it('hides every write action when the user cannot write members', () => {
     for (const member of [buildMember(), buildMember({ status: 'inactive', deactivation: { date: '2026-09-30', reason: 'Mudanza' } })]) {
       const { unmount } = render(
-        <MemberDetail member={member} today={TODAY} canWrite={false} onBack={vi.fn()} onEdit={vi.fn()} onDeactivate={vi.fn()} onReactivate={vi.fn()} />,
+        <MemberDetail member={member} today={TODAY} canWrite={false} onBack={vi.fn()} onEdit={vi.fn()} onDeactivate={vi.fn()} onReactivate={vi.fn()} onRecordConsent={vi.fn()} />,
       );
 
       expect(screen.getByRole('button', { name: 'Volver al listado' })).toBeInTheDocument();

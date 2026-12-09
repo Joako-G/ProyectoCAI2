@@ -14,7 +14,7 @@ function describeError(error: unknown): string {
 }
 
 /** Container logic of the members list: fetches for the given filters, which the caller owns. */
-export function useMembersList({ search, status, disciplineId }: MemberListQuery) {
+export function useMembersList({ search, status, disciplineId, consent }: MemberListQuery) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<MembersListState>({ phase: 'loading' });
 
@@ -22,7 +22,7 @@ export function useMembersList({ search, status, disciplineId }: MemberListQuery
     const controller = new AbortController();
     setState({ phase: 'loading' });
 
-    fetchMembers({ search, status, disciplineId }, controller.signal).then(
+    fetchMembers({ search, status, disciplineId, consent }, controller.signal).then(
       (members) => {
         if (!controller.signal.aborted) setState({ phase: 'ready', members });
       },
@@ -32,7 +32,7 @@ export function useMembersList({ search, status, disciplineId }: MemberListQuery
     );
 
     return () => controller.abort();
-  }, [search, status, disciplineId, attempt]);
+  }, [search, status, disciplineId, consent, attempt]);
 
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
 

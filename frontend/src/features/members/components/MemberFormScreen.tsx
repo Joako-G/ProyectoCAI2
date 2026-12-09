@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
+import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
 import { describeError, useMemberDetail } from '../hooks/useMemberDetail';
 import { ApiError, createMember, updateMember } from '../services/members-api';
 import type { Member, MemberInput } from '../types/member';
@@ -28,7 +29,7 @@ function toSaveFailure(error: unknown): SaveFailure {
     return { fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` };
   }
   if (error instanceof ApiError && error.code === 'validation_error') {
-    return { fieldErrors: error.fieldErrors, message: 'Revisá los datos ingresados.' };
+    return { fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' };
   }
   return { fieldErrors: {}, message: describeError(error) };
 }
@@ -49,12 +50,15 @@ export function MemberFormScreen({ memberId, today, catalog, onSaved, onCancel }
   const { state, retry } = useMemberDetail(memberId);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<SaveFailure>();
+  // A new member is registered with its consent; an edit never touches it.
+  const [consent, setConsent] = useState<ConsentDraft>(() => emptyConsentDraft(today));
 
   async function save(input: MemberInput) {
     setSaving(true);
     setFailure(undefined);
     try {
-      onSaved(editing ? await updateMember(memberId, input) : await createMember(input));
+      const consentInput = validateConsentDraft(consent, today).input;
+      onSaved(editing ? await updateMember(memberId, input) : await createMember({ ...input, consent: consentInput! }));
     } catch (error) {
       setFailure(toSaveFailure(error));
       setSaving(false);
@@ -118,6 +122,7 @@ export function MemberFormScreen({ memberId, today, catalog, onSaved, onCancel }
         saving={saving}
         fieldErrors={failure?.fieldErrors}
         submitError={failure?.message}
+        consent={editing ? undefined : { value: consent, onChange: setConsent }}
         onSubmit={save}
         onCancel={onCancel}
       />
