@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DisciplineRef } from '../../src/modules/members/discipline-lookup.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { ValidationError } from '../../src/shared/errors.js';
-import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, RETIRED, storeMembers, TODAY, trackContexts, VOLLEY } from './helpers.js';
+import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, RETIRED, storeMembers, TODAY, trackContexts, VOLLEY, withoutConsent } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -122,7 +122,7 @@ describe('members without disciplines', () => {
   async function legacyService() {
     const repository = await createMemberRepository();
     await storeMembers(repository, [
-      { ...adultInput, disciplineIds: [], id: 'old', memberNumber: '0001', status: 'active', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z' },
+      { ...withoutConsent(adultInput), disciplineIds: [], id: 'old', memberNumber: '0001', status: 'active', createdAt: '2020-01-01T00:00:00.000Z', updatedAt: '2020-01-01T00:00:00.000Z' },
     ]);
     const service = createMemberService({
       audit: noAudit,

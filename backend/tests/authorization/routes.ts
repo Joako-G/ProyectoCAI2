@@ -17,6 +17,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['PUT', '/api/members/missing', both],
   ['POST', '/api/members/missing/deactivate', both],
   ['POST', '/api/members/missing/reactivate', both],
+  ['POST', '/api/members/missing/consent', both],
   ['GET', '/api/disciplines', both],
   ['GET', '/api/disciplines/teachers', both],
   ['GET', '/api/disciplines/missing', both],

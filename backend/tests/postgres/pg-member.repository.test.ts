@@ -147,6 +147,56 @@ describe('PostgreSQL member repository', () => {
     expect((await repository().list())[0]!.disciplineIds).toEqual([]);
   });
 
+  it('persists a virtual and a paper consent and reads them back unchanged; a member without one has none', async () => {
+    const virtual = buildMember({
+      consent: { form: 'virtual', textVersion: 'draft-2026-11', givenOn: '2026-10-05', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' },
+    });
+    const paper = buildMember({
+      id: 'm-2',
+      memberNumber: '0002',
+      dni: '2',
+      consent: { form: 'paper', givenOn: '2026-09-20', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' },
+    });
+    const none = buildMember({ id: 'm-3', memberNumber: '0003', dni: '3' });
+
+    await repository().mutate(() => ({ members: [virtual, paper, none], result: null }));
+
+    const listed = await repository().list();
+    expect(listed).toEqual([virtual, paper, none]);
+    expect(listed[1]!.consent).not.toHaveProperty('textVersion');
+    expect(listed[2]).not.toHaveProperty('consent');
+  });
+
+  it('adds a consent to a stored member without touching the others', async () => {
+    await repository().mutate(() => ({ members: [buildMember(), buildMember({ id: 'm-2', memberNumber: '0002', dni: '2' })], result: null }));
+    const consent = { form: 'paper' as const, givenOn: '2026-09-20', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' };
+
+    await repository().mutate((members) => ({ members: [{ ...members[0]!, consent }, members[1]!], result: null }));
+
+    const listed = await repository().list();
+    expect(listed[0]!.consent).toEqual(consent);
+    expect(listed[1]).not.toHaveProperty('consent');
+  });
+
+  describe('the consent columns', () => {
+    const insertWithConsent = (columns: string, values: unknown[]) =>
+      db.pool.query(
+        `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, status, created_at, updated_at, ${columns})
+         VALUES ('a', '0001', 'A', 'B', '1', '2000-01-01', 'Mayor', '2020-01-01', '1', 'active', now(), now(), ${values.map((_v, i) => `$${i + 1}`).join(', ')})`,
+        values,
+      );
+
+    it.each([
+      ['a virtual consent without a text version', 'consent_form, consent_given_on, consent_recorded_by, consent_recorded_at', ['virtual', '2026-10-05', 'u', '2026-10-05T15:00:00Z']],
+      ['a paper consent with a text version', 'consent_form, consent_text_version, consent_given_on, consent_recorded_by, consent_recorded_at', ['paper', 'v1', '2026-10-05', 'u', '2026-10-05T15:00:00Z']],
+      ['a consent form the club does not use', 'consent_form, consent_given_on, consent_recorded_by, consent_recorded_at', ['oral', '2026-10-05', 'u', '2026-10-05T15:00:00Z']],
+      ['a consent without the date', 'consent_form, consent_recorded_by, consent_recorded_at', ['paper', 'u', '2026-10-05T15:00:00Z']],
+      ['a consent date without a form', 'consent_given_on', ['2026-10-05']],
+    ])('refuses %s', async (_name, columns, values) => {
+      await expect(insertWithConsent(columns, values)).rejects.toThrow();
+    });
+  });
+
   describe('the table', () => {
     const insert = (id: string, number: string, dni: string, category = 'Mayor') =>
       db.pool.query(

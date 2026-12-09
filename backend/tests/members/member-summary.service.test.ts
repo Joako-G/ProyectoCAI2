@@ -16,8 +16,8 @@ const config: PricingConfig = {
   deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
-function member(id: string, status: AccountMember['status'] = 'active'): AccountMember {
-  return { id, status };
+function member(id: string, status: AccountMember['status'] = 'active', consent?: object): AccountMember & { consent?: object } {
+  return { id, status, ...(consent && { consent }) };
 }
 
 function membership(memberId: string, startDate: string): Membership {
@@ -73,6 +73,7 @@ describe('member summary', () => {
       upToDate: 2,
       debtors: 1,
       overdue: 1,
+      withoutConsent: 4,
       ids: { upToDate: ['paid', 'free'], debtors: ['debtor'], overdue: ['gone'] },
     });
   });
@@ -105,9 +106,17 @@ describe('member summary', () => {
     expect(summary.upToDate + summary.debtors + summary.overdue).toBe(summary.active);
   });
 
+  it('counts the members without consent, active or not, apart from the standing groups (RNF-09)', async () => {
+    const given = { form: 'paper', givenOn: '2026-09-20' };
+    const { service } = setup([member('with', 'active', given), member('without'), member('left', 'inactive'), member('left-with', 'inactive', given)]);
+    const summary = await service.summary();
+    expect(summary.withoutConsent).toBe(2);
+    expect(summary.active + summary.inactive).toBe(4);
+  });
+
   it('answers zeros for a club without members', async () => {
     const { service } = setup([]);
-    expect(await service.summary()).toEqual({ active: 0, inactive: 0, upToDate: 0, debtors: 0, overdue: 0, ids: { upToDate: [], debtors: [], overdue: [] } });
+    expect(await service.summary()).toEqual({ active: 0, inactive: 0, upToDate: 0, debtors: 0, overdue: 0, withoutConsent: 0, ids: { upToDate: [], debtors: [], overdue: [] } });
   });
 
   it('reads each source once', async () => {

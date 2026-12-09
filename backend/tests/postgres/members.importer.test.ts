@@ -53,6 +53,26 @@ describe('members importer', () => {
     expect(await stored()).toEqual([first, second]);
   });
 
+  it('carries the consent a member has in the file, and leaves a member without one without consent', async () => {
+    const consent = { form: 'virtual' as const, textVersion: 'draft-2026-11', givenOn: '2026-10-05', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' };
+    const consented = member({ consent });
+    const bare = member({ id: 'm-2', memberNumber: '0002', dni: '2' });
+    await write([consented, bare]);
+
+    await run();
+
+    const [first, second] = await stored();
+    expect(first!.consent).toEqual(consent);
+    expect(second).not.toHaveProperty('consent');
+  });
+
+  it('refuses a file with a consent that is not well formed, writing nothing', async () => {
+    await write([{ ...member(), consent: { form: 'oral', givenOn: '2026-10-05', recordedBy: 'u', recordedAt: '2026-10-05T15:00:00.000Z' } }]);
+
+    await expect(run()).rejects.toThrow(/element 0/);
+    expect(await stored()).toEqual([]);
+  });
+
   it('reads a member stored before disciplines existed as having none', async () => {
     const { disciplineIds: _none, ...legacy } = member();
     await write([legacy]);

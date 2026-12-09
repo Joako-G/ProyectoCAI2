@@ -54,6 +54,7 @@ describe('GET /api/members/summary', () => {
       upToDate: 1,
       debtors: 0,
       overdue: 0,
+      withoutConsent: 0,
       ids: { upToDate: [activeId], debtors: [], overdue: [] },
     });
   });

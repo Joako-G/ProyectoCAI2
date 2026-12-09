@@ -10,8 +10,11 @@ import type { PricingConfig } from '../payments/pricing-config.types.js';
 import type { MemberSummary } from './member-summary.types.js';
 
 // Ports owned by this module; the members, memberships and pricing services and the payments repository satisfy them.
+// The summary also counts the members that have no consent (RNF-09), whatever their status.
+type SummaryMember = AccountMember & { consent?: unknown };
+
 export interface MemberSummaryServiceDeps {
-  members: { list(): Promise<AccountMember[]> };
+  members: { list(): Promise<SummaryMember[]> };
   memberships: { list(): Promise<Membership[]> };
   payments: { list(): Promise<Payment[]> };
   pricing: { get(): Promise<PricingConfig> };
@@ -32,7 +35,9 @@ export function createMemberSummaryService({ members, memberships, payments, pri
 
       const ids: MemberSummary['ids'] = { upToDate: [], debtors: [], overdue: [] };
       let inactive = 0;
+      let withoutConsent = 0;
       for (const member of allMembers) {
+        if (!member.consent) withoutConsent += 1;
         if (member.status !== 'active') {
           inactive += 1;
           continue;
@@ -50,6 +55,7 @@ export function createMemberSummaryService({ members, memberships, payments, pri
         upToDate: ids.upToDate.length,
         debtors: ids.debtors.length,
         overdue: ids.overdue.length,
+        withoutConsent,
         ids,
       };
     },
