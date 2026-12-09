@@ -268,6 +268,16 @@ describe('disciplines API', () => {
     expect(await edited.json()).toMatchObject({ teachers: ['Test teacher'], leadTeacher: 'Test teacher', teacherIds: [TEACHER], leadTeacherId: TEACHER });
   });
 
+  it('shows the teacher accounts assigned to a discipline saved before teachers were accounts, instead of its typed names', async () => {
+    const { send, service } = await startApi();
+    const legacy = await service.create(basketball, 'user-test');
+
+    // The head secretary gives the old discipline to a teacher from Usuarios, without editing the discipline.
+    await send('PATCH', `/users/${TEACHER}`, { disciplineIds: [legacy.id] });
+
+    expect(await (await send('GET', `/api/disciplines/${legacy.id}`)).json()).toMatchObject({ teachers: ['Test teacher'], leadTeacher: 'Test teacher', teacherIds: [TEACHER], leadTeacherId: TEACHER });
+  });
+
   it('returns 409 conflict for a duplicate name on create and update', async () => {
     const { send } = await startApi();
     await send('POST', '/api/disciplines', BASKETBALL);
