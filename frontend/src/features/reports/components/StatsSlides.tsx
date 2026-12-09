@@ -222,15 +222,15 @@ export function ExpensesSlide({ months, expenses, retryExpenses }: Pick<RangeDat
 const count = (value: number) => `${value} ${value === 1 ? 'socio' : 'socios'}`;
 
 /** How the collection stands today: who is up to date, who owes, for how long and how much. It does not depend on the period. */
-export function CollectionSlide({ collection, retry }: { collection: LoadState<{ rows: DebtNotice[]; active: number }>; retry: () => void }) {
+export function CollectionSlide({ collection, retry }: { collection: LoadState<{ rows: DebtNotice[]; active: number; threshold?: number }>; retry: () => void }) {
   return (
     <Async state={collection} what="las deudas" retry={retry}>
-      {({ rows, active }) => {
-        const summary = collectionSummary(rows, active);
+      {({ rows, active, threshold }) => {
+        const summary = collectionSummary(rows, active, threshold);
         const standing = [
           { key: 'upToDate', label: 'Están al día', value: summary.upToDate, color: UP_TO_DATE_COLOR },
-          { key: 'debtors', label: 'Deben hasta 3 meses', value: summary.debtors, color: EXPENSE_COLOR },
-          { key: 'deregistered', label: 'Deben más de 3 meses', value: summary.deregistered, color: LONG_DEBT_COLOR },
+          { key: 'debtors', label: summary.debtorsLabel, value: summary.debtors, color: EXPENSE_COLOR },
+          { key: 'deregistered', label: summary.deregisteredLabel, value: summary.deregistered, color: LONG_DEBT_COLOR },
         ].filter((item) => item.value > 0);
         const worst = Math.max(1, ...summary.byMonths.map(({ count: members }) => members));
         if (summary.active === 0) return <p className="members-page__notice">No hay socios activos para mostrar.</p>;
@@ -254,7 +254,7 @@ export function CollectionSlide({ collection, retry }: { collection: LoadState<{
             {rows.length > 0 ? (
               <div className="stats__split">
                 <section className="stats__card" aria-label="Antigüedad de la deuda">
-                  <h3 className="stats__title">¿Cuántos meses deben?</h3>
+                  <h3 className="stats__title">¿Cuántas cuotas vencidas deben?</h3>
                   <ul className="stats__rows">
                     {summary.byMonths.map(({ label, count: members }) => (
                       <li key={label} className="stats__row">
@@ -269,7 +269,7 @@ export function CollectionSlide({ collection, retry }: { collection: LoadState<{
                   <ul className="stats__rows">
                     {summary.top.map((row) => (
                       <li key={row.memberId} className="stats__row">
-                        <div className="stats__row-head"><span>{row.name} <span className="stats__note">N° {row.memberNumber} · {row.unpaidPeriodCount} {row.unpaidPeriodCount === 1 ? 'mes' : 'meses'}</span></span><span>{formatAmount(row.total)}</span></div>
+                        <div className="stats__row-head"><span>{row.name} <span className="stats__note">N° {row.memberNumber} · {row.dueMonthCount} {row.dueMonthCount === 1 ? 'cuota vencida' : 'cuotas vencidas'}</span></span><span>{formatAmount(row.total)}</span></div>
                       </li>
                     ))}
                   </ul>

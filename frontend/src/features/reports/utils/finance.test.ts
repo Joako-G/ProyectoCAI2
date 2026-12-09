@@ -7,7 +7,7 @@ import { aggregateRevenue, collectionSummary, expensesByCategory, expensesByMont
 const expense = (date: string, amount: number, category: Expense['category'] = 'services'): Expense => ({ id: `${date}-${amount}`, date, amount, category, description: 'x', createdBy: 'u', createdAt: date });
 
 const debt = (overrides: Partial<DebtNotice>): DebtNotice => ({
-  memberId: 'm', memberNumber: '0001', name: 'Socio', standing: 'debtor', unpaidPeriodCount: 1, total: 1000,
+  memberId: 'm', memberNumber: '0001', name: 'Socio', standing: 'debtor', unpaidPeriodCount: 1, dueMonthCount: 1, upcoming: null, total: 1000,
   recipient: 'member', recipientName: 'Socio', recipientContact: '', link: null, numberIssue: true, ...overrides,
 });
 
@@ -44,22 +44,35 @@ describe('expenses', () => {
 });
 
 describe('collectionSummary', () => {
+  // Due months, not owed months, decide how long a member has been in debt.
   const rows = [
-    debt({ memberId: 'a', unpaidPeriodCount: 1, total: 3000 }),
-    debt({ memberId: 'b', unpaidPeriodCount: 3, total: 12000 }),
-    debt({ memberId: 'c', unpaidPeriodCount: 5, total: 30000, standing: 'deregistered' }),
+    debt({ memberId: 'a', unpaidPeriodCount: 2, dueMonthCount: 1, total: 3000 }),
+    debt({ memberId: 'b', unpaidPeriodCount: 1, dueMonthCount: 1, total: 12000 }),
+    debt({ memberId: 'c', unpaidPeriodCount: 5, dueMonthCount: 5, total: 30000, standing: 'deregistered' }),
   ];
 
-  it('counts who is up to date, who owes and how long, and how much is owed', () => {
-    const summary = collectionSummary(rows, 10);
+  it('counts who is up to date, who owes and for how many due fees, and how much is owed', () => {
+    const summary = collectionSummary(rows, 10, 2);
 
     expect(summary).toMatchObject({ active: 10, upToDate: 7, debtors: 2, deregistered: 1, owed: 45000, collectionRate: 70 });
-    expect(summary.byMonths).toEqual([{ label: '1 mes', count: 1 }, { label: '2 meses', count: 0 }, { label: '3 meses', count: 1 }, { label: '4 o más', count: 1 }]);
+    expect(summary.byMonths).toEqual([{ label: '1 cuota vencida', count: 2 }, { label: '2 o más vencidas', count: 1 }]);
     expect(summary.top.map(({ memberId }) => memberId)).toEqual(['c', 'b', 'a']);
   });
 
+  it('follows the deregistration threshold in the labels and the buckets', () => {
+    expect(collectionSummary(rows, 10, 2)).toMatchObject({ debtorsLabel: 'Deben 1 cuota vencida', deregisteredLabel: 'De baja (2 o más vencidas)' });
+
+    const three = collectionSummary(rows, 10, 3);
+    expect(three).toMatchObject({ debtorsLabel: 'Deben hasta 2 cuotas vencidas', deregisteredLabel: 'De baja (3 o más vencidas)' });
+    expect(three.byMonths).toEqual([{ label: '1 cuota vencida', count: 2 }, { label: '2 cuotas vencidas', count: 0 }, { label: '3 o más vencidas', count: 1 }]);
+  });
+
+  it('words the labels without a number when the threshold is not known', () => {
+    expect(collectionSummary(rows, 10)).toMatchObject({ debtorsLabel: 'Deben cuotas vencidas', deregisteredLabel: 'De baja' });
+  });
+
   it('has no rate without active members and never counts a negative number up to date', () => {
-    expect(collectionSummary([], 0).collectionRate).toBeUndefined();
-    expect(collectionSummary(rows, 2).upToDate).toBe(0);
+    expect(collectionSummary([], 0, 2).collectionRate).toBeUndefined();
+    expect(collectionSummary(rows, 2, 2).upToDate).toBe(0);
   });
 });

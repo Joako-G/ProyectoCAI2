@@ -3,6 +3,7 @@ import { toIsoDate } from '../../shared/date.js';
 import { isMinor } from '../members/member.validation.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
+import { dueSummary } from '../payments/account.js';
 import { calculateCharge } from '../payments/charge.js';
 import { deriveMemberAccount } from '../payments/member-account.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
@@ -327,6 +328,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
             name,
             standing,
             unpaidPeriodCount: owed.length,
+            ...dueSummary(owed, asOf, config.surchargeTiers),
             total,
             recipient,
             recipientName,

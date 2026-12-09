@@ -4,7 +4,12 @@ export interface DebtNotice {
   memberNumber: string;
   name: string;
   standing: 'debtor' | 'deregistered';
+  /** Every owed month, due or not. */
   unpaidPeriodCount: number;
+  /** Owed months already due: the ones that count toward the standing. */
+  dueMonthCount: number;
+  /** The owed month not yet due and its due date, `YYYY-MM-DD`. */
+  upcoming: { period: string; dueDate: string } | null;
   /** Pesos owed as of the list date; it changes with the surcharge tier of the payment date. */
   total: number;
   recipient: 'member' | 'guardian';
@@ -54,7 +59,7 @@ export interface WelcomeNotice {
 }
 
 /** Mirrors `DueSoonNotice` in backend/src/modules/notices/notice.types.ts. */
-export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount'>;
+export type DueSoonNotice = Omit<DebtNotice, 'standing' | 'unpaidPeriodCount' | 'dueMonthCount' | 'upcoming'>;
 
 export interface DueSoonList {
   asOf: string;

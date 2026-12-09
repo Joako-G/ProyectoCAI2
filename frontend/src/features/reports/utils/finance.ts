@@ -51,31 +51,52 @@ export interface CollectionSummary {
   upToDate: number;
   debtors: number;
   deregistered: number;
+  /** Wording of the two debt groups, following the deregistration threshold. */
+  debtorsLabel: string;
+  deregisteredLabel: string;
   /** Pesos owed by every member with debt, as of the list date. */
   owed: number;
   /** Share of the active members with nothing owed, in percent; `undefined` without active members. */
   collectionRate: number | undefined;
-  /** Members with debt by number of unpaid months. */
+  /** Members with debt by number of due (overdue) fees; the last bucket is the threshold or more. */
   byMonths: Array<{ label: string; count: number }>;
   /** The members who owe the most. */
   top: DebtNotice[];
 }
 
 const TOP_DEBTORS = 5;
+/** Last bucket of the due-fee distribution when the configured threshold could not be read. */
+const UNKNOWN_THRESHOLD_BUCKETS = 3;
 
-/** Where the collection stands today: who is up to date, who owes and for how long. */
-export function collectionSummary(rows: readonly DebtNotice[], activeMembers: number): CollectionSummary {
+const dueFees = (count: number) => `${count} ${count === 1 ? 'cuota vencida' : 'cuotas vencidas'}`;
+
+/**
+ * Where the collection stands today: who is up to date, who owes and for how many due fees. A member is deregistered from
+ * `threshold` due fees on (the editable pricing setting); without it the wording stays generic. Owed months that are not due yet do not count.
+ */
+export function collectionSummary(rows: readonly DebtNotice[], activeMembers: number, threshold?: number): CollectionSummary {
   const deregistered = rows.filter(({ standing }) => standing === 'deregistered').length;
   const upToDate = Math.max(0, activeMembers - rows.length);
-  const bucket = (label: string, test: (months: number) => boolean) => ({ label, count: rows.filter(({ unpaidPeriodCount }) => test(unpaidPeriodCount)).length });
+  const last = Math.max(1, threshold ?? UNKNOWN_THRESHOLD_BUCKETS);
+  const byMonths = Array.from({ length: last }, (_unused, index) => {
+    const due = index + 1;
+    const open = due === last;
+    return {
+      label: open ? `${due} o más vencidas` : dueFees(due),
+      count: rows.filter(({ dueMonthCount }) => (open ? dueMonthCount >= due : dueMonthCount === due)).length,
+    };
+  });
+  const debtorsMax = threshold === undefined ? undefined : threshold - 1;
   return {
     active: activeMembers,
     upToDate,
     debtors: rows.length - deregistered,
     deregistered,
+    debtorsLabel: debtorsMax === undefined ? 'Deben cuotas vencidas' : debtorsMax <= 1 ? 'Deben 1 cuota vencida' : `Deben hasta ${dueFees(debtorsMax)}`,
+    deregisteredLabel: threshold === undefined ? 'De baja' : `De baja (${threshold} o más vencidas)`,
     owed: sum(rows.map(({ total }) => total)),
     collectionRate: activeMembers > 0 ? (upToDate / activeMembers) * 100 : undefined,
-    byMonths: [bucket('1 mes', (months) => months === 1), bucket('2 meses', (months) => months === 2), bucket('3 meses', (months) => months === 3), bucket('4 o más', (months) => months >= 4)],
+    byMonths,
     top: [...rows].sort((a, b) => b.total - a.total).slice(0, TOP_DEBTORS),
   };
 }

@@ -31,6 +31,16 @@ describe('NoticesView', () => {
     expect(screen.getByText(/puede cambiar según la fecha de pago/)).toBeInTheDocument();
   });
 
+  it('counts the due fees apart from the one about to fall due', async () => {
+    stubList(buildNoticeList([buildNotice({ unpaidPeriodCount: 2, dueMonthCount: 1, upcoming: { period: '2026-11', dueDate: '2026-11-11' } })]));
+    render(<NoticesView />);
+
+    const table = await screen.findByRole('table', { name: 'Socios con deuda' });
+    expect(within(table).getByRole('columnheader', { name: 'Cuotas vencidas' })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: 'Meses adeudados' })).not.toBeInTheDocument();
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('1 cuota vencida · 1 por vencer (vence el 11/11/2026)');
+  });
+
   it('opens the WhatsApp link of a usable row in a new tab', async () => {
     stubList(buildNoticeList([buildNotice({ link: 'https://wa.me/5493815550101?text=Hola' })]));
     render(<NoticesView />);

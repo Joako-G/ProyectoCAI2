@@ -3,6 +3,7 @@ import { usePagination } from '../../../hooks/usePagination';
 import { DeskCard } from '../../../components/desk/DeskCard';
 import { DeskStat } from '../../../components/desk/DeskStat';
 import { formatIsoDate } from '../../members/utils/member-format';
+import { describeAccountDebt } from '../../payments/utils/account-debt-format';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { useDebtNotices } from '../hooks/useNoticeList';
 import { recipientLabel, standingLabel } from '../utils/notice-format';
@@ -49,7 +50,7 @@ export function DebtNoticesPanel() {
                 <thead>
                   <tr className="table-head">
                     <th scope="col">N° de socio</th><th scope="col">Socio</th><th scope="col">Estado</th>
-                    <th scope="col">Meses adeudados</th><th scope="col">Total</th><th scope="col">Destinatario</th><th scope="col">Aviso</th>
+                    <th scope="col">Cuotas vencidas</th><th scope="col">Total</th><th scope="col">Destinatario</th><th scope="col">Aviso</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -58,7 +59,7 @@ export function DebtNoticesPanel() {
                       <td className="members-table__mono" data-label="N° de socio">{notice.memberNumber}</td>
                       <td data-label="Socio">{notice.name}</td>
                       <td data-label="Estado">{standingLabel(notice.standing)}</td>
-                      <td data-label="Meses adeudados">{notice.unpaidPeriodCount}</td>
+                      <td data-label="Cuotas vencidas">{describeAccountDebt(notice)}</td>
                       <td className="members-table__mono" data-label="Total">{formatPesos(notice.total)}</td>
                       <td data-label="Destinatario">{recipientLabel(notice)}</td>
                       <td><NoticeLink notice={notice} /></td>

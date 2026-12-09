@@ -172,7 +172,7 @@ describe('the standings store', () => {
 
 describe('the debtors list', () => {
   const notice = (memberId: string, total: number, link: string | null): DebtNotice => ({
-    memberId, memberNumber: '0', name: 'x', standing: 'debtor', unpaidPeriodCount: 1, total, recipient: 'member', recipientName: 'Tutor', recipientContact: '1', link, numberIssue: link === null,
+    memberId, memberNumber: '0', name: 'x', standing: 'debtor', unpaidPeriodCount: 1, dueMonthCount: 1, upcoming: null, total, recipient: 'member', recipientName: 'Tutor', recipientContact: '1', link, numberIssue: link === null,
   });
 
   async function debtorsContext() {
