@@ -66,6 +66,28 @@ describe('URL routing', () => {
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/socios');
   });
 
+  it('opens Histórico at /historico for a user who may read reports and lists it in the sidebar', async () => {
+    const user = { id: '1', name: 'Demo', email: 'demo@example.com', role: 'secretary' };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (input === '/auth/me') return json({ user, capabilities: ['members:read', 'reports:read'] });
+      if (input === '/api/history/months') return json([]);
+      return json([]);
+    }));
+    renderApp('/historico');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Histórico' })).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay datos históricos importados.')).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', { name: /Histórico/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows a forbidden page for /historico, without reading the history, when reports:read is missing', async () => {
+    stubSession('teacher', ['roster:read']);
+    renderApp('/historico');
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sin acceso' })).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith('/api/history/months', expect.anything());
+  });
+
   it('opens Avisos at /avisos for a user who may read notices and lists it in the sidebar', async () => {
     const user = { id: '1', name: 'Demo', email: 'demo@example.com', role: 'secretary' };
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {

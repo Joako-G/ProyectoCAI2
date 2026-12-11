@@ -41,7 +41,7 @@ Load the club's income workbook ("ingresos 25-26") into the system and show it a
 
 ## Tasks
 - [x] T1 — Backend: migration, workbook parser (pure, tested on synthetic workbooks), `import-history` command with `--dry-run` and an idempotent re-import, read-only API (months, rows of a month, search). Route: delegated direct writer.
-- [ ] T2 — Frontend: "Histórico" section (month tabs, that sheet's columns, daily subtotals, month total, search). Route: same writer, separate commit.
+- [x] T2 — Frontend: "Histórico" section (month tabs, that sheet's columns, daily subtotals, month total, search). Route: same writer, separate commit.
 - [ ] T3 — Import the real file locally, compare every month with the Excel (counts and totals), browser check, docs (`team-handoff.md` RF-28 row, work split item 5). Route: inline.
 
 ## Progress
@@ -50,3 +50,5 @@ Load the club's income workbook ("ingresos 25-26") into the system and show it a
 - T1 NOT VERIFIED: the PostgreSQL suites did not run because Docker was not running. `tests/postgres/pg-history.repository.test.ts` is written but never executed, and the rest of the backend suite fails only with ECONNREFUSED 127.0.0.1:5432. Run `pnpm --filter @club-socios/backend test` with the Docker database up before relying on the repository.
 - T1 dry run on the real file: 12 sheets, 5618 receipts (per-sheet counts and sums are recorded in T3). The 23 rows of NOV pasted one column to the right are read from their shifted place and kept as written; FEBRERO has 544 numbering-only rows and AGOSTO 38, skipped.
 - Finding (T1): the club's own daily subtotal rows disagree with the sum of their receipts in 15 blocks across 7 sheets (typed values, and formulas whose range misses rows or points to another cell). The screen recomputes subtotals from the receipts, as assumed; whether to show the Excel's typed values instead is a question for the owners.
+- T1 commit: `d5a022d`.
+- 2026-12-11 T2 (route: same delegated direct writer, separate commit; commit: the one titled "feat(history): show the historical receipts by month"): frontend done. Section "Histórico" at `/historico` (capability `reports:read`, listed right after Reportes) in `frontend/src/features/history/`: month tabs in workbook order, a table with the open sheet's own labels and column order, receipts grouped by date with a subtotal row per date and the month total at the end, and a search by name, DNI or receipt number across months that shows the month of each result and opens it. Read-only (only GET requests). TDD: RED observed first for the format utils and the view (modules missing); GREEN: 25 tests in `src/features/history`, plus the section and routing tests (`/historico` open for `reports:read`, forbidden without it, no request made). Full frontend suite: 117 files, 1211 tests passed (run alone). `tsc --noEmit` and `vite build` pass. Not checked in a browser yet (T3).
