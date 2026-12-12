@@ -14,7 +14,7 @@ export const discardAudit: AuditRecorder = { record: () => Promise.resolve() };
 
 /** Looks an actor up by id to snapshot their name and role. */
 export interface AuditActorDirectory {
-  find(id: string): AuditActor | undefined;
+  find(id: string): AuditActor | undefined | Promise<AuditActor | undefined>;
 }
 
 export interface AuditServiceDeps {
@@ -86,9 +86,9 @@ export function createAuditService({ repository, actors, labels, now = () => new
   let lastFailedAt: string | null = null;
 
   return {
-    // The change is already committed when this runs, and the audit file cannot share its atomic write, so a
-    // failure is logged and swallowed. Not `async`: the append starts before this returns, so a read queued
-    // right after the call (the next request) always sees the entry.
+    // The change is already committed when this runs, and the audit log cannot share its transaction, so a
+    // failure is logged and swallowed. Not `async`: with a directory that answers at once, the append starts before
+    // this returns. The entry's id and instant are fixed when `record` is called, not when the actor is found.
     record(input: AuditRecordInput): Promise<void> {
       const fail = (error: unknown) => {
         failureCount += 1;
@@ -97,19 +97,24 @@ export function createAuditService({ repository, actors, labels, now = () => new
         console.error(`Could not write the audit entry for ${input.action} on ${input.entityType}`, error);
       };
       try {
-        const found = actors.find(input.actorId);
-        const entry: AuditEntry = {
-          id: newId(),
-          at: now().toISOString(),
-          actor: found
-            ? { id: found.id, name: found.name, role: found.role }
-            : { id: input.actorId, name: input.actorId, role: 'unknown' },
-          action: input.action,
-          entityType: input.entityType,
-          entityId: input.entityId,
-          changedFields: [...(input.changedFields ?? [])],
+        const id = newId();
+        const at = now().toISOString();
+        const append = (found: AuditActor | undefined): Promise<void> => {
+          const entry: AuditEntry = {
+            id,
+            at,
+            actor: found
+              ? { id: found.id, name: found.name, role: found.role }
+              : { id: input.actorId, name: input.actorId, role: 'unknown' },
+            action: input.action,
+            entityType: input.entityType,
+            entityId: input.entityId,
+            changedFields: [...(input.changedFields ?? [])],
+          };
+          return repository.append(entry).catch(fail);
         };
-        return repository.append(entry).catch(fail);
+        const found = actors.find(input.actorId);
+        return found instanceof Promise ? found.then(append).catch(fail) : append(found);
       } catch (error) {
         fail(error);
         return Promise.resolve();

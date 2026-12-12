@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.js';
 import type { DebtNotice, WelcomeNotice } from '../../src/modules/notices/notice.types.js';
 import { MailAlreadySentError, MailNotConfiguredError, MailSendError, MailSendInProgressError, MailSendUncertainError } from '../../src/modules/notices/notice.errors.js';
 import { ConflictError, NotFoundError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 
 let server: Server;
@@ -32,10 +32,10 @@ const dueSoon = { asOf: '2026-11-09', opensOn: '2026-11-08', dueDate: '2026-11-1
 const welcome: WelcomeNotice = { memberId: 'm1', recipient: 'member', recipientName: 'A B', link: 'https://wa.me/5493815550101?text=hola', numberIssue: false, email: { available: true, maskedAddress: 'a***@club.test' } };
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanup = users.cleanup;
   server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
+    ...users.app,
     noticeService: {
       debtNotices: async () => ({ asOf: '2026-11-01', rows }),
       dueSoonNotices: async () => dueSoon,

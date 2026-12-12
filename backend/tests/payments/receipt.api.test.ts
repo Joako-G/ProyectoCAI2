@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createReceiptPdfService } from '../../src/modules/payments/receipt.service.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { ACTOR, MEMBER_ID, createTestContext, membership } from './payment.helpers.js';
 import { pdfText } from './pdf-text.js';
@@ -16,7 +16,7 @@ let annulledId: string;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await createTestContext({ memberships: [membership('basket', '2026-09-01')] });
   cleanups.push(users.cleanup, context.cleanup);
   const receiptPdfService = createReceiptPdfService({
@@ -30,7 +30,7 @@ beforeEach(async () => {
   paymentId = payment.id;
   receiptNumber = payment.receiptNumber;
   annulledId = other.id;
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, paymentService: context.service, receiptPdfService }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, paymentService: context.service, receiptPdfService }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 

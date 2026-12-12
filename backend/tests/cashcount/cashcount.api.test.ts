@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { createApp } from '../../src/app.js';
 import type { CashCountService } from '../../src/modules/cashcount/cashcount.service.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext, incomeEntry } from './helpers.js';
 
@@ -18,7 +18,7 @@ const cookies = {} as Record<Role, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await createTestContext([incomeEntry({ amount: 1000 }), incomeEntry({ receiptNumber: 2, method: 'qr', amount: 500 })]);
   cleanups.push(users.cleanup, context.cleanup);
   repository = context.repository;
@@ -26,7 +26,7 @@ beforeEach(async () => {
   preview = vi.fn(context.cashCount.preview);
   close = vi.fn(context.cashCount.close);
   history = vi.fn(context.cashCount.history);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, cashCountService: { preview, close, history } }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, cashCountService: { preview, close, history } }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

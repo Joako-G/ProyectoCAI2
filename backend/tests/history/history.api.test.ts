@@ -6,7 +6,7 @@ import { createHistoryService } from '../../src/modules/history/history.service.
 import type { HistoryRepository } from '../../src/modules/history/history.repository.js';
 import type { HistoryMonth } from '../../src/modules/history/history.types.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 
 const month: HistoryMonth = {
@@ -21,7 +21,7 @@ const cookies = {} as Record<Role, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanups.push(users.cleanup);
   repository = {
     replaceAll: vi.fn(),
@@ -29,7 +29,7 @@ beforeEach(async () => {
     getMonth: vi.fn(async (period: string) => (period === month.period ? { month, rows: [row] } : undefined)),
     search: vi.fn(async () => [{ ...row, period: month.period, sheetName: month.sheetName }]),
   };
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, historyService: createHistoryService({ repository }) }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, historyService: createHistoryService({ repository }) }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

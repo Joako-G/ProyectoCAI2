@@ -1,36 +1,32 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import demoUsers from '../../database/demo-users.json';
-import { legacyRoles, type DemoUser } from './user.types.js';
+import type { DemoUser } from './user.types.js';
 
-// src/modules/users and dist/modules/users are both three levels below the backend package directory.
-export const defaultUsersFilePath = join(__dirname, '..', '..', '..', 'data', 'users.json');
+export type UserInsertResult = { ok: true } | { ok: false; failure: 'duplicate-email' };
 
-export class UserRepository {
-  private users: DemoUser[];
+/** What a change to an account decides: the account to store, or that the request does not fit the stored one. */
+export type UserChange = { ok: true; user: DemoUser } | { ok: false; failure: 'invalid' };
 
-  constructor(private readonly storePath: string, private readonly persistOverride?: (users: DemoUser[]) => void) {
-    if (!existsSync(storePath)) {
-      mkdirSync(dirname(storePath), { recursive: true });
-      writeFileSync(storePath, `${JSON.stringify(demoUsers, null, 2)}\n`, { flag: 'wx' });
-    }
-    this.users = (JSON.parse(readFileSync(storePath, 'utf8')) as DemoUser[])
-      .map((user) => ({ ...user, role: Object.hasOwn(legacyRoles, user.role) ? legacyRoles[user.role]! : user.role }));
-  }
+export type UserUpdateResult =
+  | { ok: true; previous: DemoUser; user: DemoUser }
+  | { ok: false; failure: 'not-found' | 'invalid' | 'duplicate-email' | 'last-head-secretary' };
 
-  list(): DemoUser[] { return this.users; }
-  save(users: DemoUser[]): void {
-    if (this.persistOverride) { this.persistOverride(users); return; }
-    const temporaryPath = `${this.storePath}.${randomUUID()}.tmp`;
-    try {
-      writeFileSync(temporaryPath, `${JSON.stringify(users, null, 2)}\n`, { flag: 'wx' });
-      renameSync(temporaryPath, this.storePath);
-    } finally {
-      if (existsSync(temporaryPath)) {
-        try { unlinkSync(temporaryPath); } catch { /* Best-effort cleanup. */ }
-      }
-    }
-  }
-  replace(users: DemoUser[]): void { this.save(users); this.users = users; }
+/**
+ * The accounts as the users service, the login and the audit log need them. Every method that changes accounts is one
+ * transaction, so a failed change leaves the accounts as they were.
+ */
+export interface UserRepository {
+  /** Every account, in the order they were added. */
+  list(): Promise<DemoUser[]>;
+  findById(id: string): Promise<DemoUser | undefined>;
+  /** Email addresses are compared ignoring case. */
+  findByEmail(email: string): Promise<DemoUser | undefined>;
+  /** Answers `duplicate-email` when another account has the address in any case. */
+  insert(user: DemoUser): Promise<UserInsertResult>;
+  /**
+   * Reads the stored account under a lock, lets `change` decide the new one (it must be synchronous and free of side
+   * effects), and stores it. A change that would leave no active head secretary, when there was one, is refused: two
+   * simultaneous changes cannot both pass that check.
+   */
+  update(id: string, change: (current: DemoUser) => UserChange): Promise<UserUpdateResult>;
+  /** Gives the discipline to exactly these teacher accounts and takes it from every other teacher. */
+  setDisciplineTeachers(disciplineId: string, teacherIds: readonly string[]): Promise<void>;
 }

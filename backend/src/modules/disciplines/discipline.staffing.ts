@@ -21,7 +21,7 @@ export type StaffedDiscipline = Omit<Discipline, 'leadTeacherId'> & { teacherIds
 
 export interface DisciplineStaffingDeps {
   disciplines: DisciplineService;
-  users: Pick<UserRepository, 'list' | 'replace'>;
+  users: Pick<UserRepository, 'list' | 'setDisciplineTeachers'>;
 }
 
 const byName = (a: { name: string }, b: { name: string }) => foldText(a.name).localeCompare(foldText(b.name));
@@ -32,11 +32,11 @@ const byName = (a: { name: string }, b: { name: string }) => foldText(a.name).lo
  * which of them is in charge. Saving a discipline here updates those accounts.
  */
 export function createDisciplineStaffing({ disciplines, users }: DisciplineStaffingDeps) {
-  const activeTeachers = (): DemoUser[] => users.list().filter((user) => user.active && user.role === 'teacher').sort(byName);
+  const activeTeachers = async (): Promise<DemoUser[]> => (await users.list()).filter((user) => user.active && user.role === 'teacher').sort(byName);
 
-  function view(discipline: Discipline): StaffedDiscipline {
+  function view(discipline: Discipline, teachers: readonly DemoUser[]): StaffedDiscipline {
     const { leadTeacherId, ...rest } = discipline;
-    const assigned = activeTeachers().filter((teacher) => teacher.disciplineIds?.includes(discipline.id));
+    const assigned = teachers.filter((teacher) => teacher.disciplineIds?.includes(discipline.id));
     // A discipline saved before teachers were accounts keeps its typed names only while no account teaches it;
     // once the head secretary assigns it to a teacher from Usuarios, the accounts are what the club means.
     if (leadTeacherId === undefined && assigned.length === 0) return { ...rest, teacherIds: [], leadTeacherId: null };
@@ -46,10 +46,10 @@ export function createDisciplineStaffing({ disciplines, users }: DisciplineStaff
   }
 
   // The request names accounts; the discipline keeps their names as they are today, plus the id of the one in charge.
-  function toInput(raw: unknown): { input: DisciplineInput; teacherIds: string[] } {
+  async function toInput(raw: unknown): Promise<{ input: DisciplineInput; teacherIds: string[] }> {
     const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
     const errors: Record<string, string> = {};
-    const candidates = new Map(activeTeachers().map((teacher) => [teacher.id, teacher]));
+    const candidates = new Map((await activeTeachers()).map((teacher) => [teacher.id, teacher]));
     const sent = Array.isArray(body.teacherIds) ? [...new Set(body.teacherIds)] : [];
     const chosen = sent.map((id) => (typeof id === 'string' ? candidates.get(id) : undefined));
 
@@ -88,54 +88,42 @@ export function createDisciplineStaffing({ disciplines, users }: DisciplineStaff
     };
   }
 
-  // Gives the discipline to exactly these teacher accounts and takes it from every other one.
-  function assign(disciplineId: string, teacherIds: readonly string[]): void {
-    const current = users.list();
-    const next = current.map((user) => {
-      if (user.role !== 'teacher') return user;
-      const has = user.disciplineIds?.includes(disciplineId) ?? false;
-      const wanted = teacherIds.includes(user.id);
-      if (has === wanted) return user;
-      const others = (user.disciplineIds ?? []).filter((id) => id !== disciplineId);
-      return { ...user, disciplineIds: wanted ? [...others, disciplineId] : others };
-    });
-    if (next.some((user, index) => user !== current[index])) users.replace(next);
-  }
-
   return {
     /** The active teacher accounts, by name: the ones a discipline can be given to. */
-    teachers: (): TeacherOption[] => activeTeachers().map(({ id, name }) => ({ id, name })),
+    teachers: async (): Promise<TeacherOption[]> => (await activeTeachers()).map(({ id, name }) => ({ id, name })),
 
     async list(query?: DisciplineListQuery): Promise<StaffedDiscipline[]> {
-      return (await disciplines.list(query)).map(view);
+      const teachers = await activeTeachers();
+      return (await disciplines.list(query)).map((discipline) => view(discipline, teachers));
     },
 
     async getById(id: string): Promise<StaffedDiscipline> {
-      return view(await disciplines.getById(id));
+      return view(await disciplines.getById(id), await activeTeachers());
     },
 
     async create(raw: unknown, actorId: string): Promise<StaffedDiscipline> {
-      const { input, teacherIds } = toInput(raw);
+      const { input, teacherIds } = await toInput(raw);
       const created = await disciplines.create(input, actorId);
-      assign(created.id, teacherIds);
-      return view(created);
+      // Gives the discipline to exactly these teacher accounts and takes it from every other one.
+      await users.setDisciplineTeachers(created.id, teacherIds);
+      return view(created, await activeTeachers());
     },
 
     async update(id: string, raw: unknown, actorId: string): Promise<StaffedDiscipline> {
       // An unknown discipline is "not found" before its body is judged.
       await disciplines.getById(id);
-      const { input, teacherIds } = toInput(raw);
+      const { input, teacherIds } = await toInput(raw);
       const updated = await disciplines.update(id, input, actorId);
-      assign(id, teacherIds);
-      return view(updated);
+      await users.setDisciplineTeachers(id, teacherIds);
+      return view(updated, await activeTeachers());
     },
 
     async deactivate(id: string, actorId: string): Promise<StaffedDiscipline> {
-      return view(await disciplines.deactivate(id, actorId));
+      return view(await disciplines.deactivate(id, actorId), await activeTeachers());
     },
 
     async reactivate(id: string, actorId: string): Promise<StaffedDiscipline> {
-      return view(await disciplines.reactivate(id, actorId));
+      return view(await disciplines.reactivate(id, actorId), await activeTeachers());
     },
   };
 }

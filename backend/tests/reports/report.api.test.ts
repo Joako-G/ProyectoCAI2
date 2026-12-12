@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { createApp } from '../../src/app.js';
 import type { ReportService } from '../../src/modules/reports/report.service.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext, incomeEntry } from '../cashcount/helpers.js';
 
@@ -17,7 +17,7 @@ const cookies = {} as Record<Role, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await createTestContext([
     incomeEntry({ receiptNumber: 1, amount: 1000 }),
     incomeEntry({ receiptNumber: 2, concept: 'activityFee', disciplineId: 'basket', amount: 3000 }),
@@ -27,7 +27,7 @@ beforeEach(async () => {
   revenue = vi.fn(context.reports.revenue);
   disciplineSettlement = vi.fn(context.reports.disciplineSettlement);
   disciplineIncome = vi.fn(context.reports.disciplineIncome);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, reportService: { revenue, disciplineSettlement, disciplineIncome } }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, reportService: { revenue, disciplineSettlement, disciplineIncome } }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.js';
 import type { AccessCheck } from '../../src/modules/access/access.types.js';
 import type { FaceService } from '../../src/modules/faces/face.service.js';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { descriptor } from './helpers.js';
 
@@ -29,11 +29,11 @@ function urlOf(server: Server): string {
 }
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanup = users.cleanup;
   [enabled, disabled] = await Promise.all([
-    listenOnFetchSafePort(createApp({ storePath: users.storePath, faceService: service })),
-    listenOnFetchSafePort(createApp({ storePath: users.storePath, facesUnavailable: true })),
+    listenOnFetchSafePort(createApp({ ...users.app, faceService: service })),
+    listenOnFetchSafePort(createApp({ ...users.app, facesUnavailable: true })),
   ]);
   [enabledUrl, disabledUrl] = [urlOf(enabled), urlOf(disabled)];
 });

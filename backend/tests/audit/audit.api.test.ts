@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createAuditService } from '../../src/modules/audit/audit.service.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { actors, createTestContext } from './helpers.js';
 
@@ -15,10 +15,10 @@ const cookies = {} as Record<Role, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   context = await createTestContext();
   cleanups.push(users.cleanup, context.cleanup);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, auditService: context.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, auditService: context.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });
@@ -62,7 +62,7 @@ describe('audit API', () => {
       now: () => new Date('2026-11-01T15:00:00Z'),
     });
     await failing.record({ actorId: 'user-head', action: 'create', entityType: 'member', entityId: 'm1' });
-    const other = await listenOnFetchSafePort(createApp({ storePath: (await createUsersFile()).storePath, auditService: failing }));
+    const other = await listenOnFetchSafePort(createApp({ ...(await createTestUsers()).app, auditService: failing }));
     try {
       const url = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
       const response = await fetch(`${url}/api/audit`, { headers: { cookie: await signIn(url, 'head_secretary') } });
@@ -107,7 +107,7 @@ describe('audit API', () => {
     cleanups.push(withLabels.cleanup);
     await withLabels.service.record({ actorId: 'user-head', action: 'create', entityType: 'payment', entityId: 'pay-7' });
     await withLabels.service.record({ actorId: 'user-head', action: 'create', entityType: 'payment', entityId: 'pay-8' });
-    const other = await listenOnFetchSafePort(createApp({ storePath: (await createUsersFile()).storePath, auditService: withLabels.service }));
+    const other = await listenOnFetchSafePort(createApp({ ...(await createTestUsers()).app, auditService: withLabels.service }));
     try {
       const url = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
       const response = await fetch(`${url}/api/audit?member=0007`, { headers: { cookie: await signIn(url, 'head_secretary') } });

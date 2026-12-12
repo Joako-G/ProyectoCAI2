@@ -6,7 +6,7 @@ import { createGreetingBus } from '../../src/modules/access/greeting.bus.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createFakeFaceRepository, descriptor } from './helpers.js';
 
@@ -27,9 +27,9 @@ let baseUrl: string;
 let cleanup: () => Promise<void>;
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanup = users.cleanup;
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, faceService, faceEnrollment, greetings, accessService: { check: async () => ({ result: 'red', reason: 'not_found' }) }, displayHeartbeatMs: 40 }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, faceService, faceEnrollment, greetings, accessService: { check: async () => ({ result: 'red', reason: 'not_found' }) }, displayHeartbeatMs: 40 }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 

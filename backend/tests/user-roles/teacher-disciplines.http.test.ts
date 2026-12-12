@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext as createDisciplines } from '../disciplines/helpers.js';
 
@@ -13,11 +13,11 @@ let disciplineId: string;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const disciplines = await createDisciplines();
   cleanups.push(users.cleanup, disciplines.cleanup);
   disciplineId = (await disciplines.service.create({ name: 'Básquet', teachers: ['T'], leadTeacher: 'T' }, 'user-test')).id;
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, disciplineService: disciplines.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, disciplineService: disciplines.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   cookie = await signIn(baseUrl, 'head_secretary');
 });

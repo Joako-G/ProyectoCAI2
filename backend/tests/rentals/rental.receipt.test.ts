@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.js';
 import { renderRentalReceiptPdf, type RentalReceiptDocument } from '../../src/modules/payments/receipt.pdf.js';
 import { createRentalReceiptService, monthLabel } from '../../src/modules/rentals/rental.receipt.js';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { pdfText } from '../payments/pdf-text.js';
 import { chargeBody, createTestContext, HEAD } from './helpers.js';
@@ -106,10 +106,10 @@ describe('GET /api/rentals/charges/:id/receipt.pdf', () => {
   const cleanups: Array<() => Promise<void>> = [];
 
   beforeEach(async () => {
-    const users = await createUsersFile();
+    const users = await createTestUsers();
     const context = await createTestContext();
     cleanups.push(users.cleanup, context.cleanup);
-    server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, rentalService: context.service }));
+    server = await listenOnFetchSafePort(createApp({ ...users.app, rentalService: context.service }));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const { space, tenant } = await context.seed();
     id = (await context.service.charges.charge(chargeBody({ tenantId: tenant.id, spaceId: space.id }), 'user-secretary')).id;

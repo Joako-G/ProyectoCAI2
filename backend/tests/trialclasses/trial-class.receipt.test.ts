@@ -5,7 +5,7 @@ import { createApp } from '../../src/app.js';
 import { renderTrialClassReceiptPdf, type TrialClassReceiptDocument } from '../../src/modules/payments/receipt.pdf.js';
 import { createTrialClassReceiptService } from '../../src/modules/trialclasses/trial-class.receipt.js';
 import { NotFoundError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { pdfText } from '../payments/pdf-text.js';
 import { createTestContext, validBody } from './helpers.js';
@@ -88,10 +88,10 @@ describe('GET /api/payments/trial-classes/:id/receipt.pdf', () => {
   const cleanups: Array<() => Promise<void>> = [];
 
   beforeEach(async () => {
-    const users = await createUsersFile();
+    const users = await createTestUsers();
     const context = await createTestContext();
     cleanups.push(users.cleanup, context.cleanup);
-    server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, trialClassService: context.service, paymentService: context.payments.service }));
+    server = await listenOnFetchSafePort(createApp({ ...users.app, trialClassService: context.service, paymentService: context.payments.service }));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     id = (await context.service.charge(validBody, 'user-secretary')).id;
   });

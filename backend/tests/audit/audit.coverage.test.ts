@@ -37,8 +37,7 @@ import { createPaymentIncomeSource } from '../../src/modules/reports/income.sour
 import { createReportService } from '../../src/modules/reports/report.service.js';
 import { createAccountStandingSource } from '../../src/modules/reports/standing.source.js';
 import { createFakeFaceRepository, descriptor } from '../faces/helpers.js';
-import { UserRepository } from '../../src/modules/users/user.repository.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
 import { usePostgres } from '../helpers/postgres.js';
@@ -443,15 +442,15 @@ afterEach(async () => {
 
 /** The whole application over temporary files, wired like server.ts, sharing one audit service. */
 async function startApp(failingAudit = false) {
-  const users = await createUsersFile();
+  const users = await createTestUsers(undefined, db.pool);
   const dir = await mkdtemp(join(tmpdir(), 'audit-coverage-'));
   cleanups.push(users.cleanup, () => rm(dir, { recursive: true, force: true }));
   const now = () => TODAY;
-  const userRepository = new UserRepository(users.storePath);
+  const userRepository = users.repository;
   const failing: AuditRepository = { append: async () => { throw new Error('audit disk full'); }, list: async () => [] };
   const auditService = createAuditService({
     repository: failingAudit ? failing : createPgAuditRepository(db.pool),
-    actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
+    actors: { find: (id) => userRepository.findById(id) },
     now,
   });
   const disciplineService = createDisciplineService({ repository: createPgDisciplineRepository(db.pool), audit: auditService, now });
@@ -494,8 +493,7 @@ async function startApp(failingAudit = false) {
   });
   const faceEnrollment = createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: () => undefined, publicScreenCount: () => 1 }, now });
   const server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
-    userRepository,
+    ...users.app,
     memberService,
     disciplineService,
     membershipService,

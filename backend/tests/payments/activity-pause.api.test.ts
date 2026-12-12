@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { MEMBER_ID, createTestContext, membership } from './payment.helpers.js';
 
@@ -14,10 +14,10 @@ const cleanups: Array<() => Promise<void>> = [];
 
 // Today is 2026-10-05. The member is in basket since September and in volley since October.
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await createTestContext({ memberships: [membership('basket', '2026-09-01'), membership('volley', '2026-10-01')] });
   cleanups.push(users.cleanup, context.cleanup);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, paymentService: context.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, paymentService: context.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

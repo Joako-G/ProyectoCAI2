@@ -1,10 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createRosterService } from '../../src/modules/roster/roster.service.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext as createDisciplines } from '../disciplines/helpers.js';
 import { adultInput, createTestContext as createMembers } from '../members/helpers.js';
@@ -15,7 +14,7 @@ let baseUrl: string;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const members = await createMembers();
   const disciplines = await createDisciplines();
   const memberships = await createMemberships();
@@ -27,11 +26,9 @@ beforeAll(async () => {
   await memberships.service.syncMember(member.id, [mine.id], '2026-02-01');
   await memberships.service.syncMember(member.id, [theirs.id], '2026-03-01');
   // The teacher account is assigned only the first discipline (and one that no longer exists).
-  const stored = JSON.parse(await readFile(users.storePath, 'utf8')) as Array<Record<string, unknown>>;
-  for (const user of stored) if (user.role === 'teacher') user.disciplineIds = [mine.id, 'removed'];
-  await writeFile(users.storePath, JSON.stringify(stored));
+  await users.repository.update('user-teacher', (teacher) => ({ ok: true, user: { ...teacher, disciplineIds: [mine.id, 'removed'] } }));
   server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
+    ...users.app,
     rosterService: createRosterService({ memberships: memberships.service, members: members.service, disciplines: disciplines.service }),
   }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext } from './pricing-config.helpers.js';
 
@@ -14,10 +14,10 @@ const cleanups: Array<() => Promise<void>> = [];
 let context: Awaited<ReturnType<typeof createTestContext>>;
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   context = await createTestContext();
   cleanups.push(users.cleanup, context.cleanup);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, pricingConfigService: context.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, pricingConfigService: context.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

@@ -5,7 +5,7 @@ import type { TrialClass } from './trial-class.types.js';
 /** Ports owned by the trial class receipt; the trial class service and the users repository satisfy them as they are. */
 export interface TrialClassReceiptDeps {
   trialClasses: { getById(id: string): Promise<TrialClass> };
-  users: { list(): ReadonlyArray<{ id: string; name: string }> };
+  users: { list(): ReadonlyArray<{ id: string; name: string }> | Promise<ReadonlyArray<{ id: string; name: string }>> };
 }
 
 export interface TrialClassReceiptPdf {
@@ -20,7 +20,7 @@ export function createTrialClassReceiptService({ trialClasses, users }: TrialCla
   return {
     async render(id: string, options: RenderOptions = {}): Promise<TrialClassReceiptPdf> {
       const trialClass = await trialClasses.getById(id);
-      const chargedBy = users.list().find((user) => user.id === trialClass.createdBy)?.name;
+      const chargedBy = (await users.list()).find((user) => user.id === trialClass.createdBy)?.name;
       const content = await renderTrialClassReceiptPdf(
         {
           receiptNumber: trialClass.receiptNumber,
