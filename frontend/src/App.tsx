@@ -18,6 +18,7 @@ import { PadronView } from './features/padron/components/PadronView';
 import { PaymentsRoute } from './features/payments/components/PaymentsRoute';
 import { PricingView } from './features/pricing/components/PricingView';
 import { RentalsView } from './features/rentals/components/RentalsView';
+import { HistoryView } from './features/history/components/HistoryView';
 import { ReportsView } from './features/reports/components/ReportsView';
 import { RosterView } from './features/roster/components/RosterView';
 import { MembersRoute } from './features/members/components/MembersRoute';
@@ -44,6 +45,7 @@ function pageFor(section: Section, user: AuthUser) {
     case 'access': return <AccessPage />;
     case 'cashcount': return <ArqueoView />;
     case 'reports': return <ReportsView issuedBy={user.name} canReadCashCount={can(user, 'cashcount:run')} />;
+    case 'history': return <HistoryView />;
     case 'expenses': return <ExpensesView canWrite={can(user, 'expenses:write')} />;
     case 'roster': return <RosterView />;
     case 'pricing': return <PricingView canWrite={can(user, 'config:manage')} />;

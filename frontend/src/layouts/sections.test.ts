@@ -25,9 +25,16 @@ describe('sectionsFor', () => {
   });
 
   it('gives reports to reports:read holders and the cash count only to cashcount:run holders', () => {
-    expect(sectionsFor(userWith(['members:read', 'reports:read']))).toEqual(['members', 'padron', 'reports']);
-    expect(sectionsFor(userWith(['members:read', 'reports:read', 'cashcount:run']))).toEqual(['members', 'padron', 'cashcount', 'reports']);
+    expect(sectionsFor(userWith(['members:read', 'reports:read']))).toEqual(['members', 'padron', 'reports', 'history']);
+    expect(sectionsFor(userWith(['members:read', 'reports:read', 'cashcount:run']))).toEqual(['members', 'padron', 'cashcount', 'reports', 'history']);
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('reports');
+  });
+
+  it('gives the history section to reports:read holders, right after Reportes, and never to a teacher', () => {
+    expect(sectionsFor(userWith(['reports:read', 'expenses:read']))).toEqual(['reports', 'history', 'expenses']);
+    expect(sectionsFor(userWith(['expenses:read', 'audit:read']))).not.toContain('history');
+    expect(sectionsFor(userWith(['roster:read']))).not.toContain('history');
+    expect(SECTIONS.find(({ id }) => id === 'history')).toMatchObject({ label: 'Histórico', path: '/historico', capability: 'reports:read' });
   });
 
   it('gives the payments section to payments:read holders and never to a teacher', () => {

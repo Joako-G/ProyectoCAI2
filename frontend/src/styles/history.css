@@ -1,0 +1,121 @@
+/*
+ * Histórico: the club's income workbook, month by month. A centred column in the look of the desk screens:
+ * intro, search card, month tabs and a card with the table. The table reuses the members table; here it scrolls
+ * sideways because a sheet has up to 15 columns, and it keeps the rows of the Excel's reading order.
+ */
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.history__intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.history__card {
+  padding: 18px;
+}
+
+.history__search {
+  display: flex;
+  /* A card stacks its content; here the field and its button share a row. */
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.history__search .desk-field {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.history__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.history__tab {
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.2));
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.history__tab[aria-selected='true'] {
+  color: inherit;
+  font-weight: 700;
+  border-color: currentColor;
+}
+
+.history__tab:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.history__source {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* A month has hundreds of rows and is wider than the page: it scrolls in its own box, so the sideways scrollbar and the labels stay in view. */
+.history-table__scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.history-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface, #fff);
+}
+
+.history-table {
+  min-width: 100%;
+  font-size: 12.5px;
+}
+
+.history-table th,
+.history-table td {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.history-table__money {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-table__subtotal th,
+.history-table__subtotal td,
+.history-table__total th,
+.history-table__total td {
+  font-weight: 700;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.history-table__subtotal th,
+.history-table__total th {
+  text-align: left;
+}
+
+.history-table__total th,
+.history-table__total td {
+  border-top: 2px solid currentColor;
+}

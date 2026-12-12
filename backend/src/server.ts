@@ -59,6 +59,8 @@ import { createMailer, createSmtpTransport } from './modules/notices/notice.mail
 import { createMailSendStore } from './modules/notices/notice.send-state.js';
 import { mailConfig } from './config/mail.js';
 import { combineIncomeSources, createPaymentIncomeSource, createRentalIncomeSource, createTrialClassIncomeSource } from './modules/reports/income.source.js';
+import { createHistoryService } from './modules/history/history.service.js';
+import { createPgHistoryRepository } from './modules/history/pg-history.repository.js';
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createPadronService } from './modules/padron/padron.service.js';
@@ -186,6 +188,8 @@ const cashCountService = createCashCountService({
   revenue: reportService,
   audit: auditService,
 });
+// The club's imported income workbook (RF-28): read-only, loaded by the import-history command.
+const historyService = createHistoryService({ repository: createPgHistoryRepository(pool) });
 const expenseRepository = createPgExpenseRepository(pool);
 const expenseService = createExpenseService({ repository: expenseRepository, audit: auditService });
 // Debt notices read the four sources once per request and prepare wa.me links; a Business API sender can replace the sender later.
@@ -268,7 +272,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
   return bootstrap({
     memberService,
     membershipService,

@@ -44,6 +44,8 @@ import { createPricingConfigRouter } from './modules/payments/pricing-config.rou
 import type { PaymentService } from './modules/payments/payment.service.js';
 import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
 import type { PricingConfigService } from './modules/payments/pricing-config.service.js';
+import { createHistoryRouter } from './modules/history/history.routes.js';
+import type { HistoryService } from './modules/history/history.service.js';
 import { createReportRouter } from './modules/reports/report.routes.js';
 import type { ReportService } from './modules/reports/report.service.js';
 import { createPadronRouter } from './modules/padron/padron.routes.js';
@@ -71,6 +73,8 @@ export interface AppDependencies {
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
+  // The club's imported income workbook (RF-28), read-only, served under /api/history.
+  historyService?: Pick<HistoryService, 'months' | 'month' | 'search'>;
   cashCountService?: CashCountService;
   expenseService?: ExpenseService;
   rosterService?: RosterService;
@@ -158,6 +162,10 @@ if (options.paymentService) {
 if (options.reportService) {
   // Read-only: reports:read for every request, and the router has no write route.
   app.use('/api/reports', requireCapability(authenticate, 'reports:read'), createReportRouter(options.reportService));
+}
+if (options.historyService) {
+  // Read-only: reports:read for every request, and the router has no write route. The import command is the only writer.
+  app.use('/api/history', requireCapability(authenticate, 'reports:read'), createHistoryRouter(options.historyService));
 }
 if (options.cashCountService) {
   // The daily close is the head secretary's alone; the secretary reaches reports but never the cash count.
