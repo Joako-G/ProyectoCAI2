@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { createPgSessionStore } from '../../src/modules/auth/pg-session.store.js';
 import { createPgUserRepository } from '../../src/modules/users/pg-user.repository.js';
 import { ensureInitialUsers } from '../../src/modules/users/user.bootstrap.js';
 import type { UserRepository } from '../../src/modules/users/user.repository.js';
@@ -15,7 +16,7 @@ let baseUrl: string;
 let sessionCookie: string;
 
 async function listen(users: UserRepository): Promise<{ server: Server; url: string }> {
-  const started = await listenOnFetchSafePort(createApp({ userRepository: users }));
+  const started = await listenOnFetchSafePort(createApp({ userRepository: users, sessions: createPgSessionStore(pool) }));
   return { server: started, url: `http://127.0.0.1:${(started.address() as AddressInfo).port}` };
 }
 

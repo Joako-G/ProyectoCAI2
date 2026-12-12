@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
+import type { SessionStore } from '../auth/auth.session.js';
 import { hashPassword } from './password.js';
 import type { DisciplineIdLookup } from './discipline-lookup.js';
-import type { UserChange, UserRepository, UserUpdateResult } from './user.repository.js';
+import type { UserChange, UserRepository, UserUpdateHooks, UserUpdateResult } from './user.repository.js';
 import type { DemoUser, SafeUser, UserResult } from './user.types.js';
 import { validDisciplineIds, validEmail, validName, validPassword, validRole, validUserUpdate } from './user.validation.js';
 
 export interface UserService {
   list(): Promise<SafeUser[]>;
   create(input: unknown, actorId: string): Promise<UserResult>;
-  update(id: string, input: unknown, actorId: string): Promise<UserResult>;
+  /** `sessionId` is the session making the request: it stays when the actor changes their own password. */
+  update(id: string, input: unknown, actorId: string, sessionId?: string): Promise<UserResult>;
   deactivate(id: string, actorId: string): Promise<UserResult>;
 }
 
@@ -32,9 +34,11 @@ export interface UserServiceOptions {
   audit: AuditRecorder;
   // Checks that assigned disciplines exist; without it no discipline can be assigned.
   disciplineLookup?: DisciplineIdLookup;
+  // Ends the login sessions of an account that is deactivated or whose password changes.
+  sessions?: Pick<SessionStore, 'revokeForUser'>;
 }
 
-export function createUserService(repository: UserRepository, { disciplineLookup, audit }: UserServiceOptions): UserService {
+export function createUserService(repository: UserRepository, { disciplineLookup, audit, sessions }: UserServiceOptions): UserService {
   type Assignment = { kind: 'not-teacher' } | { kind: 'invalid' } | { kind: 'valid'; ids: string[] };
   // "unknown": no lookup is configured. "skipped": the lookup was not needed (no ids sent, or the body sets a
   // non-teacher role), so the result must never decide a teacher assignment.
@@ -64,6 +68,17 @@ export function createUserService(repository: UserRepository, { disciplineLookup
     try { return await write(); } catch { return 'save-failed'; }
   }
 
+  // Deactivating ends every session of the account; a new password ends them too, except the one of a user changing their own.
+  function endSessions(actorId: string, sessionId?: string): UserUpdateHooks | undefined {
+    if (!sessions) return undefined;
+    return {
+      async afterUpdate(client, { previous, user }) {
+        if (previous.active && !user.active) await sessions.revokeForUser(client, user.id);
+        else if (previous.passwordHash !== user.passwordHash) await sessions.revokeForUser(client, user.id, user.id === actorId ? sessionId : undefined);
+      },
+    };
+  }
+
   function updateResult(outcome: UserUpdateResult | 'save-failed'): UserResult {
     if (outcome === 'save-failed') return { ok: false, failure: 'save-failed' };
     return outcome.ok ? { ok: true, user: toSafeUser(outcome.user) } : { ok: false, failure: outcome.failure };
@@ -90,7 +105,7 @@ export function createUserService(repository: UserRepository, { disciplineLookup
       return { ok: true, user: toSafeUser(user) };
     },
 
-    async update(id, input, actorId) {
+    async update(id, input, actorId, sessionId) {
       if (!(await repository.findById(id))) return { ok: false, failure: 'not-found' };
       const body = (input ?? {}) as Record<string, unknown>;
       if (!validUserUpdate(body)) return { ok: false, failure: 'invalid' };
@@ -113,7 +128,7 @@ export function createUserService(repository: UserRepository, { disciplineLookup
         if (passwordHash !== undefined) updated.passwordHash = passwordHash;
         return { ok: true, user: updated };
       };
-      const outcome = await stored(() => repository.update(id, change));
+      const outcome = await stored(() => repository.update(id, change, endSessions(actorId, sessionId)));
       if (outcome !== 'save-failed' && outcome.ok) {
         // Field names only. The password is named, never its value or hash.
         const fields = changedFields({ ...outcome.previous }, { ...outcome.user }, ['id', 'passwordHash']);
@@ -124,7 +139,7 @@ export function createUserService(repository: UserRepository, { disciplineLookup
     },
 
     async deactivate(id, actorId) {
-      const outcome = await stored(() => repository.update(id, (user) => ({ ok: true, user: { ...user, active: false } })));
+      const outcome = await stored(() => repository.update(id, (user) => ({ ok: true, user: { ...user, active: false } }), endSessions(actorId)));
       if (outcome !== 'save-failed' && outcome.ok) await audit.record({ actorId, action: 'deactivate', entityType: 'user', entityId: id });
       return updateResult(outcome);
     },

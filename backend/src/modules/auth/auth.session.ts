@@ -1,28 +1,23 @@
-import { randomBytes } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
-import type { AuthService } from './auth.service.js';
+import type { Queryable } from '../../database/transaction.js';
 import type { AuthenticatedUser } from './auth.types.js';
 
 export const SESSION_COOKIE = 'club_session';
 
-/** In-memory sessions: they are lost when the server restarts. */
-export interface SessionStore {
-  create(userId: string): Promise<string>;
-  get(token: string): Promise<string | undefined>;
-  destroy(token: string): Promise<void>;
+export interface ResolvedSession {
+  /** What identifies the session in the store (not the cookie value). */
+  sessionId: string;
+  user: AuthenticatedUser;
 }
 
-export function createSessionStore(): SessionStore {
-  const sessions = new Map<string, string>();
-  return {
-    async create(userId) {
-      const token = randomBytes(32).toString('hex');
-      sessions.set(token, userId);
-      return token;
-    },
-    get: async (token) => sessions.get(token),
-    async destroy(token) { sessions.delete(token); },
-  };
+export interface SessionStore {
+  /** Starts a session for the account and returns the token for the cookie. */
+  create(userId: string): Promise<string>;
+  /** The session and its active account, or null when the token is unknown, expired, or its account is inactive or gone. */
+  resolve(token: string): Promise<ResolvedSession | null>;
+  destroy(token: string): Promise<void>;
+  /** Ends the sessions of an account, all or all but one. It runs on the given connection so it can join a transaction. */
+  revokeForUser(client: Queryable, userId: string, exceptSessionId?: string): Promise<void>;
 }
 
 export function readSessionToken(request: Request): string | undefined {
@@ -35,20 +30,19 @@ export function readSessionToken(request: Request): string | undefined {
 
 export type Authenticator = (request: Request) => AuthenticatedUser | null;
 
-// What the session middleware found for each request: the signed-in user, or null.
-const signedIn = new WeakMap<Request, AuthenticatedUser | null>();
+// What the session middleware found for each request: the session, or null.
+const signedIn = new WeakMap<Request, ResolvedSession | null>();
 
 /**
- * Resolves the signed-in user once per request, before any router, and remembers it for `authenticate`. A request without
- * the cookie asks nothing. A failure to resolve (the database is down) goes to the error handler: the request is never
- * treated as signed in, and never as signed out either.
+ * Resolves the session and its active account once per request, before any router, and remembers it for `authenticate`.
+ * A request without the cookie asks nothing. A failure to resolve (the database is down) goes to the error handler: the
+ * request is never treated as signed in, and never as signed out either.
  */
-export function createSessionMiddleware(sessions: SessionStore, service: AuthService): RequestHandler {
+export function createSessionMiddleware(sessions: Pick<SessionStore, 'resolve'>): RequestHandler {
   return async (request, _response, next) => {
     try {
       const token = readSessionToken(request);
-      const userId = token ? await sessions.get(token) : undefined;
-      signedIn.set(request, userId ? await service.getActiveUser(userId) : null);
+      signedIn.set(request, token ? await sessions.resolve(token) : null);
       next();
     } catch (error) {
       next(error);
@@ -57,4 +51,9 @@ export function createSessionMiddleware(sessions: SessionStore, service: AuthSer
 }
 
 /** Reads the user the session middleware resolved for this request; deactivated accounts lose access immediately. */
-export const authenticate: Authenticator = (request) => signedIn.get(request) ?? null;
+export const authenticate: Authenticator = (request) => signedIn.get(request)?.user ?? null;
+
+/** The session this request came with, to keep it when the account's other sessions end. */
+export function currentSessionId(request: Request): string | undefined {
+  return signedIn.get(request)?.sessionId;
+}

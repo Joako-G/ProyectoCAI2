@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { createPgSessionStore } from '../../src/modules/auth/pg-session.store.js';
 import { createPgUserRepository } from '../../src/modules/users/pg-user.repository.js';
 import { hashPassword } from '../../src/modules/users/password.js';
 import type { Role } from '../../src/modules/users/user.types.js';
@@ -32,7 +33,7 @@ export async function createTestUsers(roles: readonly string[] = ['head_secretar
       [`user-${role}`, `Test ${role}`, emailFor(role), passwordHash, role],
     );
   }
-  return { pool, repository, app: { userRepository: repository }, cleanup: async () => undefined };
+  return { pool, repository, app: { userRepository: repository, sessions: createPgSessionStore(pool) }, cleanup: async () => undefined };
 }
 
 /** Logs in over HTTP and returns the session cookie header value. */

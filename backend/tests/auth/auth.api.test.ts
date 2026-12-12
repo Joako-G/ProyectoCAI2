@@ -4,8 +4,10 @@ import { resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { createPgSessionStore } from '../../src/modules/auth/pg-session.store.js';
 import { createPgUserRepository } from '../../src/modules/users/pg-user.repository.js';
 import { ensureInitialUsers } from '../../src/modules/users/user.bootstrap.js';
+import type { SessionStore } from '../../src/modules/auth/auth.session.js';
 import type { UserRepository } from '../../src/modules/users/user.repository.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { resetTables, sharedPool } from '../helpers/postgres.js';
@@ -14,14 +16,15 @@ import { resetTables, sharedPool } from '../helpers/postgres.js';
 let server: Server;
 let baseUrl: string;
 let repository: UserRepository;
+let pool: Awaited<ReturnType<typeof sharedPool>>;
 
-async function listen(users: UserRepository): Promise<{ server: Server; url: string }> {
-  const started = await listenOnFetchSafePort(createApp({ userRepository: users }));
+async function listen(users: UserRepository, sessions: SessionStore = createPgSessionStore(pool)): Promise<{ server: Server; url: string }> {
+  const started = await listenOnFetchSafePort(createApp({ userRepository: users, sessions }));
   return { server: started, url: `http://127.0.0.1:${(started.address() as AddressInfo).port}` };
 }
 
 beforeAll(async () => {
-  const pool = await sharedPool();
+  pool = await sharedPool();
   await resetTables(pool, 'users');
   await ensureInitialUsers({ pool, filePath: '/nonexistent/users.json' });
   repository = createPgUserRepository(pool);
@@ -119,8 +122,9 @@ describe('the session', () => {
 
   it('answers the normal server error, and does not treat the request as signed in or out, when the account cannot be read', async () => {
     let down = false;
-    const flaky: UserRepository = { ...repository, findById: async (id) => { if (down) throw new Error('connection lost'); return repository.findById(id); } };
-    const other = await listen(flaky);
+    const real = createPgSessionStore(pool);
+    const flaky: SessionStore = { ...real, resolve: async (token) => { if (down) throw new Error('connection lost'); return real.resolve(token); } };
+    const other = await listen(repository, flaky);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
       const cookie = cookieOf(await signIn('demo@club.test', 'DemoPass123!', other.url));

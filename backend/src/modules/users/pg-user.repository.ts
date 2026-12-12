@@ -104,7 +104,7 @@ export function createPgUserRepository(pool: pg.Pool): UserRepository {
       }
     },
 
-    async update(id, change) {
+    async update(id, change, hooks) {
       try {
         return await withTransaction(pool, async (client): Promise<UserUpdateResult> => {
           await lockTable(client, 'users');
@@ -128,6 +128,7 @@ export function createPgUserRepository(pool: pg.Pool): UserRepository {
             'UPDATE users SET name = $2, email = $3, password_hash = $4, role = $5, active = $6, discipline_ids = $7 WHERE id = $1',
             [id, user.name, user.email, user.passwordHash, user.role, user.active, user.disciplineIds ?? []],
           );
+          await hooks?.afterUpdate?.(client, { previous, user });
           return { ok: true, previous, user };
         });
       } catch (error) {

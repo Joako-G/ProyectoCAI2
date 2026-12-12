@@ -27,6 +27,7 @@ import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
 import { createPgAuditRepository } from './modules/audit/pg-audit.repository.js';
+import { createPgSessionStore } from './modules/auth/pg-session.store.js';
 import { createPgUserRepository } from './modules/users/pg-user.repository.js';
 import { ensureInitialUsers, warnWithoutHeadSecretary } from './modules/users/user.bootstrap.js';
 import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
@@ -278,7 +279,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool) });
   return bootstrap({
     memberService,
     membershipService,

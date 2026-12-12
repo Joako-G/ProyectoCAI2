@@ -10,7 +10,7 @@ import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { discardAudit, type AuditService } from './modules/audit/audit.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
-import { authenticate, createSessionMiddleware, createSessionStore } from './modules/auth/auth.session.js';
+import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
 import { createCashCountRouter } from './modules/cashcount/cashcount.routes.js';
@@ -98,6 +98,8 @@ export interface AppDependencies {
   backupService?: Pick<BackupService, 'status' | 'run'>;
   // The accounts. The process shares one repository with the audit log, which reads actor names from it.
   userRepository: UserRepository;
+  // The login sessions; they outlive a restart of the server.
+  sessions: SessionStore;
   // Origin allowed to send credentialed requests; defaults to the Vite dev server.
   frontendOrigin?: string;
 }
@@ -114,12 +116,12 @@ app.get('/health', (_request, response) => {
 });
 
 const authService = createAuthService(repository);
-const sessions = createSessionStore();
+const sessions = options.sessions;
 // Resolves the signed-in user once per request, before any router; `authenticate` then only reads that result.
-app.use(createSessionMiddleware(sessions, authService));
+app.use(createSessionMiddleware(sessions));
 
 app.use('/auth', createAuthRouter(authService, sessions, authenticate));
-app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRouter(createUserService(repository, { disciplineLookup: options.disciplineService, audit: options.auditService ?? discardAudit }), authenticate));
+app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRouter(createUserService(repository, { disciplineLookup: options.disciplineService, audit: options.auditService ?? discardAudit, sessions }), authenticate));
 
 // Every route below needs a session and a role allowed by modules/auth/permissions.ts; only /auth and /health are public.
 if (options.memberSummaryService) {

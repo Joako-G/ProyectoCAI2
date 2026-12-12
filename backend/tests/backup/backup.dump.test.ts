@@ -65,8 +65,15 @@ describe('dumpCandidates: the order commands are tried in', () => {
     const plan = dumpCandidates({ connectionString: URL_WITH_SECRET, env: {}, composeFile: COMPOSE, composeFileExists: true });
 
     expect(plan.map((candidate) => candidate.file)).toEqual(['docker', 'pg_dump']);
-    expect(plan[0]!.args).toEqual(['compose', '-f', COMPOSE, 'exec', '-T', '-e', 'PGPASSWORD', 'db', 'pg_dump', '-U', 'club', '-d', 'club_socios', '-Fc', '-w']);
-    expect(plan[1]!.args).toEqual(['-Fc', '-w']);
+    expect(plan[0]!.args).toEqual(['compose', '-f', COMPOSE, 'exec', '-T', '-e', 'PGPASSWORD', 'db', 'pg_dump', '-U', 'club', '-d', 'club_socios', '-Fc', '-w', '--exclude-table-data=sessions']);
+    expect(plan[1]!.args).toEqual(['-Fc', '-w', '--exclude-table-data=sessions']);
+  });
+
+  it('leaves the login sessions out of the dump in every command it builds, and does not touch an override', () => {
+    const plan = dumpCandidates({ connectionString: URL_WITH_SECRET, env: {}, composeFile: COMPOSE, composeFileExists: true });
+    for (const candidate of plan) expect(candidate.args).toContain('--exclude-table-data=sessions');
+    const override = dumpCandidates({ connectionString: URL_WITH_SECRET, env: { PG_DUMP_COMMAND: 'my-dump -Fc' }, composeFile: COMPOSE, composeFileExists: true });
+    expect(override[0]!.args).toEqual(['-Fc']);
   });
 
   it('never puts the password on a command line', () => {

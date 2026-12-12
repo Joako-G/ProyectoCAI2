@@ -94,6 +94,9 @@ export interface CandidateOptions {
   composeFileExists: boolean;
 }
 
+// The login sessions are not data to keep: restoring a backup must not sign anyone in again.
+const SESSION_EXCLUSION = ['--exclude-table-data=sessions'];
+
 /**
  * The commands to try, in order:
  * 1. `PG_DUMP_COMMAND`, when set. It is used alone: a mistake in it is reported, never replaced by another command.
@@ -118,11 +121,11 @@ export function dumpCandidates({ connectionString, env, composeFile, composeFile
     const passPassword = connection.password === '' ? [] : ['-e', 'PGPASSWORD'];
     candidates.push({
       file: 'docker',
-      args: ['compose', '-f', composeFile, 'exec', '-T', ...passPassword, 'db', 'pg_dump', '-U', connection.user, '-d', connection.database, '-Fc', '-w'],
+      args: ['compose', '-f', composeFile, 'exec', '-T', ...passPassword, 'db', 'pg_dump', '-U', connection.user, '-d', connection.database, '-Fc', '-w', ...SESSION_EXCLUSION],
       env: pgEnv.PGPASSWORD ? { PGPASSWORD: pgEnv.PGPASSWORD } : {},
     });
   }
-  candidates.push({ file: 'pg_dump', args: ['-Fc', '-w'], env: pgEnv });
+  candidates.push({ file: 'pg_dump', args: ['-Fc', '-w', ...SESSION_EXCLUSION], env: pgEnv });
   return candidates;
 }
 

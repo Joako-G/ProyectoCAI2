@@ -29,9 +29,10 @@ Move the user accounts (`backend/data/users.json`) and the login sessions (in me
 
 ## Tasks
 - [x] T1 — Users in PostgreSQL: migration, async repository, services, first-start import, `import-json`, backup sources. Route: delegated direct writer.
-- [ ] T2 — Sessions in PostgreSQL: store, request middleware, expiry, revocation, dump exclusion. Route: same writer, separate commit.
+- [x] T2 — Sessions in PostgreSQL: store, request middleware, expiry, revocation, dump exclusion. Route: same writer, separate commit.
 - [ ] T3 — Import the real accounts in the dev database, check login and a server restart, full suite, docs. Route: inline.
 
 ## Progress
 - 2026-12-12: feature document created.
 - 2026-12-12: T1 done. Route: delegated direct writer. RED: the 4 new PostgreSQL suites (repository, concurrency, importer, bootstrap) failed with missing modules before any code. GREEN: 38 tests in those files; the last-head-secretary lock was removed once and the concurrency tests failed, then restored. Ports of the old node tests are vitest suites tests/auth and tests/users. Full backend suite: 159 files / 2478 tests plus tests/database 5 files / 24 tests, all green. Earlier full runs showed 4 to 24 five-second timeouts in files unrelated to users (first test of a file migrating its schema while many files run at once); vitest testTimeout 30 s and hookTimeout 60 s fixed it. Typecheck clean.
+- 2026-12-12: T2 done. Route: same delegated writer. RED: pg-session.store tests failed on the missing module, and the two dump tests failed on the missing --exclude-table-data=sessions. GREEN: the store (hash only, 12 h idle expiry, touch every 5 min, one query per resolve, expired rows deleted at login, revokeForUser), the HTTP suite tests/auth/auth.sessions.api.test.ts (restart, logout, password change with and without self, deactivation, database failure gives 500, no query without cookie) and the dump candidates. Full backend suite: 161 files / 2505 tests plus tests/database 5 files / 24 tests, all green; typecheck clean.
