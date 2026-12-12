@@ -69,6 +69,19 @@ describe('parseHistoryWorkbook: receipt rows', () => {
     expect(month.receipts[1]!.cells[13]).toBeNull();
   });
 
+  it('keeps the zero a formula shows, as in an annulled receipt', () => {
+    const month = sept([receipt(1, day(9, 1), 'ANULADO', null, null, null, [null, null, null, null, null], { formula: 'SUM(I2:M2)', result: 0 })]);
+    expect(month.receipts[0]!.total).toBe(0);
+    expect(month.receipts[0]!.cells[13]).toBe(0);
+  });
+
+  it('takes a zero formatted as a date as a receipt without a date, not as 1899', () => {
+    const month = sept([receipt(1, new Date(Date.UTC(1899, 11, 30)), 'Ana Perez', null, 'CUOTA', 'SEPT', [null, 5000, null, null, null], 5000)]);
+    expect(month.receipts[0]!.date).toBeNull();
+    expect(month.receipts[0]!.cells[1]).toBe(0);
+    expect(month.receiptsWithoutDate).toBe(1);
+  });
+
   it('keeps ANULADO, balance, ticket and rental rows as ordinary rows with their values untouched', () => {
     const month = sept([
       receipt(1, day(9, 1), 'ANULADO', null, null, null, [null, null, null, null, null], null),

@@ -32,6 +32,7 @@ interface ReadCell {
   isDate: boolean;
 }
 
+const EXCEL_DAY_ZERO = Date.UTC(1899, 11, 30);
 const EMPTY: ReadCell = { value: null, isDate: false };
 
 function isoDate(date: Date): string {
@@ -45,7 +46,11 @@ function text(value: string): ReadCell {
 /** The value Excel shows for a cell: the cached result of a formula, never its text. */
 function readValue(raw: ExcelJS.CellValue | undefined): ReadCell {
   if (raw === null || raw === undefined) return EMPTY;
-  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? EMPTY : { value: isoDate(raw), isDate: true };
+  if (raw instanceof Date) {
+    if (Number.isNaN(raw.getTime())) return EMPTY;
+    // A cell that holds 0 with a date format is no date at all.
+    return raw.getTime() === EXCEL_DAY_ZERO ? { value: 0, isDate: false } : { value: isoDate(raw), isDate: true };
+  }
   if (typeof raw === 'number') return { value: raw, isDate: false };
   if (typeof raw === 'string') return text(raw);
   if (typeof raw === 'boolean') return { value: raw ? 'VERDADERO' : 'FALSO', isDate: false };
@@ -55,6 +60,11 @@ function readValue(raw: ExcelJS.CellValue | undefined): ReadCell {
   // A formula (shared or not): only its cached result counts. A formula without a cached result shows nothing.
   if ('formula' in raw || 'sharedFormula' in raw) return 'result' in raw ? readValue(raw.result as ExcelJS.CellValue) : EMPTY;
   return EMPTY;
+}
+
+/** exceljs drops a formula result of 0 from `value` and keeps it only in `result`; Excel shows that 0. */
+function readCell(cell: ExcelJS.Cell): ReadCell {
+  return cell.result === 0 ? { value: 0, isDate: false } : readValue(cell.value);
 }
 
 function label(raw: ExcelJS.CellValue | undefined): string {
@@ -89,7 +99,7 @@ function readLayout(sheet: ExcelJS.Worksheet): Layout {
 
 function readRow(row: ExcelJS.Row, width: number): ReadCell[] {
   const cells: ReadCell[] = [];
-  for (let column = 1; column <= width; column += 1) cells.push(readValue(row.getCell(column).value));
+  for (let column = 1; column <= width; column += 1) cells.push(readCell(row.getCell(column)));
   return cells;
 }
 
