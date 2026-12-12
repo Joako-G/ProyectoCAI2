@@ -25,7 +25,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 | `members.json`, `memberships.json`, `disciplines.json` | Joaquín | Done (see "Members, memberships and disciplines" below). Read by Manu's modules through services. |
 | `expenses.json` | Joaquín | Done (see "Expenses" below). |
 | `audit.json` | Joaquín | Done (see "Audit log" below). |
-| `users.json` (not a JSON store), sessions (in memory) | Out of scope | See the decisions below. |
+| `users.json` (not a JSON store), sessions (in memory) | Manu | Done (see "Users and sessions" below). |
 
 ## Decisions to agree first (recommendation in each row)
 
@@ -41,7 +41,7 @@ Status: **proposal, to agree between Manu and Joaquín before either starts.** R
 | Types | `uuid` or `text` ids as today, money as `integer` pesos, `date` for club dates, `timestamptz` for instants, `YYYY-MM` periods as `text` with a CHECK. |
 | Switching a store | Each store moves at once, with its data imported in the same step. No store is written to JSON and PostgreSQL at the same time. |
 | Backups | Each migrated store leaves `backup.sources.ts`; the database dump already covers it. Update `backup-restore.md`. |
-| Users and sessions | Out of this migration; decide separately. |
+| Users and sessions | Left out of the first migration; done on 2026-12-12. |
 
 ## Manu's order (one PR per step)
 
@@ -121,6 +121,10 @@ Migration `204_create_audit_entries.sql`: an append-only `audit_entries` table r
 ## Member consent (done, 2026-12-09)
 
 Migration `205_add_member_consent.sql` adds the consent (RNF-09) as five columns of `members` instead of a table of its own: the member is always read and written whole, and the consent is one immutable value per member. A CHECK keeps the five columns all empty (a member stored before, so without consent) or complete (`virtual` needs a text version, `paper` has none). `createPgMemberRepository` and `members.importer.ts` read and write them; the importer carries the consent a member has in the JSON and leaves the others without. The numbers `206` and up are free in Joaquín's range.
+
+## Users and sessions (done, 2026-12-12)
+
+Migration `108_create_users_and_sessions.sql` creates both tables. The users repository is an async port; every change of an account takes one table lock, so the "last active head secretary" rule holds under simultaneous changes. Feature document: `odd/tasks/postgres-users-sessions.md`. The number `109` and up are free in Manu's range.
 
 ## Risks
 
