@@ -42,7 +42,7 @@ Load the club's income workbook ("ingresos 25-26") into the system and show it a
 ## Tasks
 - [x] T1 — Backend: migration, workbook parser (pure, tested on synthetic workbooks), `import-history` command with `--dry-run` and an idempotent re-import, read-only API (months, rows of a month, search). Route: delegated direct writer.
 - [x] T2 — Frontend: "Histórico" section (month tabs, that sheet's columns, daily subtotals, month total, search). Route: same writer, separate commit.
-- [ ] T3 — Import the real file locally, compare every month with the Excel (counts and totals), browser check, docs (`team-handoff.md` RF-28 row, work split item 5). Route: inline.
+- [x] T3 — Import the real file locally, compare every month with the Excel (counts and totals), browser check, docs (`team-handoff.md` RF-28 row, work split item 5). Route: inline.
 
 ## Progress
 - 2026-12-11: feature document created.
@@ -56,4 +56,5 @@ Load the club's income workbook ("ingresos 25-26") into the system and show it a
 - 2026-12-12 T3 (route: inline), import and comparison: T1 is commit `d5a022d`, T2 is commit `dc11978`. Migration 206 applied and the real file imported into the dev database twice: 12 sheets, 5618 receipts both times, no duplicates.
 - Comparison with the Excel (openpyxl, cached values, independent of the parser): all 79,529 imported cells. First run: 41 differences, because `exceljs` drops a formula result of 0 (annulled receipts lost their TOTAL 0) and a zero formatted as a date was read as 1899-12-30. Both fixed test first (RED: 2 failed; GREEN: 39 tests in `tests/history`). After the fix: 3 differences, two cells holding only a space and that zero date, now shown as a receipt without a date. Header labels are equal in the 12 sheets; the only row with text left out is the repeated header in NOV.
 - Backend suite with the database up: the first run had 3 failures (two 5 s timeouts and a 409 in the disciplines and memberships API tests); the next full run, alone, passed: 20 + 2417 + 24.
-- Pending: browser check of Histórico.
+- 2026-12-12 browser check (an isolated local copy of the app with a throwaway head secretary account, removed afterwards; same dev database): the 12 tabs show the same receipt count and month total as the Excel, DIC to FEB with their COLONIA column. Search by name, DNI and receipt number returns the same counts as the database, an unknown name says so, and "Ver en SEPT" opens the month. Fixed while checking: the search card left a large empty space, and the sideways scrollbar sat below hundreds of rows; the table now scrolls in its own box with its labels in view.
+- Finding: 17 receipts have amounts but an empty TOTAL in the Excel (DIC 16, $ 474.500; MARZO 1, $ 15.000). They are kept as written, so the month TOTAL is lower than the sum of its columns, as in the Excel.
