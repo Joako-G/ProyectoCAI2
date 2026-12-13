@@ -10,7 +10,7 @@ El sistema se instala en **una sola PC**, la principal. Las demás lo abren con 
 | Permisos de administrador | Para instalar los programas y abrir el puerto |
 | Una red propia del club, con clave | Los datos viajan sin cifrar dentro de la red. **No use el wifi de los socios** |
 | Internet | Para instalar y actualizar. La gestión de socios y la caja funcionan sin internet |
-| Un disco externo | Para las copias de respaldo |
+| Un disco externo (recomendado) | Para las copias de respaldo. Sin él, las copias quedan en la misma PC y no protegen si se rompe o se la roban |
 
 La cámara funciona solo en la PC principal. Si el ingreso va a ser por reconocimiento facial, la PC principal tiene que estar en la entrada. El ingreso por DNI funciona en cualquier PC.
 
@@ -84,7 +84,7 @@ Inicie sesión en Windows y espere unos dos minutos.
 | --- | --- |
 | La PC no se duerme | Configuración → Sistema → Energía: suspender "Nunca" cuando está enchufada |
 | La dirección no cambia | En el router, reserve una dirección IP fija para la PC principal |
-| Copias en el disco externo | Cree una carpeta en el disco. En `C:\club\backend\.env`, quite el `#` de `BACKUP_DIR` y escriba la carpeta, por ejemplo `BACKUP_DIR=E:\respaldos-club`. Reinicie la PC |
+| Copias en el disco externo, cuando lo tengan | Cree una carpeta en el disco. En `C:\club\backend\.env`, quite el `#` de `BACKUP_DIR` y escriba la carpeta, por ejemplo `BACKUP_DIR=E:\respaldos-club`. Reinicie la PC |
 
 La PC principal tiene que estar **encendida y con la sesión de Windows iniciada**. Si se cierra la sesión, el sistema se detiene. Puede dejarla bloqueada con `Windows + L`.
 

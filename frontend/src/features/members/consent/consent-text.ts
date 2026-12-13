@@ -1,8 +1,8 @@
 // The consent text the registration screen shows (RNF-09, Ley 25.326). Draft of docs/member-consent-draft.md: not legal
-// advice, to be reviewed before real use. The `[bracketed]` club data stays until the club provides it.
+// advice, to be reviewed before real use. The `[bracketed]` club email stays until the club provides it.
 // CONSENT_TEXT_VERSION must equal CURRENT_CONSENT_TEXT_VERSION in backend/src/modules/members/member.consent.ts; the
 // server refuses a virtual consent of any other version. Change both ids together whenever this text changes.
-export const CONSENT_TEXT_VERSION = 'draft-2026-11';
+export const CONSENT_TEXT_VERSION = 'draft-2026-12';
 
 export const CONSENT_TITLE = 'Consentimiento para el tratamiento de datos personales';
 
@@ -14,7 +14,7 @@ export interface ConsentParagraph {
 
 export const CONSENT_PARAGRAPHS: readonly ConsentParagraph[] = [
   {
-    text: 'En cumplimiento de la Ley 25.326 de Protección de los Datos Personales, le informamos que los datos que nos proporciona (nombre y apellido, DNI, fecha de nacimiento, domicilio, teléfono, correo electrónico y disciplinas en las que participa) serán incorporados a una base de datos de [nombre legal del club], con domicilio en [domicilio del club], que es la responsable de esa base.',
+    text: 'En cumplimiento de la Ley 25.326 de Protección de los Datos Personales, le informamos que los datos que nos proporciona (nombre y apellido, DNI, fecha de nacimiento, domicilio, teléfono, correo electrónico y disciplinas en las que participa) serán incorporados a una base de datos de Club Atlético Independiente, con domicilio en Av. Senador Pérez 178, San Salvador de Jujuy, que es la responsable de esa base.',
   },
   {
     lead: 'Finalidad.',

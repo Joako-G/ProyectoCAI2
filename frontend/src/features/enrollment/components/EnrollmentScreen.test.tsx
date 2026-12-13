@@ -212,7 +212,7 @@ describe('EnrollmentScreen: consent', () => {
 
     const text = screen.getByRole('region', { name: 'Consentimiento para el tratamiento de datos personales' });
     expect(within(text).getByText(/Ley 25\.326 de Protección de los Datos Personales/)).toBeInTheDocument();
-    expect(within(text).getByText(/\[nombre legal del club\]/)).toBeInTheDocument();
+    expect(within(text).getByText(/Club Atlético Independiente, con domicilio en Av\. Senador Pérez 178, San Salvador de Jujuy/)).toBeInTheDocument();
 
     await next(user);
     expect(screen.getByText('Marcá que el socio leyó la información y presta su consentimiento.')).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('EnrollmentScreen: consent', () => {
     await screen.findByRole('heading', { name: 'Socio dado de alta' });
 
     const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
-    expect(member.consent).toEqual({ form: 'virtual', textVersion: 'draft-2026-11', accepted: true });
+    expect(member.consent).toEqual({ form: 'virtual', textVersion: 'draft-2026-12', accepted: true });
   });
 
   it('sends the paper consent with its date', async () => {

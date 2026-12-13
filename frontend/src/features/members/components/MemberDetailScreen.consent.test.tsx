@@ -67,7 +67,7 @@ describe('MemberDetailScreen consent', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Registrar consentimiento' }));
 
     await screen.findByText(/^en papel/);
-    expect(JSON.parse(String(consentCalls(fetchMock)[0]![1]!.body))).toEqual({ form: 'virtual', textVersion: 'draft-2026-11', accepted: true });
+    expect(JSON.parse(String(consentCalls(fetchMock)[0]![1]!.body))).toEqual({ form: 'virtual', textVersion: 'draft-2026-12', accepted: true });
   });
 
   it('tells in Spanish that the member already has a consent, and reloads the record', async () => {
