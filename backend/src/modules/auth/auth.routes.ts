@@ -3,15 +3,14 @@ import type { AuthService } from './auth.service.js';
 import { capabilitiesFor } from './permissions.js';
 import { SESSION_COOKIE, readSessionToken, type Authenticator, type SessionStore } from './auth.session.js';
 
-const cookieOptions: CookieOptions = {
-  httpOnly: true,
-  sameSite: 'lax',
-  path: '/',
-  secure: process.env.NODE_ENV === 'production',
-};
+export interface AuthRouterOptions {
+  /** `Secure` cookie: only for an installation behind HTTPS, since the browser drops it over plain HTTP. */
+  secure?: boolean;
+}
 
-export function createAuthRouter(service: AuthService, sessions: SessionStore, authenticate: Authenticator): Router {
+export function createAuthRouter(service: AuthService, sessions: SessionStore, authenticate: Authenticator, { secure = false }: AuthRouterOptions = {}): Router {
   const router = Router();
+  const cookieOptions: CookieOptions = { httpOnly: true, sameSite: 'lax', path: '/', secure };
 
   router.post('/login', async (request, response) => {
     const user = await service.login(request.body);

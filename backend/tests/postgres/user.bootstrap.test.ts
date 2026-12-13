@@ -63,7 +63,32 @@ describe('ensureInitialUsers', () => {
   });
 });
 
+describe('ensureInitialUsers in club mode (no demo accounts)', () => {
+  it('creates no account when there is no file: nobody gets a known password', async () => {
+    expect(await ensureInitialUsers({ pool: db.pool, filePath: file(), demoAccounts: false })).toEqual({ source: 'none', inserted: 0 });
+    expect(await users().list()).toEqual([]);
+  });
+
+  it('still imports an existing users file', async () => {
+    await writeFile(file(), JSON.stringify([account()]));
+    expect(await ensureInitialUsers({ pool: db.pool, filePath: file(), demoAccounts: false })).toEqual({ source: 'file', inserted: 1 });
+    expect((await users().list()).map(({ id }) => id)).toEqual(['u1']);
+  });
+
+  it('leaves existing accounts alone', async () => {
+    await users().insert({ ...account(), id: 'existing', email: 'existing@club.test' });
+    expect(await ensureInitialUsers({ pool: db.pool, filePath: file(), demoAccounts: false })).toEqual({ source: 'existing', inserted: 0 });
+  });
+});
+
 describe('warnWithoutHeadSecretary', () => {
+  it('in club mode names the command that creates the first head secretary', async () => {
+    const warn = vi.fn();
+    await warnWithoutHeadSecretary(users(), warn, { clubMode: true });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('create-head-secretary'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('no active head_secretary'));
+  });
+
   it('warns clearly, changes no accounts and promotes nobody', async () => {
     await users().insert({ ...account(), role: 'secretary' });
     const warn = vi.fn();
