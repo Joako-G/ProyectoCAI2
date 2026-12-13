@@ -8,6 +8,8 @@ This is the shared, version-controlled project context for collaborators and cod
 2. Follow [`AGENTS.md`](../AGENTS.md): read relevant current sections of both requirements PDFs under `docs/` first, then [`AI-CODING-GUIDE.md`](AI-CODING-GUIDE.md), then inspect the owning code and tests.
 3. Read this handoff as the portable source of team context. For a manual, per-machine Engram save, follow [the PowerShell instructions](../.engram/README.md). Markdown is **not** imported into Engram automatically; do not import parent-project history.
 
+To install the system on the club's PC, follow [`club-installation.md`](club-installation.md).
+
 ## Agreed boundaries
 
 | Area | Current state and next boundary |

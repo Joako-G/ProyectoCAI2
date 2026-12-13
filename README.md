@@ -15,6 +15,10 @@ pnpm --filter @club-socios/frontend dev
 
 In another terminal, run `pnpm --filter @club-socios/backend start` after building (`backend/src/server.ts` compiles to `backend/dist/server.js`). The frontend uses Vite's local address; the backend listens on port 3001 by default. Check `http://localhost:3001/health` for `{"status":"ok"}`. To change the backend port, set the `PORT` environment variable; `backend/.env.example` documents the default but is not loaded automatically. The root and frontend `.env.example` files are empty placeholders; no credentials are required.
 
+## Installing it at the club
+
+Follow [`docs/club-installation.md`](docs/club-installation.md) (in Spanish, for the person who installs it). In club mode (`NODE_ENV=production`, set by `scripts/club/start.ps1`) the backend serves the built screens itself and no demo accounts are created. `COOKIE_SECURE=true` is only for an installation behind HTTPS.
+
 ## Backups
 
 While the backend runs it copies every data file, and the PostgreSQL database as `database.dump` when `DATABASE_URL` is set, once a day to `backend/backups`, or to the folder in `BACKUP_DIR` (for example an external drive), and keeps the newest copy of each of the last 30 days plus the 5 most recent copies. A configured folder must already exist: with the drive unplugged the copy fails and the screen says so. The head secretary sees the last copy in the Respaldo section. To restore a copy, follow `docs/backup-restore.md`.
