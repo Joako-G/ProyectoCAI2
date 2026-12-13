@@ -480,7 +480,7 @@ describe('MembersView create', () => {
   it('maps backend fieldErrors (400) onto the fields', async () => {
     overrides['POST /api/members'] = () =>
       jsonResponse(
-        { error: 'validation_error', message: 'Validation failed', fieldErrors: { whatsapp: 'WhatsApp must be a valid phone number' } },
+        { error: 'validation_error', message: 'Validation failed', fieldErrors: { whatsapp: 'WhatsApp must have exactly 10 digits (area code + number, without 0, 15 or +54)' } },
         400,
       );
     const user = renderView();
@@ -491,7 +491,7 @@ describe('MembersView create', () => {
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
 
     await waitFor(() =>
-      expect(screen.getByLabelText('WhatsApp')).toHaveAccessibleDescription('WhatsApp must be a valid phone number'),
+      expect(screen.getByLabelText('WhatsApp')).toHaveAccessibleDescription('WhatsApp must have exactly 10 digits (area code + number, without 0, 15 or +54)'),
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Revisá los datos ingresados');
   });

@@ -14,7 +14,7 @@ Implement five owner-requested improvements, in order: age/category validation, 
 
 ## Tasks
 - [x] T1 Age and category validation (backend + frontend + tests). Route: delegated writer. Thresholds: min 2, Cadete 13, adult 18, Vitalicia 65. Seed: Thiago Nieva Infantil -> Cadete. Open: an inconsistent legacy member cannot be edited until the category fits the age; the importer now rejects inconsistent legacy JSON.
-- [ ] T2 Phone and email format validation (backend + frontend + tests).
+- [x] T2 Phone and email format validation (backend + frontend + tests). Phone: exactly 10 digits after stripping spaces/dashes/parentheses (owner request, no +54/0/15). Email: stricter shared pattern, members and users. Open: legacy stored phones/emails that fail the new rule must be fixed before the record can be edited; the untracked local backend/data/members.json has one 13-digit phone.
 - [ ] T3 Sequential download -> WhatsApp -> finish flow with confirmation (Sonner or similar).
 - [ ] T4 Public screen for face enrollment: live framing and 3-2-1 countdown before each of the 3 captures.
 - [ ] T5 Public screen for "Controlar DNI".

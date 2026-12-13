@@ -13,7 +13,8 @@ describe('input limits', () => {
   });
 
   it('phoneChars keeps what a phone number may contain and caps the length', () => {
-    expect(phoneChars('+54 (381) 555-0101 ext.')).toBe('+54 (381) 555-0101 ');
+    expect(phoneChars('(381) 555-0101 ext.')).toBe('(381) 555-0101 ');
+    expect(phoneChars('+54 381 555-0101')).toBe('54 381 555-0101');
     expect(phoneChars('1'.repeat(40))).toHaveLength(20);
   });
 

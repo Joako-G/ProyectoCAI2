@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchUsers, saveUser, setUserActive } from '../services/users-api';
 import type { ManagedUser, UserFormValues } from '../types/user';
-import { emptyUserForm, toFormValues, toUserPayload } from '../utils/user-format';
+import { emptyUserForm, toFormValues, toUserPayload, userEmailError } from '../utils/user-format';
 
 /** Owns the user list, the create/edit form, and the feedback messages of the users screen. */
 export function useUsersAdmin() {
@@ -35,7 +35,10 @@ export function useUsersAdmin() {
   }
 
   async function submit() {
-    setSaving(true); setError(''); setNotice('');
+    setNotice('');
+    const emailError = userEmailError(form.email);
+    if (emailError) { setError(emailError); return; }
+    setSaving(true); setError('');
     try {
       await saveUser(toUserPayload(form, editing !== null), editing?.id);
       setUsers(await fetchUsers()); closeForm();

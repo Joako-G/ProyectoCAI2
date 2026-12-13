@@ -32,7 +32,7 @@ describe('create', () => {
       firstName: 'Lucía',
       lastName: 'Ríos',
       dni: '30123456',
-      whatsapp: '+5491155551234',
+      whatsapp: '1155551234',
       email: 'lucia@example.com',
       status: 'active',
     });
@@ -159,18 +159,50 @@ describe('create', () => {
 
   describe('whatsapp', () => {
     it.each([
-      ['(011) 5555-1234', '01155551234'],
-      ['+54 9 11 5555 1234', '+5491155551234'],
-    ])('normalizes %s', async (input, expected) => {
+      ['3884605498', '3884605498'],
+      ['(388) 460-5498', '3884605498'],
+      ['388 460 5498', '3884605498'],
+      ['388-460-5498', '3884605498'],
+      [' 3884605498 ', '3884605498'],
+    ])('normalizes %s to the compact ten digits', async (input, expected) => {
       expect((await ctx.service.create({ ...adultInput, whatsapp: input }, 'user-test')).whatsapp).toBe(expected);
     });
 
-    it.each(['1234567', '1234567890123456', '12-ab-5678', ''])('rejects %j', async (whatsapp) => {
+    it.each([
+      '388460549',
+      '38846054981',
+      '03884605498',
+      '+543884605498',
+      '+3884605498',
+      '3884605498a',
+      '1234567',
+      '12-ab-5678',
+      '',
+    ])('rejects %j', async (whatsapp) => {
       expect(await fieldErrors(ctx.service.create({ ...adultInput, whatsapp }, 'user-test'))).toHaveProperty('whatsapp');
     });
   });
 
   describe('email', () => {
+    it.each(['lucia@example.com', 'a.b+c_d%e-f@sub.dominio-1.com.ar', ' x@y.co '])('accepts %j', async (email) => {
+      const member = await ctx.service.create({ ...adultInput, email }, 'user-test');
+
+      expect(member.email).toBe(email.trim());
+    });
+
+    it.each(['a@b', 'a@b.', 'a..b@c.com', 'a@b.c', 'a b@c.com', '.a@c.com', 'a.@c.com', 'a@-b.com', 'a@b-.com', 'a@b..com', 'a@@b.com'])(
+      'rejects %j',
+      async (email) => {
+        expect(await fieldErrors(ctx.service.create({ ...adultInput, email }, 'user-test'))).toHaveProperty('email');
+      },
+    );
+
+    it('rejects an email over 120 characters', async () => {
+      const email = `${'a'.repeat(120)}@club.com`;
+
+      expect(await fieldErrors(ctx.service.create({ ...adultInput, email }, 'user-test'))).toHaveProperty('email');
+    });
+
     it('is optional and empty values are dropped', async () => {
       const member = await ctx.service.create({ ...adultInput, email: '  ' }, 'user-test');
 
@@ -187,13 +219,14 @@ describe('create', () => {
       expect(Object.keys(errors).sort()).toEqual(['guardian.contact', 'guardian.name']);
     });
 
-    it('requires the guardian contact to be a valid phone', async () => {
-      const errors = await fieldErrors(
-        ctx.service.create({ ...minorInput, guardian: { name: 'Ana', contact: 'call me' } }, 'user-test'),
-      );
+    it.each(['call me', '115555222', '11555522223', '01155552222', '+541155552222'])(
+      'requires the guardian contact %j to be a ten-digit phone',
+      async (contact) => {
+        const errors = await fieldErrors(ctx.service.create({ ...minorInput, guardian: { name: 'Ana', contact } }, 'user-test'));
 
-      expect(Object.keys(errors)).toEqual(['guardian.contact']);
-    });
+        expect(Object.keys(errors)).toEqual(['guardian.contact']);
+      },
+    );
 
     it('stores a normalized guardian for minors', async () => {
       const member = await ctx.service.create({

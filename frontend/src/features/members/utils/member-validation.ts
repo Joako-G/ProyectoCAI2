@@ -6,6 +6,7 @@ import {
   allowedCategoriesForAge,
   isBelowMinimumAge,
 } from './member-category';
+import { isValidEmail, normalizePhone } from '../../../utils/contact-format';
 import { calculateAge } from './member-format';
 
 // Mirrors backend/src/modules/members/member.validation.ts. Keep both in sync: the backend stays the
@@ -39,7 +40,8 @@ export interface ValidationResult {
 }
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const WHATSAPP_MESSAGE = 'Ingresá el WhatsApp con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).';
+export const GUARDIAN_CONTACT_MESSAGE = 'Ingresá el contacto del tutor con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).';
 
 function isRealDate(value: string): boolean {
   const match = ISO_DATE.exec(value);
@@ -47,11 +49,6 @@ function isRealDate(value: string): boolean {
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
-
-function normalizePhone(value: string): string | undefined {
-  const compact = value.replace(/[\s\-()]/g, '');
-  return /^\+?\d{8,15}$/.test(compact) ? compact : undefined;
 }
 
 function normalizeDni(value: string): string | undefined {
@@ -115,7 +112,7 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
   if (!dni) errors.dni = 'El DNI debe tener 7 u 8 dígitos.';
 
   const whatsapp = normalizePhone(values.whatsapp.trim());
-  if (!whatsapp) errors.whatsapp = 'Ingresá un número de WhatsApp válido.';
+  if (!whatsapp) errors.whatsapp = WHATSAPP_MESSAGE;
 
   const category = MEMBER_CATEGORIES.find((option) => option === values.category);
   if (!category) errors.category = 'Elegí una categoría.';
@@ -138,7 +135,7 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
   }
 
   const email = values.email.trim();
-  if (email && (email.length > MAX_EMAIL_LENGTH || !EMAIL.test(email))) errors.email = 'Ingresá un email válido.';
+  if (email && (email.length > MAX_EMAIL_LENGTH || !isValidEmail(email))) errors.email = 'Ingresá un email válido.';
 
   const { disciplineIds } = values;
   if (disciplineIds.length === 0) errors.disciplineIds = 'Elegí al menos una disciplina.';
@@ -151,7 +148,7 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
     if (!name) errors['guardian.name'] = 'Ingresá el nombre del tutor.';
     else if (name.length > MAX_NAME_LENGTH) errors['guardian.name'] = `El nombre del tutor admite hasta ${MAX_NAME_LENGTH} caracteres.`;
     const contact = normalizePhone(values.guardianContact.trim());
-    if (!contact) errors['guardian.contact'] = 'Ingresá un contacto válido para el tutor.';
+    if (!contact) errors['guardian.contact'] = GUARDIAN_CONTACT_MESSAGE;
     if (name && name.length <= MAX_NAME_LENGTH && contact) guardian = { name, contact };
   }
 

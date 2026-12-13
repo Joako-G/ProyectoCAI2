@@ -10,9 +10,9 @@ interface MembershipRow {
 }
 
 const members = [
-  { id: 'm1', memberNumber: '0001', firstName: 'Lucía', lastName: 'Ríos', dni: '30111222', whatsapp: '+54 9 381 555-0001', birthDate: '1990-03-15', email: 'lucia@club.test' },
-  { id: 'm2', memberNumber: '0002', firstName: 'Tomás', lastName: 'Gómez', dni: '50111222', whatsapp: '+54 9 381 555-0002', birthDate: '2014-06-01', guardian: { name: 'Ana', contact: '555' } },
-  { id: 'm3', memberNumber: '0003', firstName: 'Abel', lastName: 'Paz', dni: '28111222', whatsapp: '+54 9 381 555-0003', birthDate: '1985-01-01' },
+  { id: 'm1', memberNumber: '0001', firstName: 'Lucía', lastName: 'Ríos', dni: '30111222', whatsapp: '3815550001', birthDate: '1990-03-15', email: 'lucia@club.test' },
+  { id: 'm2', memberNumber: '0002', firstName: 'Tomás', lastName: 'Gómez', dni: '50111222', whatsapp: '3815550002', birthDate: '2014-06-01', guardian: { name: 'Ana', contact: '3815550202' } },
+  { id: 'm3', memberNumber: '0003', firstName: 'Abel', lastName: 'Paz', dni: '28111222', whatsapp: '3815550003', birthDate: '1985-01-01' },
 ];
 const disciplines = [
   { id: 'd-volley', name: 'Vóley', teachers: ['X'], leadTeacher: 'X', status: 'active' },

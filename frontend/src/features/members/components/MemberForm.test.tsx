@@ -82,6 +82,50 @@ describe('MemberForm', () => {
     expect(firstName).toHaveFocus();
   });
 
+  it('shows the phone and email errors and drops what a phone cannot contain', async () => {
+    const { user, onSubmit } = renderForm();
+    await fillAdult(user);
+    await user.clear(screen.getByLabelText('WhatsApp'));
+    await user.type(screen.getByLabelText('WhatsApp'), '+38846054981');
+    await user.type(screen.getByLabelText('Email (opcional)'), 'a@b');
+
+    expect(screen.getByLabelText('WhatsApp')).toHaveValue('38846054981');
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('WhatsApp')).toHaveAccessibleDescription(
+      'Ingresá el WhatsApp con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).',
+    );
+    expect(screen.getByLabelText('Email (opcional)')).toHaveAccessibleDescription('Ingresá un email válido.');
+  });
+
+  it('shows the guardian contact error for a minor and stores the compact ten digits', async () => {
+    const { user, onSubmit } = renderForm();
+    await user.type(screen.getByLabelText('Nombre'), 'Mateo');
+    await user.type(screen.getByLabelText('Apellido'), 'Quiroga');
+    await user.type(screen.getByLabelText('DNI'), '57201998');
+    await user.type(screen.getByLabelText('Fecha de nacimiento'), '2015-04-01');
+    await user.selectOptions(screen.getByLabelText('Categoría'), 'Infantil');
+    await user.type(screen.getByLabelText('WhatsApp'), '(381) 612-8874');
+    await user.type(screen.getByLabelText('Nombre del tutor'), 'Darío Quiroga');
+    await user.type(screen.getByLabelText('Contacto del tutor'), '0381 612 8874');
+    await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Contacto del tutor')).toHaveAccessibleDescription(
+      'Ingresá el contacto del tutor con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).',
+    );
+
+    await user.clear(screen.getByLabelText('Contacto del tutor'));
+    await user.type(screen.getByLabelText('Contacto del tutor'), '381 612-8874');
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ whatsapp: '3816128874', guardian: { name: 'Darío Quiroga', contact: '3816128874' } }),
+    );
+  });
+
   it('clears a field error once the field is edited', async () => {
     const { user } = renderForm();
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));

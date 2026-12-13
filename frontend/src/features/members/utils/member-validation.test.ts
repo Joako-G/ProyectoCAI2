@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildMember } from '../test/fixtures';
 import {
+  GUARDIAN_CONTACT_MESSAGE,
+  MAX_EMAIL_LENGTH,
+  WHATSAPP_MESSAGE,
   emptyMemberForm,
   isMinorOn,
   memberToFormValues,
@@ -84,7 +87,7 @@ describe('validateMemberForm', () => {
       adultForm({
         firstName: '  Lucía ',
         dni: '30.123.456',
-        whatsapp: '(011) 5555-1234',
+        whatsapp: '(388) 460-5498',
         email: ' lucia@club.test ',
       }),
       TODAY,
@@ -94,7 +97,7 @@ describe('validateMemberForm', () => {
     expect(result.input).toMatchObject({
       firstName: 'Lucía',
       dni: '30123456',
-      whatsapp: '01155551234',
+      whatsapp: '3884605498',
       email: 'lucia@club.test',
     });
   });
@@ -116,15 +119,30 @@ describe('validateMemberForm', () => {
     expect(validateMemberForm(adultForm({ dni: '1234567' }), TODAY).errors.dni).toBeUndefined();
   });
 
-  it('requires a valid WhatsApp number', () => {
-    for (const whatsapp of ['', '1234567', 'abc', '1'.repeat(16)]) {
-      expect(validateMemberForm(adultForm({ whatsapp }), TODAY).errors.whatsapp).toBe(
-        'Ingresá un número de WhatsApp válido.',
-      );
-    }
-    expect(
-      validateMemberForm(adultForm({ whatsapp: '+54 381 555-1234' }), TODAY).errors.whatsapp,
-    ).toBeUndefined();
+  it.each([
+    '',
+    '388460549',
+    '38846054981',
+    '+543884605498',
+    '+3884605498',
+    '03884605498',
+    '3884605498a',
+    'abc',
+    '1'.repeat(16),
+  ])('rejects the WhatsApp %j', (whatsapp) => {
+    expect(validateMemberForm(adultForm({ whatsapp }), TODAY).errors.whatsapp).toBe(WHATSAPP_MESSAGE);
+    expect(WHATSAPP_MESSAGE).toBe('Ingresá el WhatsApp con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).');
+  });
+
+  it.each([
+    ['3884605498', '3884605498'],
+    [' 388 460 5498 ', '3884605498'],
+    ['(388) 460-5498', '3884605498'],
+    ['388-460-5498', '3884605498'],
+  ])('accepts the WhatsApp %j and stores %j', (whatsapp, expected) => {
+    const result = validateMemberForm(adultForm({ whatsapp }), TODAY);
+    expect(result.errors.whatsapp).toBeUndefined();
+    expect(result.input?.whatsapp).toBe(expected);
   });
 
   it('requires a category from the list', () => {
@@ -199,6 +217,23 @@ describe('validateMemberForm', () => {
       'Ingresá un email válido.',
     );
     expect(validateMemberForm(adultForm({ email: '' }), TODAY).errors.email).toBeUndefined();
+    expect(validateMemberForm(adultForm({ email: '   ' }), TODAY).errors.email).toBeUndefined();
+  });
+
+  it.each(['a@b', 'a@b.', 'a..b@c.com', 'a@b.c', 'a b@c.com', '.a@c.com', 'a.@c.com', 'a@-b.com', 'a@b-.com', 'a@b..com'])(
+    'rejects the email %j',
+    (email) => {
+      expect(validateMemberForm(adultForm({ email }), TODAY).errors.email).toBe('Ingresá un email válido.');
+    },
+  );
+
+  it.each(['lucia@club.test', 'a.b+c_d%e-f@sub.dominio-1.com.ar', ' x@y.co '])('accepts the email %j', (email) => {
+    expect(validateMemberForm(adultForm({ email }), TODAY).errors.email).toBeUndefined();
+  });
+
+  it('rejects an email over the length limit', () => {
+    const long = `${'a'.repeat(MAX_EMAIL_LENGTH)}@club.com`;
+    expect(validateMemberForm(adultForm({ email: long }), TODAY).errors.email).toBe('Ingresá un email válido.');
   });
 
   it('requires guardian name and contact for a minor and includes them in the payload', () => {
@@ -206,7 +241,13 @@ describe('validateMemberForm', () => {
 
     const missing = validateMemberForm(minor, TODAY);
     expect(missing.errors['guardian.name']).toBe('Ingresá el nombre del tutor.');
-    expect(missing.errors['guardian.contact']).toBe('Ingresá un contacto válido para el tutor.');
+    expect(missing.errors['guardian.contact']).toBe(GUARDIAN_CONTACT_MESSAGE);
+    expect(GUARDIAN_CONTACT_MESSAGE).toBe('Ingresá el contacto del tutor con 10 dígitos, sin 0 ni 15 (ej.: 3884605498).');
+
+    for (const guardianContact of ['381544201', '38154420191', '+543815442019', '03815442019', 'xx']) {
+      const bad = validateMemberForm({ ...minor, guardianName: 'Silvia Ríos', guardianContact }, TODAY);
+      expect(bad.errors['guardian.contact']).toBe(GUARDIAN_CONTACT_MESSAGE);
+    }
 
     const ok = validateMemberForm(
       { ...minor, guardianName: ' Silvia Ríos ', guardianContact: '381 544-2019' },
