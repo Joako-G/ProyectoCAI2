@@ -51,6 +51,17 @@ The server applies pending migrations before it listens. If the database is down
 
 Migration numbers are reserved per owner so parallel work never collides: shared foundations `004`-`099`, Manu `100`-`199`, Joaquín `200`-`299`.
 
+## When the test database makes Docker slow
+
+Until 2026-12-12 the test helpers used `TRUNCATE` before every test, which left millions of files in `club_socios_test` and made PostgreSQL's checkpoints last hours. The helpers no longer do that, but a test database used before then keeps its old files. With no tests running, recreate it once; it holds only what the tests generate:
+
+```sh
+docker compose exec db psql -U club -d club_socios -c "DROP DATABASE club_socios_test"
+docker compose exec db psql -U club -d club_socios -c "CREATE DATABASE club_socios_test"
+```
+
+The first command can take several minutes. Never run it on `club_socios`, which holds the development data.
+
 ## Importing the JSON files
 
 ```sh
