@@ -33,10 +33,11 @@ The system only runs in development mode: Vite serves the screens, two terminals
 
 ## Tasks
 - [x] T1 — Backend club mode: static files, cookie, CORS, no demo accounts. Route: delegated direct writer.
-- [ ] T2 — `create-head-secretary`. Route: same writer, separate commit.
+- [x] T2 — `create-head-secretary`. Route: same writer, separate commit.
 - [ ] T3 — `scripts/club/*.ps1`. Route: same writer, separate commit.
 - [ ] T4 — Check an installation in a clean copy (own ports and database), access from a network address, and the guide. Route: inline.
 
 ## Progress
 - 2026-12-12: feature document created.
 - 2026-12-12: T1 done (delegated direct writer, TDD ON). RED: the 3 new/extended suites failed (club-mode config and API suites could not import `club-mode.js`; bootstrap suite rejected `demoAccounts` and the club-mode warning; 11 failed, 18 passed). GREEN: 37 tests in those 3 files. Full run: typecheck clean; backend suite 164 files / 2538 tests plus 5 files / 24 tests of the sequential database suites, all passed. New: `config/club-mode.ts` (club mode, `COOKIE_SECURE`, CORS, `WEB_DIR`, missing-build check), `middlewares/web-app.ts` (static files and page fallback), options `webDir`, `cookieSecure`, `frontendOrigin: false` on `createApp`, `demoAccounts: false` on `ensureInitialUsers`.
+- 2026-12-12: T2 done (same writer, TDD ON). RED: `create-head-secretary.test.ts` could not import `head-secretary.setup.js` (no tests ran). GREEN: 15 tests (rules of the users screen, refuses when an active head exists, legacy admin counts, recovery with no active head, duplicate email in any case, 8 parallel runs create one, same person typed 4 times at once creates one, waits on the users advisory lock, hidden input editing, command refuses without a terminal or without DATABASE_URL). Full run: typecheck clean; backend suite 165 files / 2553 tests plus 5 files / 24 tests sequential, all passed. Logic in `modules/users/head-secretary.setup.ts`; thin prompt in `scripts/create-head-secretary.ts` (Spanish messages, password hidden and typed twice, refuses without a terminal); script `create-head-secretary` in `backend/package.json`. No audit entry: `audit_entries.actor_id` is NOT NULL and the audit service snapshots the actor from `users`, so the model has no entry without a signed-in actor. Not run by hand against a real terminal (needs an interactive TTY).
