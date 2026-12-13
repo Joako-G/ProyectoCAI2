@@ -2,6 +2,7 @@ import pg from 'pg';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe } from 'vitest';
 import { runMigrations } from '../../src/database/migrate.js';
+import { withTransaction } from '../../src/database/transaction.js';
 
 /**
  * Helpers for suites that REQUIRE PostgreSQL (repositories, importer, services over a migrated store).
@@ -26,16 +27,42 @@ export function postgresTestUrl(): string {
 /** Tables that survive `truncateAll`: the migration log is never emptied and the receipt counter is reset instead. */
 const KEPT_TABLES = ['schema_migrations', 'receipt_counter'];
 
+/**
+ * Empties the named tables of the pool's schema and every table that references them, and restarts their numbering.
+ *
+ * It deletes rows instead of using TRUNCATE. TRUNCATE gives each table, index and sequence a new file and leaves the old
+ * one for the next checkpoint; over thousands of tests that piled up millions of files and stalled the server.
+ * Foreign keys are off for this transaction, because all the tables involved are emptied together (the test user is a
+ * superuser). `setval` is used because ALTER SEQUENCE ... RESTART writes a new file too.
+ */
+async function emptyTables(pool: pg.Pool, tables: readonly string[]): Promise<void> {
+  const { rows } = await pool.query<{ name: string; sequences: string[] }>(
+    `WITH RECURSIVE involved (oid) AS (
+       SELECT format('%I.%I', current_schema(), name)::regclass::oid FROM unnest($1::text[]) AS name
+       UNION
+       SELECT c.conrelid FROM pg_constraint c JOIN involved i ON c.confrelid = i.oid WHERE c.contype = 'f'
+     )
+     SELECT involved.oid::regclass::text AS name,
+            ARRAY(SELECT d.objid::regclass::text FROM pg_depend d JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S'
+                  WHERE d.refobjid = involved.oid AND d.deptype IN ('a', 'i')) AS sequences
+     FROM involved`,
+    [tables],
+  );
+  if (rows.length === 0) return;
+  const statements = [
+    ...rows.map(({ name }) => `DELETE FROM ${name}`),
+    ...rows.flatMap(({ sequences }) => sequences).map((sequence) => `SELECT setval('${sequence.replaceAll("'", "''")}', 1, false)`),
+  ];
+  await withTransaction(pool, (client) => client.query(['SET LOCAL session_replication_role = replica', ...statements].join('; ')));
+}
+
 /** Empties every table of the pool's schema (the migration log excepted) and puts the receipt counter back to 0. */
 export async function truncateAll(pool: pg.Pool): Promise<void> {
   const tables = await pool.query<{ tablename: string }>(
     'SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND NOT (tablename = ANY($1::text[]))',
     [KEPT_TABLES],
   );
-  if (tables.rows.length > 0) {
-    const names = tables.rows.map((row) => `"${row.tablename.replaceAll('"', '""')}"`).join(', ');
-    await pool.query(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
-  }
+  await emptyTables(pool, tables.rows.map((row) => row.tablename));
   const counter = await pool.query("SELECT 1 FROM pg_tables WHERE schemaname = current_schema() AND tablename = 'receipt_counter'");
   if (counter.rowCount) await pool.query('UPDATE receipt_counter SET last_number = 0');
 }
@@ -155,9 +182,9 @@ export function sharedPool(): Promise<pg.Pool> {
   return sharedStarting;
 }
 
-/** Empties the named tables of `pool` (a new store starts empty, as a new temporary file did). */
+/** Empties the named tables of `pool`, and the ones that reference them (a new store starts empty, as a new temporary file did). */
 export async function resetTables(pool: pg.Pool, ...tables: string[]): Promise<void> {
-  await pool.query(`TRUNCATE ${tables.map((table) => `"${table.replaceAll('"', '""')}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await emptyTables(pool, tables);
 }
 
 /**

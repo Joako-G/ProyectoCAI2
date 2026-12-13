@@ -35,7 +35,7 @@ describeWithDatabase('PostgreSQL entry repository', () => {
   });
 
   it('has no column that could hold a DNI or a name', async () => {
-    const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'access_entries' ORDER BY column_name");
+    const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'access_entries' ORDER BY column_name");
     expect(columns.rows.map((row) => row.column_name)).toEqual(['checked_at', 'checked_by', 'id', 'member_id', 'method', 'reason', 'result']);
   });
 

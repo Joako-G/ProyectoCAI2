@@ -3,7 +3,7 @@ import { createPgUserRepository } from '../../src/modules/users/pg-user.reposito
 import { createUserService } from '../../src/modules/users/user.service.js';
 import type { DemoUser } from '../../src/modules/users/user.types.js';
 import { noAudit } from '../audit/helpers.js';
-import { usePostgres } from '../helpers/postgres.js';
+import { resetTables, usePostgres } from '../helpers/postgres.js';
 
 const db = usePostgres();
 
@@ -15,7 +15,7 @@ describe('the last active head secretary under concurrent changes', () => {
     const users = createPgUserRepository(db.pool);
     const service = createUserService(users, { audit: noAudit });
     for (let round = 0; round < ROUNDS; round += 1) {
-      await db.pool.query('TRUNCATE users CASCADE');
+      await resetTables(db.pool, 'users');
       await users.insert(head('a'));
       await users.insert(head('b'));
       const results = await Promise.all([
@@ -33,7 +33,7 @@ describe('the last active head secretary under concurrent changes', () => {
     const users = createPgUserRepository(db.pool);
     const service = createUserService(users, { audit: noAudit });
     for (let round = 0; round < ROUNDS; round += 1) {
-      await db.pool.query('TRUNCATE users CASCADE');
+      await resetTables(db.pool, 'users');
       await users.insert(head('a'));
       await users.insert(head('b'));
       const results = await Promise.all([service.deactivate('a', 'actor'), service.update('b', { active: false }, 'actor')]);

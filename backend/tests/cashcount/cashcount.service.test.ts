@@ -5,7 +5,7 @@ import { createReportService } from '../../src/modules/reports/report.service.js
 import type { IncomeEntry } from '../../src/modules/reports/report.types.js';
 import { ConflictError, ValidationError } from '../../src/shared/errors.js';
 import { noAudit } from '../audit/helpers.js';
-import { usePostgres } from '../helpers/postgres.js';
+import { resetTables, usePostgres } from '../helpers/postgres.js';
 
 /** 2026-10-05 in the club time zone. */
 const TODAY = new Date('2026-10-05T15:00:00Z');
@@ -85,10 +85,10 @@ describe('closing the day', () => {
     const { service } = await setup([entry()]);
     expect((await service.close({ countedCash: 900, varianceNote: '  Vuelto mal dado  ' }, ACTOR)).varianceNote).toBe('Vuelto mal dado');
 
-    await db.pool.query('TRUNCATE cash_counts');
+    await resetTables(db.pool, 'cash_counts');
     expect('varianceNote' in (await service.close({ countedCash: 900, varianceNote: '   ' }, ACTOR))).toBe(false);
 
-    await db.pool.query('TRUNCATE cash_counts');
+    await resetTables(db.pool, 'cash_counts');
     expect('varianceNote' in (await service.close({ countedCash: 1000 }, ACTOR))).toBe(false);
   });
 
