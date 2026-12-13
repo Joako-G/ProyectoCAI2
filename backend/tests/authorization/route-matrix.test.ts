@@ -20,7 +20,7 @@ import { NotFoundError } from '../../src/shared/errors.js';
 import { roles, type Role as RoleName } from '../../src/modules/users/user.types.js';
 import { createTestContext as createAudit } from '../audit/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
-import { createUsersFile, signIn } from './helpers.js';
+import { createTestUsers, signIn } from './helpers.js';
 import { routes } from './routes.js';
 
 let baseUrl: string;
@@ -29,7 +29,7 @@ const cookies = {} as Record<RoleName, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const members = await createMembers();
   const disciplines = await createDisciplines();
   const memberships = await createMemberships();
@@ -42,7 +42,7 @@ beforeAll(async () => {
   const rentals = await createRentals();
   cleanups.push(rentals.cleanup, trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
   server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
+    ...users.app,
     memberService: members.service,
     memberSummaryService: createMemberSummaryService({ members: members.service, memberships: memberships.service, payments: payments.repository, pricing: pricing.service }),
     disciplineService: disciplines.service,

@@ -25,8 +25,8 @@ export function createDisciplinesRouter(service: DisciplineStaffing, authenticat
   });
 
   // Before `/:id`, so "teachers" is never read as a discipline id.
-  router.get('/teachers', (_request, response) => {
-    response.json(service.teachers());
+  router.get('/teachers', async (_request, response) => {
+    response.json(await service.teachers());
   });
 
   router.get('/:id', async (request, response) => {

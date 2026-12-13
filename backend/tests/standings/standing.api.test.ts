@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createStandingService } from '../../src/modules/standings/standing.service.js';
 import { createStandingRefresh } from '../../src/modules/standings/standing.checks.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { basket, paid, person, setupStandings } from './standing.helpers.js';
 
@@ -14,7 +14,7 @@ const cleanups: Array<() => Promise<void>> = [];
 const cookies = {} as Record<'head_secretary' | 'secretary' | 'teacher', string>;
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await setupStandings(
     [person('a', '1'), person('b', '2'), person('ok', '3')],
     [basket('a', '2026-10-01'), basket('b', '2026-10-01'), basket('ok', '2026-10-01')],
@@ -34,7 +34,7 @@ beforeAll(async () => {
     now: () => context.state.now,
   });
   server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
+    ...users.app,
     standingService: { debtors: service.debtors, history: service.history, refresh: createStandingRefresh({ deregistrations: context.deregistrations, standings: service, log: () => undefined }) },
   }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -95,10 +95,10 @@ describe('the standings endpoints', () => {
   });
 
   it('answers 500 when the standing step fails, without leaking the cause', async () => {
-    const users = await createUsersFile();
+    const users = await createTestUsers();
     cleanups.push(users.cleanup);
     const broken = await listenOnFetchSafePort(createApp({
-      storePath: users.storePath,
+      ...users.app,
       standingService: {
         debtors: async () => ({ evaluatedAt: null, rows: [] }),
         history: async () => [],

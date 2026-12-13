@@ -13,13 +13,13 @@ const cookieOptions: CookieOptions = {
 export function createAuthRouter(service: AuthService, sessions: SessionStore, authenticate: Authenticator): Router {
   const router = Router();
 
-  router.post('/login', (request, response) => {
-    const user = service.login(request.body);
+  router.post('/login', async (request, response) => {
+    const user = await service.login(request.body);
     if (!user) {
       response.status(401).json({ error: 'Invalid email or password' });
       return;
     }
-    response.cookie(SESSION_COOKIE, sessions.create(user.id), cookieOptions);
+    response.cookie(SESSION_COOKIE, await sessions.create(user.id), cookieOptions);
     response.json({ user, capabilities: capabilitiesFor(user.role) });
   });
 
@@ -32,9 +32,9 @@ export function createAuthRouter(service: AuthService, sessions: SessionStore, a
     response.json({ user, capabilities: capabilitiesFor(user.role) });
   });
 
-  router.post('/logout', (request, response) => {
+  router.post('/logout', async (request, response) => {
     const token = readSessionToken(request);
-    if (token) sessions.destroy(token);
+    if (token) await sessions.destroy(token);
     response.clearCookie(SESSION_COOKIE, cookieOptions);
     response.status(204).end();
   });

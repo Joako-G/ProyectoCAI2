@@ -19,10 +19,9 @@ describe('backupDirectory', () => {
 });
 
 describe('backupSources', () => {
-  const usersFile = resolve('/srv/club/users.json');
-
   it('no longer copies the payments, trial classes, rentals, standings or cash counts files: they live in the PostgreSQL dump', () => {
-    const names = backupSources(usersFile).map(({ name }) => name);
+    const names = backupSources().map(({ name }) => name);
+    expect(names).not.toContain('users.json');
     expect(names).not.toContain('payments.json');
     expect(names).not.toContain('trial-classes.json');
     expect(names).not.toContain('rentals.json');
@@ -35,12 +34,7 @@ describe('backupSources', () => {
     expect(names).not.toContain('audit.json');
   });
 
-  it('names the users file and the two seed files, and nothing else', () => {
-    const sources = backupSources(usersFile);
-    expect(sources.map(({ name }) => name).sort()).toEqual([
-      'disciplines.seed.json', 'members.seed.json',
-      'users.json',
-    ]);
-    expect(sources.find(({ name }) => name === 'users.json')?.path).toBe(usersFile);
+  it('names the two seed files and nothing else: the user accounts are in the PostgreSQL dump', () => {
+    expect(backupSources().map(({ name }) => name).sort()).toEqual(['disciplines.seed.json', 'members.seed.json']);
   });
 });

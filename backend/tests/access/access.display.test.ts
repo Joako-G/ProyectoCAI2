@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createGreetingBus, type GreetingEvent } from '../../src/modules/access/greeting.bus.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 
 let server: Server;
@@ -13,10 +13,10 @@ const greetings = createGreetingBus();
 const check = async () => ({ result: 'red' as const, reason: 'not_found' as const });
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanup = users.cleanup;
   // No entries service: the stream must work without a database.
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, accessService: { check }, greetings, displayHeartbeatMs: 40 }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, accessService: { check }, greetings, displayHeartbeatMs: 40 }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 

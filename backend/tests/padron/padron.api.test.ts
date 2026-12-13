@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { PadronService } from '../../src/modules/padron/padron.service.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 
 let server: Server;
@@ -12,9 +12,9 @@ let cleanup: () => Promise<void>;
 const list = vi.fn<PadronService['list']>(async () => []);
 
 beforeAll(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanup = users.cleanup;
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, padronService: { list } }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, padronService: { list } }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 

@@ -76,6 +76,10 @@ export function expensesFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return dataFilePath(env, 'EXPENSES_FILE', 'expenses.json');
 }
 
+export function usersFilePath(env: NodeJS.ProcessEnv = process.env): string {
+  return dataFilePath(env, 'USERS_FILE', 'users.json');
+}
+
 export function cashCountsFilePath(env: NodeJS.ProcessEnv = process.env): string {
   return dataFilePath(env, 'CASHCOUNTS_FILE', 'cashcounts.json');
 }

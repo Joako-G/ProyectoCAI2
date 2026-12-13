@@ -7,7 +7,7 @@ The backend copies every data file, and the PostgreSQL database when `DATABASE_U
 - By default: `backend/backups`. This folder is on the same computer as the data, so it does not protect against a broken disk or a stolen computer. The Respaldo screen says so.
 - On an external drive: set the `BACKUP_DIR` environment variable to a folder on the drive before starting the backend, for example `E:\respaldos-club` on Windows. Plug the drive in before starting the backend. The backend never creates the `BACKUP_DIR` folder: if the drive or the folder is missing, the copy fails (code `DESTINATION_MISSING`), nothing is written, older copies are untouched, and the Respaldo screen tells staff to connect the external drive or check the folder. If the folder exists but cannot be read, the screen says so instead of showing "no copies". The next hourly check copies again once the drive is back. With the default folder, the backend creates it itself.
 
-Each copy folder holds `manifest.json` (the time, the list of files and the `database` part), `database.dump` (the PostgreSQL dump, when the database is configured) and one file per data file: `users.json` and the two `*.seed.json` files. A file that does not exist yet is simply not in the copy. The members, memberships and disciplines, the pricing configuration, the payments, trial classes and rentals (and the receipt counter), the deregistrations, the months without activity, the standings with their history, the cash counts, the expenses and the audit log live in PostgreSQL, so `database.dump` covers them.
+Each copy folder holds `manifest.json` (the time, the list of files and the `database` part), `database.dump` (the PostgreSQL dump, when the database is configured) and the two `*.seed.json` files. Copies made before 2026-12-12 also hold `users.json`: the accounts were not in the database yet. A file that does not exist yet is simply not in the copy. The members, memberships and disciplines, the pricing configuration, the payments, trial classes and rentals (and the receipt counter), the deregistrations, the months without activity, the standings with their history, the cash counts, the expenses, the audit log and the user accounts live in PostgreSQL, so `database.dump` covers them. The login sessions are left out of the dump.
 
 Copies contain personal data. `database.dump` also holds the biometric face descriptors and the entrance log, so it is as sensitive as the database itself. Keep the drive in a safe place and protect it (see "Protect the external drive").
 
@@ -80,6 +80,7 @@ If the Docker volume was lost too, run `docker compose up -d`, wait until it is 
 ## Notes
 
 - A copy only happens while the backend is running. If the computer was off for a day, the next check after it starts makes the copy.
-- Sessions are lost when the backend restarts. Everyone has to sign in again.
+- Restarting the backend keeps everyone signed in. After a restore everyone has to sign in again, because the sessions are not in the copy.
+- To restore a copy made before 2026-12-12, also put its `users.json` in `backend/data` before starting the backend: the first start imports the accounts from it.
 - The restore is not available from the screen. It is a deliberate manual step.
 - Restoring while the backend is running is not covered: stop it first.

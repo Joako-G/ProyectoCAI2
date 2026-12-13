@@ -6,7 +6,7 @@ import type { BackupService } from '../../src/modules/backup/backup.service.js';
 import type { BackupRun, BackupStatus } from '../../src/modules/backup/backup.types.js';
 import type { Role } from '../../src/modules/users/user.types.js';
 import { ConflictError } from '../../src/shared/errors.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 
 const STATUS: BackupStatus = {
@@ -39,12 +39,12 @@ const cookies = {} as Record<Role, string>;
 const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanups.push(users.cleanup);
   // Spies prove a rejected request never reaches the service.
   status = vi.fn(async () => STATUS);
   run = vi.fn(async () => GOOD);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, backupService: { status, run } }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, backupService: { status, run } }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

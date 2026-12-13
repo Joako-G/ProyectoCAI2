@@ -7,7 +7,7 @@ export interface RentalReceiptDeps {
   charges: { getById(id: string): Promise<RentalCharge> };
   /** Only the tax id is read from the tenant; a charge stores the name but not the tax id. */
   tenants: { listTenants(): Promise<RentalTenant[]> };
-  users: { list(): ReadonlyArray<{ id: string; name: string }> };
+  users: { list(): ReadonlyArray<{ id: string; name: string }> | Promise<ReadonlyArray<{ id: string; name: string }>> };
 }
 
 export interface RentalReceiptPdf {
@@ -29,7 +29,7 @@ export function createRentalReceiptService({ charges, tenants, users }: RentalRe
   return {
     async render(id: string, options: RenderOptions = {}): Promise<RentalReceiptPdf> {
       const charge = await charges.getById(id);
-      const chargedBy = users.list().find((user) => user.id === charge.createdBy)?.name;
+      const chargedBy = (await users.list()).find((user) => user.id === charge.createdBy)?.name;
       const taxId = (await tenants.listTenants()).find((tenant) => tenant.id === charge.tenantId)?.taxId;
       const content = await renderRentalReceiptPdf(
         {

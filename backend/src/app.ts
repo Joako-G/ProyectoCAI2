@@ -10,7 +10,7 @@ import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { discardAudit, type AuditService } from './modules/audit/audit.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createAuthService } from './modules/auth/auth.service.js';
-import { createAuthenticator, createSessionStore } from './modules/auth/auth.session.js';
+import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
 import { createCashCountRouter } from './modules/cashcount/cashcount.routes.js';
@@ -52,10 +52,9 @@ import { createPadronRouter } from './modules/padron/padron.routes.js';
 import type { PadronService } from './modules/padron/padron.service.js';
 import { createRosterRouter } from './modules/roster/roster.routes.js';
 import type { RosterService } from './modules/roster/roster.service.js';
-import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
+import type { UserRepository } from './modules/users/user.repository.js';
 import { createUsersRouter } from './modules/users/user.routes.js';
-import { createUserService, hasActiveHeadSecretary } from './modules/users/user.service.js';
-import type { DemoUser } from './modules/users/user.types.js';
+import { createUserService } from './modules/users/user.service.js';
 
 export interface AppDependencies {
   memberService?: MemberService;
@@ -97,20 +96,16 @@ export interface AppDependencies {
   facesUnavailable?: boolean;
   auditService?: AuditService;
   backupService?: Pick<BackupService, 'status' | 'run'>;
-  // Lets the process share one users repository with the audit log, which reads actor names from it.
-  userRepository?: UserRepository;
-  storePath?: string;
+  // The accounts. The process shares one repository with the audit log, which reads actor names from it.
+  userRepository: UserRepository;
+  // The login sessions; they outlive a restart of the server.
+  sessions: SessionStore;
   // Origin allowed to send credentialed requests; defaults to the Vite dev server.
   frontendOrigin?: string;
-  persist?: (users: DemoUser[]) => void;
 }
 
 export function createApp(options: AppDependencies) {
-const repository = options.userRepository ?? new UserRepository(options.storePath ?? defaultUsersFilePath, options.persist);
-if (!hasActiveHeadSecretary(repository.list())) {
-  // No automatic promotion: an operator must restore a head_secretary account in the users file.
-  console.warn('Users store has no active head_secretary: nobody can manage users. Set an account role to "head_secretary" and active to true in the users file, then restart.');
-}
+const repository = options.userRepository;
 const app = express();
 
 app.use(cors({ origin: options.frontendOrigin ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173', credentials: true }));
@@ -121,11 +116,12 @@ app.get('/health', (_request, response) => {
 });
 
 const authService = createAuthService(repository);
-const sessions = createSessionStore();
-const authenticate = createAuthenticator(sessions, authService);
+const sessions = options.sessions;
+// Resolves the signed-in user once per request, before any router; `authenticate` then only reads that result.
+app.use(createSessionMiddleware(sessions));
 
 app.use('/auth', createAuthRouter(authService, sessions, authenticate));
-app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRouter(createUserService(repository, { disciplineLookup: options.disciplineService, audit: options.auditService ?? discardAudit }), authenticate));
+app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRouter(createUserService(repository, { disciplineLookup: options.disciplineService, audit: options.auditService ?? discardAudit, sessions }), authenticate));
 
 // Every route below needs a session and a role allowed by modules/auth/permissions.ts; only /auth and /health are public.
 if (options.memberSummaryService) {

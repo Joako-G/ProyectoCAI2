@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { MEMBER_ID, membership, createTestContext } from './payment.helpers.js';
 
@@ -15,7 +15,7 @@ const cleanups: Array<() => Promise<void>> = [];
 // Today is 2026-10-05 in the test context. Lucia owes September and October (basket, active since 2026-09).
 // Every test gets its own server and files, so no test relies on a payment made by another one.
 beforeEach(async () => {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const context = await createTestContext({
     members: [
       { id: MEMBER_ID, status: 'active' },
@@ -24,7 +24,7 @@ beforeEach(async () => {
     memberships: [membership('basket', '2026-09-01')],
   });
   cleanups.push(users.cleanup, context.cleanup);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, paymentService: context.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, paymentService: context.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

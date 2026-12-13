@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { AuditRecordInput } from '../../src/modules/audit/audit.types.js';
 import type { Role } from '../../src/modules/users/user.types.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext } from './helpers.js';
 
@@ -18,10 +18,10 @@ const cleanups: Array<() => Promise<void>> = [];
 
 beforeEach(async () => {
   entries = [];
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   context = await createTestContext({ audit: { record: async (entry) => void entries.push(entry) } });
   cleanups.push(users.cleanup, context.cleanup);
-  server = await listenOnFetchSafePort(createApp({ storePath: users.storePath, rentalService: context.service }));
+  server = await listenOnFetchSafePort(createApp({ ...users.app, rentalService: context.service }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   for (const role of ['head_secretary', 'secretary', 'teacher'] as const) cookies[role] = await signIn(baseUrl, role);
 });

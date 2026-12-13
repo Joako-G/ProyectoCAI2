@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import type { Authenticator } from '../auth/auth.session.js';
+import { currentSessionId, type Authenticator } from '../auth/auth.session.js';
 import type { UserService } from './user.service.js';
 import type { UserFailure, UserResult } from './user.types.js';
 
@@ -24,10 +24,10 @@ function send(response: Response, result: UserResult, successStatus = 200): void
 export function createUsersRouter(service: UserService, authenticate: Authenticator): Router {
   const router = Router();
 
-  router.get('/', (_request, response) => { response.json(service.list()); });
+  router.get('/', async (_request, response) => { response.json(await service.list()); });
   router.post('/', async (request, response) => send(response, await service.create(request.body, authenticate(request)!.id), 201));
-  router.patch('/:id', async (request, response) => send(response, await service.update(request.params.id, request.body, authenticate(request)!.id)));
-  router.delete('/:id', (request, response) => send(response, service.deactivate(request.params.id, authenticate(request)!.id)));
+  router.patch('/:id', async (request, response) => send(response, await service.update(request.params.id, request.body, authenticate(request)!.id, currentSessionId(request))));
+  router.delete('/:id', async (request, response) => send(response, await service.deactivate(request.params.id, authenticate(request)!.id)));
 
   return router;
 }

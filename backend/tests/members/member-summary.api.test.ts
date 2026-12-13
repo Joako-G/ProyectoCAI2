@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createMemberSummaryService } from '../../src/modules/members/member-summary.service.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext as createMemberships } from '../memberships/helpers.js';
 import { createTestContext as createPayments } from '../payments/payment.helpers.js';
@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 async function start() {
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   const members = await createMembers();
   const memberships = await createMemberships();
   const pricing = await createPricing();
@@ -27,7 +27,7 @@ async function start() {
   const left = await members.service.create(minorInput, 'user-test');
   await members.service.deactivate(left.id, 'Mudanza', 'user-test');
   const server: Server = await listenOnFetchSafePort(createApp({
-    storePath: users.storePath,
+    ...users.app,
     memberService: members.service,
     memberSummaryService: createMemberSummaryService({ members: members.service, memberships: memberships.service, payments: payments.repository, pricing: pricing.service }),
   }));
@@ -60,11 +60,11 @@ describe('GET /api/members/summary', () => {
   });
 
   it('answers 500 without details when a source cannot be read, and keeps serving', async () => {
-    const users = await createUsersFile();
+    const users = await createTestUsers();
     cleanups.push(users.cleanup);
     let calls = 0;
     const server: Server = await listenOnFetchSafePort(createApp({
-      storePath: users.storePath,
+      ...users.app,
       memberSummaryService: {
         summary: async () => {
           calls += 1;

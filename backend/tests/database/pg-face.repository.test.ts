@@ -43,7 +43,7 @@ describeWithDatabase('PostgreSQL face repository', () => {
   });
 
   it('stores only the descriptor and the consent fields, with no image, name or DNI column', async () => {
-    const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_name = 'face_profiles' ORDER BY column_name");
+    const columns = await pool.query<{ column_name: string }>("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'face_profiles' ORDER BY column_name");
     expect(columns.rows.map((row) => row.column_name)).toEqual(['consented_at', 'consented_by', 'descriptor', 'enrolled_at', 'member_id']);
   });
 

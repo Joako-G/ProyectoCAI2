@@ -1,6 +1,6 @@
 # Database (PostgreSQL with pgvector)
 
-PostgreSQL holds face recognition (`face_profiles`), the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name) and the receipt counter (`receipt_counter`, not used by any module yet). Every module's data now lives here too (`postgres-migration-plan.md`); only the users file and the seed files stay JSON. The database is **required**: without `DATABASE_URL` the server refuses to start and prints one line saying how to set it.
+PostgreSQL holds face recognition (`face_profiles`), the entrance log (`access_entries`: member id, result, reason code, method `dni` or `face`, time and the staff user id; never a DNI or a name) and the receipt counter (`receipt_counter`, not used by any module yet). Every module's data now lives here too (`postgres-migration-plan.md`); only the seed files stay JSON. The user accounts (`users`) and the login sessions (`sessions`, which keeps only the SHA-256 of each token) came last: the first start with an empty `users` table imports `backend/data/users.json` when it exists, and otherwise creates the demo accounts. The demo accounts have a known password, so a real installation must replace them. The database is **required**: without `DATABASE_URL` the server refuses to start and prints one line saying how to set it.
 
 Requires Docker Desktop (Docker Compose v2).
 
@@ -50,6 +50,17 @@ pnpm --filter @club-socios/backend migrate     # needs DATABASE_URL
 The server applies pending migrations before it listens. If the database is down or a migration fails, the server does not start: it prints one line without credentials and exits. The `migrate` script fails loudly too. The pool waits at most 5 s to connect and cancels any statement after 10 s.
 
 Migration numbers are reserved per owner so parallel work never collides: shared foundations `004`-`099`, Manu `100`-`199`, Joaquín `200`-`299`.
+
+## When the test database makes Docker slow
+
+Until 2026-12-12 the test helpers used `TRUNCATE` before every test, which left millions of files in `club_socios_test` and made PostgreSQL's checkpoints last hours. The helpers no longer do that, but a test database used before then keeps its old files. With no tests running, recreate it once; it holds only what the tests generate:
+
+```sh
+docker compose exec db psql -U club -d club_socios -c "DROP DATABASE club_socios_test"
+docker compose exec db psql -U club -d club_socios -c "CREATE DATABASE club_socios_test"
+```
+
+The first command can take several minutes. Never run it on `club_socios`, which holds the development data.
 
 ## Importing the JSON files
 

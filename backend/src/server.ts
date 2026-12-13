@@ -4,6 +4,7 @@ import {
   COMPOSE_FILE,
 } from './config/paths.js';
 import { requireDatabaseUrl } from './config/database.js';
+import { usersFilePath } from './config/paths.js';
 import { runMigrations } from './database/migrate.js';
 import { createPool } from './database/pool.js';
 import { prepareDatabase } from './database/startup.js';
@@ -26,7 +27,9 @@ import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
 import { createPgAuditRepository } from './modules/audit/pg-audit.repository.js';
-import { UserRepository, defaultUsersFilePath } from './modules/users/user.repository.js';
+import { createPgSessionStore } from './modules/auth/pg-session.store.js';
+import { createPgUserRepository } from './modules/users/pg-user.repository.js';
+import { ensureInitialUsers, warnWithoutHeadSecretary } from './modules/users/user.bootstrap.js';
 import { createPgPricingConfigRepository } from './modules/payments/pg-pricing-config.repository.js';
 import { createStandingRefresh } from './modules/standings/standing.checks.js';
 import { createPgStandingRepository } from './modules/standings/pg-standing.repository.js';
@@ -81,12 +84,12 @@ try {
 }
 const pool = createPool(connectionString);
 // The audit log snapshots each actor's name and role from the users repository, which the app shares.
-const userRepository = new UserRepository(defaultUsersFilePath);
+const userRepository = createPgUserRepository(pool);
 // Display labels are read when the log is read, from the services built below; the thunks run later, never here.
 const auditLabels: AuditLabelSources = {
   members: async () => memberService.list(),
   disciplines: async () => disciplineService.list(),
-  users: async () => userRepository.list(),
+  users: () => userRepository.list(),
   payments: async () => paymentRepository.list(),
   cashCounts: async () => cashCountRepository.list(),
   trialClasses: async () => trialClassRepository.list(),
@@ -95,7 +98,7 @@ const auditLabels: AuditLabelSources = {
 };
 const auditService = createAuditService({
   repository: createPgAuditRepository(pool),
-  actors: { find: (id) => userRepository.list().find((user) => user.id === id) },
+  actors: { find: (id) => userRepository.findById(id) },
   labels: auditLabels,
 });
 const disciplineService = createDisciplineService({
@@ -267,12 +270,16 @@ const backupService = createBackupService({
 // migration stops the start (the catch below). Face profiles and the entrance log live in it.
 let faceService: ReturnType<typeof createFaceService> | undefined;
 
-prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString }).then(() => {
+prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString }).then(async () => {
+  // The first start with an empty users table imports data/users.json (or creates the demo accounts), so nobody is locked out.
+  const initialUsers = await ensureInitialUsers({ pool, filePath: usersFilePath() });
+  if (initialUsers.source !== 'existing') console.log(`Created ${initialUsers.inserted} user account(s) from ${initialUsers.source === 'file' ? 'the users file' : 'the demo accounts'}`);
+  await warnWithoutHeadSecretary(userRepository);
   faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool) });
   return bootstrap({
     memberService,
     membershipService,

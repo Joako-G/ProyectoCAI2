@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { MemberRepository } from '../../src/modules/members/member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
-import { createUsersFile, signIn } from '../authorization/helpers.js';
+import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { basketball, createTestContext } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
@@ -22,10 +22,10 @@ async function startApi() {
     list: async () => [],
     mutate: async (change) => change([]).result,
   };
-  const users = await createUsersFile();
+  const users = await createTestUsers();
   cleanups.push(users.cleanup);
   const app = createApp({
-    storePath: users.storePath,
+    ...users.app,
     memberService: createMemberService({ audit: noAudit, repository: memberRepository, disciplineLookup: context.service }),
     disciplineService: context.service,
   });
