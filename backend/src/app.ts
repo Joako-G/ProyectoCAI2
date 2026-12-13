@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { apiNotFound, errorHandler } from './middlewares/error-handler.js';
+import { createWebApp } from './middlewares/web-app.js';
 import { requireCapability, requireCapabilityByMethod } from './middlewares/require-role.js';
 import { createAccessRouter } from './modules/access/access.routes.js';
 import type { EntriesService } from './modules/access/access.entries.js';
@@ -100,15 +101,21 @@ export interface AppDependencies {
   userRepository: UserRepository;
   // The login sessions; they outlive a restart of the server.
   sessions: SessionStore;
-  // Origin allowed to send credentialed requests; defaults to the Vite dev server.
-  frontendOrigin?: string;
+  // Origin allowed to send credentialed requests; defaults to FRONTEND_ORIGIN, then the Vite dev server. `false`: no cross-origin access at all (club mode).
+  frontendOrigin?: string | false;
+  // The built screens (club mode). When set, the app serves them after every API route; without it nothing is served.
+  webDir?: string;
+  // Mark the session cookie `Secure`: only for an installation behind HTTPS. Off by default, so it signs in over plain HTTP.
+  cookieSecure?: boolean;
 }
 
 export function createApp(options: AppDependencies) {
 const repository = options.userRepository;
 const app = express();
 
-app.use(cors({ origin: options.frontendOrigin ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173', credentials: true }));
+if (options.frontendOrigin !== false) {
+  app.use(cors({ origin: options.frontendOrigin ?? process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173', credentials: true }));
+}
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/health', (_request, response) => {
@@ -120,7 +127,7 @@ const sessions = options.sessions;
 // Resolves the signed-in user once per request, before any router; `authenticate` then only reads that result.
 app.use(createSessionMiddleware(sessions));
 
-app.use('/auth', createAuthRouter(authService, sessions, authenticate));
+app.use('/auth', createAuthRouter(authService, sessions, authenticate, { secure: options.cookieSecure }));
 app.use('/users', requireCapability(authenticate, 'users:manage'), createUsersRouter(createUserService(repository, { disciplineLookup: options.disciplineService, audit: options.auditService ?? discardAudit, sessions }), authenticate));
 
 // Every route below needs a session and a role allowed by modules/auth/permissions.ts; only /auth and /health are public.
@@ -205,6 +212,7 @@ if (options.backupService) {
   app.use('/api/backups', requireCapability(authenticate, 'backup:run'), createBackupRouter(options.backupService, authenticate));
 }
 app.use('/api', apiNotFound);
+if (options.webDir) app.use(createWebApp(options.webDir));
 app.use(errorHandler);
 return app;
 }

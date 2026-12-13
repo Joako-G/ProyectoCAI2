@@ -20,7 +20,7 @@ export const SECTIONS: ReadonlyArray<{ id: Section; label: string; subtitle: str
   { id: 'reports', label: 'Reportes', subtitle: 'Recaudación por período y liquidación por disciplina', path: '/reportes', capability: 'reports:read' },
   { id: 'history', label: 'Histórico', subtitle: 'Recibos de ingresos del año anterior, mes por mes, como en el Excel del club', path: '/historico', capability: 'reports:read' },
   { id: 'expenses', label: 'Gastos', subtitle: 'Registro de los gastos del club', path: '/gastos', capability: 'expenses:read' },
-  { id: 'users', label: 'Usuarios', subtitle: 'Administración de cuentas de demostración', path: '/usuarios', capability: 'users:manage' },
+  { id: 'users', label: 'Usuarios', subtitle: 'Cuentas del personal y el rol de cada una', path: '/usuarios', capability: 'users:manage' },
   { id: 'roster', label: 'Mis disciplinas', subtitle: 'Alumnos actuales y anteriores de sus disciplinas', path: '/mis-disciplinas', capability: 'roster:read' },
   { id: 'pricing', label: 'Precios', subtitle: 'Tarifas, recargos por pago tardío y prorrateo', path: '/precios', capability: 'config:read' },
   { id: 'audit', label: 'Auditoría', subtitle: 'Quién creó, modificó o anuló cada registro y cuándo', path: '/auditoria', capability: 'audit:read' },

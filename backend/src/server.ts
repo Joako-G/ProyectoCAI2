@@ -3,6 +3,7 @@ import {
   backupDirectory,
   COMPOSE_FILE,
 } from './config/paths.js';
+import { cookieSecure, corsOrigin, isClubMode, requireWebFolder } from './config/club-mode.js';
 import { requireDatabaseUrl } from './config/database.js';
 import { usersFilePath } from './config/paths.js';
 import { runMigrations } from './database/migrate.js';
@@ -74,6 +75,15 @@ import { bootstrap } from './startup.js';
 import { toIsoDate } from './shared/date.js';
 
 const port = Number(process.env.PORT ?? 3001);
+const clubMode = isClubMode();
+// Club mode serves the built screens, so a missing build stops the start before anything else, with one line that says how to create it.
+let webDir: string | undefined;
+try {
+  webDir = requireWebFolder();
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+}
 // PostgreSQL is required: without DATABASE_URL the server refuses to start, with one line that says how to set it.
 let connectionString: string;
 try {
@@ -272,21 +282,22 @@ let faceService: ReturnType<typeof createFaceService> | undefined;
 
 prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.log(message), connectionString }).then(async () => {
   // The first start with an empty users table imports data/users.json (or creates the demo accounts), so nobody is locked out.
-  const initialUsers = await ensureInitialUsers({ pool, filePath: usersFilePath() });
-  if (initialUsers.source !== 'existing') console.log(`Created ${initialUsers.inserted} user account(s) from ${initialUsers.source === 'file' ? 'the users file' : 'the demo accounts'}`);
-  await warnWithoutHeadSecretary(userRepository);
+  // Club mode never creates the demo accounts: their password is public. The first head secretary comes from `create-head-secretary`.
+  const initialUsers = await ensureInitialUsers({ pool, filePath: usersFilePath(), demoAccounts: !clubMode });
+  if (initialUsers.source === 'file' || initialUsers.source === 'demo') console.log(`Created ${initialUsers.inserted} user account(s) from ${initialUsers.source === 'file' ? 'the users file' : 'the demo accounts'}`);
+  await warnWithoutHeadSecretary(userRepository, console.warn, { clubMode });
   faceService = createFaceService({ repository: createPgFaceRepository(pool), members: memberService, access: accessService, audit: auditService, entrance: entranceRecorder });
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool) });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
   return bootstrap({
     memberService,
     membershipService,
     today: () => toIsoDate(new Date()),
     listen: () => {
       app.listen(port, () => {
-        console.log(`Server listening on port ${port}`);
+        console.log(`Server listening on port ${port}${webDir ? ` (club mode, screens from ${webDir})` : ''}`);
         // Checks now and then every hour; a copy is made when the last good one is a day old.
         startBackupScheduler({ service: backupService });
         // Records the members who reached deregistration and then stores every standing, now and then once a day, so their debt stays frozen and Morosos is current.

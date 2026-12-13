@@ -17,3 +17,5 @@ backend/backups/
 frontend/public/models/
 # TypeScript incremental build cache, regenerated on every typecheck
 *.tsbuildinfo
+# Server log of the club installation (scripts/club/start.ps1)
+logs/
