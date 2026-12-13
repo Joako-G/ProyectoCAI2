@@ -50,7 +50,7 @@ try {
     }
     Write-Host "  Node.js $nodeVersion"
     if (-not (Test-ClubCommand 'pnpm')) {
-        Stop-Setup 'Falta pnpm. Abra PowerShell y ejecute "corepack enable" (o siga https://pnpm.io/installation), y vuelva a ejecutar este archivo.'
+        Stop-Setup 'Falta pnpm. Abra PowerShell, ejecute "npm.cmd install -g pnpm@11.6.0", cierre esa ventana y vuelva a ejecutar este archivo.'
     }
     Write-Host ('  pnpm {0}' -f ((Invoke-ClubNativeCapture -File 'pnpm' -Arguments @('--version')).Output | Select-Object -First 1))
     if (-not (Test-ClubCommand 'docker')) {
@@ -132,17 +132,18 @@ try {
     Write-Step 'Listo'
     Write-Host ''
     Write-Host 'La instalacion termino. Siguientes pasos:' -ForegroundColor Green
-    Write-Host '  1. Primera vez: cree la cuenta de la secretaria o el secretario general (pide nombre, correo y clave):'
-    Write-Host '       pnpm --filter @club-socios/backend create-head-secretary'
+    Write-Host '  1. Primera vez: cree la cuenta de la jefa de secretaria (pide nombre, correo y clave):'
+    Write-Host '       pnpm.cmd --filter @club-socios/backend create-head-secretary'
     Write-Host '  2. Para que el sistema arranque solo al iniciar sesion en Windows:'
     Write-Host '       powershell -ExecutionPolicy Bypass -File scripts\club\autostart.ps1'
     Write-Host '  3. Para iniciarlo ahora, sin esperar:'
     Write-Host '       powershell -ExecutionPolicy Bypass -File scripts\club\start.ps1'
     $addresses = @(Get-ClubAddresses)
     if ($addresses.Count -gt 0) {
-        $port = Get-ClubEnvValue -Path $backendEnv -Name 'PORT'
-        if (-not $port) { $port = $Port }
-        Write-Host ('  Desde las otras PC de la red del club se abre en: http://{0}:{1}' -f $addresses[0], $port)
+        # Otro nombre que $Port: PowerShell no distingue mayusculas y validaria el valor leido como si fuera el parametro.
+        $configuredPort = Get-ClubEnvValue -Path $backendEnv -Name 'PORT'
+        if (-not $configuredPort) { $configuredPort = '3001' }
+        Write-Host ('  Desde las otras PC de la red del club se abre en: http://{0}:{1}' -f $addresses[0], $configuredPort)
     }
 }
 catch {

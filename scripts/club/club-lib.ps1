@@ -302,11 +302,13 @@ function Invoke-ClubProcess {
     }
 }
 
-# Direcciones IPv4 de esta PC en la red (sin la de bucle local ni las automaticas 169.254.x.x), para decir donde abrir el sistema.
+# Direcciones IPv4 de esta PC en la red del club, para decir donde abrir el sistema. Solo cuentan las conexiones con un router
+# (puerta de enlace): Docker y WSL crean redes internas de esta PC, que las otras PC no pueden abrir.
 function Get-ClubAddresses {
     try {
+        $withRouter = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | ForEach-Object { $_.InterfaceIndex })
         @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Stop |
-            Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+            Where-Object { $withRouter -contains $_.InterfaceIndex -and $_.IPAddress -notlike '169.254.*' } |
             ForEach-Object { $_.IPAddress })
     }
     catch {
