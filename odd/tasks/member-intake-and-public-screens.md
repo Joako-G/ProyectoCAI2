@@ -1,0 +1,28 @@
+# member-intake-and-public-screens
+
+## Objective
+Implement five owner-requested improvements, in order: age/category validation, phone/email validation, a sequential receipt-sending flow, a public screen for face enrollment, and a public screen for the DNI check.
+
+## Decisions (user, 2026-12-13)
+- Age ranges per category: Infantil 2-12, Cadete 13-17, Mayor 18+, Vitalicia 65+ (a 65+ member may be Mayor or Vitalicia). Minimum age 2.
+- Sources: the approved PDFs define no categories and no minimum age (RF-01, RNF-10 only); these ranges are an owner decision, not a PDF requirement.
+
+## Open questions
+- T2: phone rule. Request says 10 digits (e.g. 3884605498); current rule accepts 8-15 digits with optional +. Decide how to treat +54 numbers.
+- T3: "presupuesto" exists nowhere in code or PDFs; closest flows are the payment receipt (RF-22) and the welcome message. Confirm which flow is meant.
+- T4/T5: face recognition and the public screen are Phase 2 in the Informe but already built; RNF-09 consent applies.
+
+## Tasks
+- [x] T1 Age and category validation (backend + frontend + tests). Route: delegated writer. Thresholds: min 2, Cadete 13, adult 18, Vitalicia 65. Seed: Thiago Nieva Infantil -> Cadete. Open: an inconsistent legacy member cannot be edited until the category fits the age; the importer now rejects inconsistent legacy JSON.
+- [ ] T2 Phone and email format validation (backend + frontend + tests).
+- [ ] T3 Sequential download -> WhatsApp -> finish flow with confirmation (Sonner or similar).
+- [ ] T4 Public screen for face enrollment: live framing and 3-2-1 countdown before each of the 3 captures.
+- [ ] T5 Public screen for "Controlar DNI".
+
+## Verification
+- Frontend: `pnpm --filter @club-socios/frontend test` and `typecheck`.
+- Backend: `pnpm --filter @club-socios/backend test` and `typecheck` (needs Docker db).
+- TDD mode: not configured; ordinary functional checks.
+
+## Progress
+- Requirements and code mapped (2026-12-13). Nothing implemented yet.

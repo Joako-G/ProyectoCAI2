@@ -1,6 +1,7 @@
 import { ValidationError } from '../../shared/errors.js';
 import type { DisciplineRef } from './discipline-lookup.js';
 import { validateConsentInput } from './member.consent.js';
+import { MIN_MEMBER_AGE, ageOn, allowedCategoriesForAge, isBelowMinimumAge } from './member.age-category.js';
 import { MEMBER_CATEGORIES, type Guardian, type MemberCategory, type MemberInput } from './member.types.js';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -58,12 +59,20 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   if (!whatsapp) errors.whatsapp = 'WhatsApp must be a valid phone number';
 
   const category = input.category as MemberCategory;
-  if (!MEMBER_CATEGORIES.includes(category)) errors.category = `Category must be one of: ${MEMBER_CATEGORIES.join(', ')}`;
+  const categoryValid = MEMBER_CATEGORIES.includes(category);
+  if (!categoryValid) errors.category = `Category must be one of: ${MEMBER_CATEGORIES.join(', ')}`;
 
   const birthDate = text(input.birthDate) ?? '';
   const birthDateValid = isRealDate(birthDate);
   if (!birthDateValid) errors.birthDate = 'Birth date must be a valid date (YYYY-MM-DD)';
   else if (birthDate > today) errors.birthDate = 'Birth date cannot be in the future';
+  else {
+    const age = ageOn(birthDate, today);
+    if (isBelowMinimumAge(age)) errors.birthDate = `Member must be at least ${MIN_MEMBER_AGE} years old`;
+    else if (categoryValid && !allowedCategoriesForAge(age).includes(category)) {
+      errors.category = `Category ${category} does not match the age of ${age} years`;
+    }
+  }
 
   const memberSince = text(input.memberSince) ?? '';
   if (!isRealDate(memberSince)) errors.memberSince = 'Member since must be a valid date (YYYY-MM-DD)';

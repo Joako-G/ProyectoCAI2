@@ -3,10 +3,17 @@ import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
-import { MEMBER_CATEGORIES, type MemberInput } from '../types/member';
+import { MEMBER_CATEGORIES, type MemberCategory, type MemberInput } from '../types/member';
+import {
+  CATEGORY_MISMATCH_MESSAGE,
+  UNDER_MIN_AGE_MESSAGE,
+  allowedCategoriesForAge,
+  isBelowMinimumAge,
+} from '../utils/member-category';
 import {
   MAX_EMAIL_LENGTH,
   MAX_NAME_LENGTH,
+  ageFromBirthDate,
   isMinorOn,
   validateMemberForm,
   type FieldErrors,
@@ -154,6 +161,10 @@ export function MemberForm({
   }, [focusRequest]);
 
   const isMinor = isMinorOn(values.birthDate, today);
+  // Until the birth date is a real, non-future date every category is offered.
+  const age = ageFromBirthDate(values.birthDate, today);
+  const allowedCategories: readonly MemberCategory[] = age === undefined ? MEMBER_CATEGORIES : allowedCategoriesForAge(age);
+  const birthDateError = errors.birthDate ?? (age !== undefined && isBelowMinimumAge(age) ? UNDER_MIN_AGE_MESSAGE : undefined);
   const [options] = useState(() => disciplineOptions(disciplines, initialValues.disciplineIds));
   const disciplinesErrorId = `${useId()}-disciplines-error`;
 
@@ -174,11 +185,18 @@ export function MemberForm({
     const { name } = event.target;
     // Phone and DNI fields drop characters they can never hold, and every text field has a length cap.
     const value = SANITIZE_BY_FIELD[name]?.(event.target.value) ?? event.target.value;
-    setValues((current) => ({ ...current, [VALUE_KEY_BY_FIELD[name] ?? name]: value }));
+    // A birth date that no longer fits the chosen category clears it, and says why.
+    const nextAge = name === 'birthDate' ? ageFromBirthDate(value, today) : undefined;
+    const dropCategory =
+      nextAge !== undefined && values.category !== '' && !allowedCategoriesForAge(nextAge).includes(values.category);
+    setValues((current) => ({
+      ...current,
+      [VALUE_KEY_BY_FIELD[name] ?? name]: value,
+      ...(dropCategory && { category: '' as const }),
+    }));
     setErrors((current) => {
-      if (!(name in current)) return current;
       const { [name]: _cleared, ...rest } = current;
-      return rest;
+      return dropCategory ? { ...rest, category: CATEGORY_MISMATCH_MESSAGE } : name in current ? rest : current;
     });
   }
 
@@ -223,7 +241,7 @@ export function MemberForm({
           <Field name="dni" label="DNI" error={errors.dni}>
             {(props) => <input type="text" inputMode="numeric" autoComplete="off" maxLength={DNI_INPUT_MAX_LENGTH} {...props} {...text('dni')} />}
           </Field>
-          <Field name="birthDate" label="Fecha de nacimiento" error={errors.birthDate}>
+          <Field name="birthDate" label="Fecha de nacimiento" error={birthDateError}>
             {(props) => <input type="date" max={today} {...props} {...text('birthDate')} />}
           </Field>
           <Field name="category" label="Categoría" error={errors.category}>
@@ -231,7 +249,7 @@ export function MemberForm({
               <select {...props} value={values.category} onChange={handleChange}>
                 <option value="">Elegir categoría</option>
                 {MEMBER_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
+                  <option key={category} value={category} disabled={!allowedCategories.includes(category)}>
                     {category}
                   </option>
                 ))}

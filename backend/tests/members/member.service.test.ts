@@ -222,7 +222,7 @@ describe('create', () => {
       const dayBefore = await contexts.create(() => new Date('2026-10-04T15:00:00Z'));
       const { guardian: _guardian, ...input } = minorInput;
 
-      const errors = await fieldErrors(dayBefore.service.create({ ...input, birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test'));
+      const errors = await fieldErrors(dayBefore.service.create({ ...input, category: 'Cadete', birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test'));
 
       expect(errors).toHaveProperty('guardian.name');
     });
@@ -230,7 +230,7 @@ describe('create', () => {
     it('is an adult on the 18th birthday', async () => {
       const { guardian: _guardian, ...input } = minorInput;
 
-      const member = await ctx.service.create({ ...input, birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test');
+      const member = await ctx.service.create({ ...input, category: 'Mayor', birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test');
 
       expect(member).not.toHaveProperty('guardian');
     });
@@ -238,10 +238,62 @@ describe('create', () => {
     it('is a minor one day before the 18th birthday on the current date', async () => {
       const { guardian: _guardian, ...input } = minorInput;
 
-      const errors = await fieldErrors(ctx.service.create({ ...input, birthDate: '2008-10-06', memberSince: '2020-01-01' }, 'user-test'));
+      const errors = await fieldErrors(ctx.service.create({ ...input, category: 'Cadete', birthDate: '2008-10-06', memberSince: '2020-01-01' }, 'user-test'));
 
       expect(errors).toHaveProperty('guardian.name');
     });
+  });
+});
+
+describe('age and category', () => {
+  // The club date is 2026-10-05: the member turns the age on the birth date below.
+  const member = (birthDate: string, category: string) =>
+    ({ ...minorInput, birthDate, category, memberSince: '2026-01-01' }) as never;
+
+  it.each([
+    ['2024-10-05', 'Infantil'],
+    ['2013-10-06', 'Infantil'],
+    ['2013-10-05', 'Cadete'],
+    ['2008-10-06', 'Cadete'],
+    ['2008-10-05', 'Mayor'],
+    ['1961-10-06', 'Mayor'],
+    ['1961-10-05', 'Mayor'],
+    ['1961-10-05', 'Vitalicia'],
+  ])('accepts a birth date of %s as %s', async (birthDate, category) => {
+    const created = await ctx.service.create(member(birthDate, category), 'user-test');
+
+    expect(created.category).toBe(category);
+  });
+
+  it('rejects a birth date under the minimum age, but accepts the second birthday', async () => {
+    const errors = await fieldErrors(ctx.service.create(member('2024-10-06', 'Infantil'), 'user-test'));
+
+    expect(errors).toEqual({ birthDate: 'Member must be at least 2 years old' });
+  });
+
+  it.each([
+    ['2013-10-05', 'Infantil'],
+    ['2013-10-06', 'Cadete'],
+    ['2008-10-05', 'Cadete'],
+    ['2008-10-06', 'Mayor'],
+    ['1961-10-06', 'Vitalicia'],
+    ['1990-03-15', 'Infantil'],
+    ['2016-03-15', 'Mayor'],
+  ])('rejects a birth date of %s with category %s', async (birthDate, category) => {
+    const errors = await fieldErrors(ctx.service.create(member(birthDate, category), 'user-test'));
+
+    expect(Object.keys(errors)).toEqual(['category']);
+  });
+
+  it('checks the age and category on update too', async () => {
+    const created = await ctx.service.create(adultInput, 'user-test');
+
+    const tooYoung = await fieldErrors(ctx.service.update(created.id, member('2024-10-06', 'Infantil'), 'user-test'));
+    const mismatch = await fieldErrors(ctx.service.update(created.id, { ...adultInput, category: 'Infantil' }, 'user-test'));
+
+    expect(tooYoung).toHaveProperty('birthDate');
+    expect(mismatch).toHaveProperty('category');
+    expect((await ctx.service.getById(created.id)).category).toBe('Mayor');
   });
 });
 
@@ -269,8 +321,8 @@ describe('club calendar date', () => {
     const before = await at('2026-10-05T02:00:00Z');
     const after = await at('2026-10-05T03:30:00Z');
 
-    const errors = await fieldErrors(before.service.create(input, 'user-test'));
-    const adult = await after.service.create(input, 'user-test');
+    const errors = await fieldErrors(before.service.create({ ...input, category: 'Cadete' }, 'user-test'));
+    const adult = await after.service.create({ ...input, category: 'Mayor' }, 'user-test');
 
     expect(errors).toHaveProperty('guardian.name');
     expect(adult).not.toHaveProperty('guardian');
@@ -289,8 +341,8 @@ describe('club calendar date', () => {
     const eve = await at('2026-02-28T15:00:00Z');
     const day = await at('2026-03-01T15:00:00Z');
 
-    const errors = await fieldErrors(eve.service.create(input, 'user-test'));
-    const adult = await day.service.create(input, 'user-test');
+    const errors = await fieldErrors(eve.service.create({ ...input, category: 'Cadete' }, 'user-test'));
+    const adult = await day.service.create({ ...input, category: 'Mayor' }, 'user-test');
 
     expect(errors).toHaveProperty('guardian.name');
     expect(adult).not.toHaveProperty('guardian');

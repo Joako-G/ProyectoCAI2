@@ -1,4 +1,11 @@
 import { MEMBER_CATEGORIES, type Member, type MemberInput } from '../types/member';
+import {
+  ADULT_AGE,
+  CATEGORY_MISMATCH_MESSAGE,
+  UNDER_MIN_AGE_MESSAGE,
+  allowedCategoriesForAge,
+  isBelowMinimumAge,
+} from './member-category';
 import { calculateAge } from './member-format';
 
 // Mirrors backend/src/modules/members/member.validation.ts. Keep both in sync: the backend stays the
@@ -33,7 +40,6 @@ export interface ValidationResult {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ADULT_AGE = 18;
 
 function isRealDate(value: string): boolean {
   const match = ISO_DATE.exec(value);
@@ -51,6 +57,11 @@ function normalizePhone(value: string): string | undefined {
 function normalizeDni(value: string): string | undefined {
   const digits = value.replace(/[.\s]/g, '');
   return /^\d{7,8}$/.test(digits) ? digits : undefined;
+}
+
+/** Age on `today`, or `undefined` while the birth date is empty, invalid or in the future. */
+export function ageFromBirthDate(birthDate: string, today: string): number | undefined {
+  return isRealDate(birthDate) && birthDate <= today ? calculateAge(birthDate, today) : undefined;
 }
 
 /** Whether the person is under 18 on `today`. An empty or invalid birth date is not a minor. */
@@ -113,6 +124,11 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
   const birthDateValid = isRealDate(birthDate);
   if (!birthDateValid) errors.birthDate = 'Ingresá una fecha de nacimiento válida.';
   else if (birthDate > today) errors.birthDate = 'La fecha de nacimiento no puede ser futura.';
+  else {
+    const age = calculateAge(birthDate, today);
+    if (isBelowMinimumAge(age)) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
+    else if (category && !allowedCategoriesForAge(age).includes(category)) errors.category = CATEGORY_MISMATCH_MESSAGE;
+  }
 
   const memberSince = values.memberSince.trim();
   if (!isRealDate(memberSince)) errors.memberSince = 'Ingresá una fecha de alta válida.';

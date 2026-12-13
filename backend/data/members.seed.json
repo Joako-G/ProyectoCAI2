@@ -57,7 +57,7 @@
     "lastName": "Nieva",
     "dni": "99000006",
     "birthDate": "2012-09-09",
-    "category": "Infantil",
+    "category": "Cadete",
     "memberSince": "2021-03-01",
     "whatsapp": "3815550106",
     "disciplineIds": ["disc-futbol-infantil", "disc-taekwondo"],

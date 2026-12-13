@@ -144,8 +144,42 @@ describe('validateMemberForm', () => {
       'La fecha de nacimiento no puede ser futura.',
     );
     expect(
-      validateMemberForm(adultForm({ birthDate: TODAY, memberSince: TODAY }), TODAY).errors.birthDate,
-    ).toBeUndefined();
+      validateMemberForm(adultForm({ birthDate: '2024-10-05', category: 'Infantil', memberSince: TODAY }), TODAY).errors,
+    ).toMatchObject({ 'guardian.name': expect.any(String) });
+  });
+
+  it('rejects a birth date under the minimum age and accepts the second birthday', () => {
+    const young = (birthDate: string) => adultForm({ birthDate, category: 'Infantil', memberSince: TODAY });
+
+    expect(validateMemberForm(young('2024-10-06'), TODAY).errors.birthDate).toBe('El socio debe tener al menos 2 años.');
+    expect(validateMemberForm(young('2024-10-05'), TODAY).errors.birthDate).toBeUndefined();
+    expect(validateMemberForm(young(TODAY), TODAY).errors.category).toBeUndefined();
+  });
+
+  it.each([
+    ['2013-10-06', 'Infantil', true],
+    ['2013-10-05', 'Infantil', false],
+    ['2013-10-05', 'Cadete', true],
+    ['2008-10-06', 'Cadete', true],
+    ['2008-10-06', 'Mayor', false],
+    ['2008-10-05', 'Mayor', true],
+    ['2008-10-05', 'Cadete', false],
+    ['1961-10-06', 'Mayor', true],
+    ['1961-10-06', 'Vitalicia', false],
+    ['1961-10-05', 'Vitalicia', true],
+    ['1961-10-05', 'Mayor', true],
+    ['1990-03-15', 'Infantil', false],
+  ])('birth date %s with category %s is consistent: %s', (birthDate, category, consistent) => {
+    const form = adultForm({
+      birthDate,
+      category: category as MemberFormValues['category'],
+      guardianName: 'Silvia Ríos',
+      guardianContact: '3815442019',
+    });
+
+    const { errors } = validateMemberForm(form, TODAY);
+
+    expect(errors.category).toBe(consistent ? undefined : 'La categoría no corresponde a la edad.');
   });
 
   it('rejects invalid, future and pre-birth member-since dates', () => {
