@@ -22,7 +22,7 @@ describe('ConsentFields', () => {
     expect(screen.queryByLabelText('Fecha de firma')).not.toBeInTheDocument();
   });
 
-  it('shows the whole text with its club data pending, and the acceptance, for a virtual consent', async () => {
+  it('shows the whole text with the name and address of the club, and the acceptance, for a virtual consent', async () => {
     const user = userEvent.setup();
     render(<Harness />);
     await user.click(screen.getByRole('radio', { name: 'Consentimiento virtual' }));
@@ -32,7 +32,7 @@ describe('ConsentFields', () => {
     expect(text).toHaveTextContent('Datos obligatorios.');
     expect(text).toHaveTextContent('Sus derechos.');
     expect(text).toHaveTextContent('Agencia de Acceso a la Información Pública');
-    expect(text).toHaveTextContent('[domicilio del club]');
+    expect(text).toHaveTextContent('Av. Senador Pérez 178, San Salvador de Jujuy');
     expect(screen.getByRole('checkbox', { name: 'El socio leyó la información y presta su consentimiento' })).not.toBeChecked();
     expect(screen.queryByLabelText('Fecha de firma')).not.toBeInTheDocument();
   });

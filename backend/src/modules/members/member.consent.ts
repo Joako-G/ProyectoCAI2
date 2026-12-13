@@ -4,7 +4,7 @@ import { CONSENT_FORMS, type ConsentForm, type ConsentInput, type MemberConsent 
 // The version id of the Spanish consent text the registration screen shows (frontend/src/features/members/consent/consent-text.ts
 // carries the same id). A virtual consent is stored with the version the member accepted, so a later text never rewrites
 // what earlier members accepted. Change both ids together when the text changes (RNF-09).
-export const CURRENT_CONSENT_TEXT_VERSION = 'draft-2026-11';
+export const CURRENT_CONSENT_TEXT_VERSION = 'draft-2026-12';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 

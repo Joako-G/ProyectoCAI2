@@ -1,6 +1,6 @@
 # Member consent: draft text (RNF-09)
 
-Status: **draft, not legal advice.** The club's paper form ([`club-member-agreement.md`](club-member-agreement.md)) holds club rules and a liability waiver, not the personal-data information below, so this data clause is added to it or signed with it. Have the final text reviewed by someone qualified before using it with real members. Text in `[brackets]` must be filled in by the club.
+Status: **draft, not legal advice.** The club's paper form ([`club-member-agreement.md`](club-member-agreement.md)) holds club rules and a liability waiver, not the personal-data information below, so this data clause is added to it or signed with it. Have the final text reviewed by someone qualified before using it with real members. The club gave its name and address on 2026-12-13; the email in `[brackets]` is still pending.
 
 ## Basis
 
@@ -24,7 +24,7 @@ Sources: [Ley 25.326](https://www.argentina.gob.ar/normativa/nacional/ley-25326-
 
 > **Consentimiento para el tratamiento de datos personales**
 >
-> En cumplimiento de la Ley 25.326 de Protección de los Datos Personales, le informamos que los datos que nos proporciona (nombre y apellido, DNI, fecha de nacimiento, domicilio, teléfono, correo electrónico y disciplinas en las que participa) serán incorporados a una base de datos de **[nombre legal del club]**, con domicilio en **[domicilio del club]**, que es la responsable de esa base.
+> En cumplimiento de la Ley 25.326 de Protección de los Datos Personales, le informamos que los datos que nos proporciona (nombre y apellido, DNI, fecha de nacimiento, domicilio, teléfono, correo electrónico y disciplinas en las que participa) serán incorporados a una base de datos de **Club Atlético Independiente**, con domicilio en **Av. Senador Pérez 178, San Salvador de Jujuy**, que es la responsable de esa base.
 >
 > **Finalidad.** Los datos se usan solo para administrar su condición de socio: inscripción, cobro de cuotas, emisión de recibos, control de ingreso al club, avisos de vencimiento y comunicaciones del club. No se ceden a terceros, salvo obligación legal.
 >
