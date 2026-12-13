@@ -29,8 +29,6 @@ form button, .secondary-button { display: flex; align-items: center; justify-con
 form button:hover:not(:disabled) { background: #194777; transform: translateY(-1px); }
 form button:focus-visible, .secondary-button:focus-visible { outline: 3px solid #d9b960; outline-offset: 3px; }
 form button:disabled { cursor: wait; opacity: .8; }
-.demo-note { display: flex; justify-content: center; gap: 7px; margin: 19px 0 0; color: #929baa; font-size: 10px; }
-.demo-note span { color: #bd9d50; }
 .feedback { border-radius: 8px; padding: 13px; font-size: 13px; line-height: 1.5; }
 .error { margin: -5px 0 17px; color: #9e3535; background: #fff2f0; }
 .success { display: flex; gap: 12px; color: #255b47; background: #eff8f2; }
@@ -56,7 +54,6 @@ form button:disabled { cursor: wait; opacity: .8; }
 .secondary-button.back-button { width: auto; margin: 0; padding: 0 18px; white-space: nowrap; }
 .users-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; color: #687487; font-size: 13px; }
 .users-toolbar strong { color: #17243b; font-size: 18px; }
-.toolbar-hint { margin-left: 10px; color: #929baa; font-size: 12px; }
 .primary-button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 7px; color: white; background: #1f568c; font-size: 13px; font-weight: 700; cursor: pointer; }
 .primary-button:hover:not(:disabled) { background: #194777; }
 .primary-button:disabled { opacity: .65; cursor: wait; }
@@ -89,7 +86,6 @@ form button:disabled { cursor: wait; opacity: .8; }
 .discipline-picker label { display: flex; align-items: center; gap: 8px; color: #334056; font-size: 13px; }
 .discipline-picker input { accent-color: #1f568c; }
 .blue-spinner { border-color: #245b9140; border-top-color: #245b91; }
-.demo-disclaimer { margin: 18px 0; color: #929baa; text-align: center; font-size: 11px; }
 @media (max-width: 760px) {
   .login-shell { min-height: 100svh; display: block; padding: 0; background: #f2f4f7; }
   .brand-panel { display: none; }
@@ -104,7 +100,6 @@ form button:disabled { cursor: wait; opacity: .8; }
   .users-mode { padding: 24px 16px; }
   .users-header { align-items: flex-start; flex-direction: column; gap: 18px; }
   .users-toolbar { align-items: flex-start; }
-  .toolbar-hint { display: block; margin: 5px 0 0; }
   .user-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 11px; padding: 15px; }
   .user-row .role-pill { grid-column: 2; justify-self: start; }
   .user-row .status-pill { grid-column: 3; grid-row: 1; }

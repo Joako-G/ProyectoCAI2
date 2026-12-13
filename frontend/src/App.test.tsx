@@ -134,7 +134,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Crear usuario/ }));
     expect(screen.getByRole('heading', { name: 'Crear usuario' })).toBeInTheDocument();
     expect(screen.getByLabelText(/Nombre completo/)).toBeInTheDocument();
-    expect(screen.getByText(/No utilice datos reales ni sensibles/)).toBeInTheDocument();
+    // The club uses real accounts and data here: no text may call this a demo.
+    expect(document.body.textContent).not.toMatch(/demostración|datos reales|solo informativo/i);
     fireEvent.click(within(nav).getByRole('link', { name: /Socios/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Socios' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/auth/login', expect.anything());

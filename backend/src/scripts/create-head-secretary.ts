@@ -15,7 +15,7 @@ const PROBLEMS: Record<HeadSecretaryFailure, string> = {
   'invalid-name': 'El nombre debe tener entre 2 y 100 caracteres.',
   'invalid-email': 'El correo no es válido.',
   'invalid-password': 'La contraseña debe tener entre 8 y 128 caracteres.',
-  'head-secretary-exists': 'Ya existe una secretaria o un secretario general activo. No se creó ninguna cuenta.',
+  'head-secretary-exists': 'Ya existe una cuenta activa de jefa de secretaría. No se creó ninguna cuenta.',
   'duplicate-email': 'Ya existe una cuenta con ese correo. No se creó ninguna cuenta.',
 };
 
@@ -95,7 +95,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    console.log(`Listo. Se creó la cuenta de ${result.user.name} (${result.user.email}) como secretaria o secretario general. Ya puede iniciar sesión.`);
+    console.log(`Listo. Se creó la cuenta de ${result.user.name} (${result.user.email}) con el rol Jefa de secretaría. Ya puede iniciar sesión.`);
   } finally {
     await pool.end();
   }
