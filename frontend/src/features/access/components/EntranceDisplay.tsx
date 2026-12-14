@@ -35,6 +35,8 @@ interface EntranceDisplayProps {
   checkSession?: () => Promise<boolean>;
   /** How long the confirmation of a registered face stays; used by tests. */
   enrollmentDoneMs?: number;
+  /** How long each number of the enrollment countdown stays; used by tests. */
+  countdownStepMs?: number;
 }
 
 /**
@@ -52,6 +54,7 @@ export function EntranceDisplay({
   timing,
   checkSession = defaultCheckSession,
   enrollmentDoneMs = DEFAULT_DONE_MS,
+  countdownStepMs,
 }: EntranceDisplayProps) {
   const { latest, enrollment: enrollmentMessage, connected, sessionExpired } = useGreetingStream({ createSource, reconnectMs, checkSession, publicScreen: true });
   const [shown, setShown] = useState<GreetingEvent | undefined>();
@@ -120,7 +123,7 @@ export function EntranceDisplay({
   }, [awaiting, present, streamGraceMs]);
 
   // A face enrollment started by staff takes the same camera: recognition waits, and resumes when the enrollment ends.
-  const { enrollment, guide: enrollmentGuide } = useKioskEnrollment({ camera, timing: captureTiming, event: enrollmentMessage, connected, doneMs: enrollmentDoneMs });
+  const { enrollment, guide: enrollmentGuide } = useKioskEnrollment({ camera, timing: captureTiming, event: enrollmentMessage, connected, doneMs: enrollmentDoneMs, countdownStepMs });
   const { guide: recognitionGuide, identifying, stopped } = useKioskRecognition({ camera, timing: captureTiming, onAttempt: handleAttempt, onAnswer: handleAnswer, paused: Boolean(enrollment) });
   const guide = enrollment ? enrollmentGuide : recognitionGuide;
 

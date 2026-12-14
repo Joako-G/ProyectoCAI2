@@ -37,6 +37,25 @@ describe('KioskScreen layout', () => {
   });
 });
 
+describe('KioskScreen enrollment countdown', () => {
+  const enrolling = { firstName: 'Ana', status: 'capturing' as const, captureNumber: 2, total: 3, hint: 'Foto 2 de 3: quedate quieto… 3', guideStatus: 'ready' as const };
+
+  it('shows the big number inside the oval and the hint that names the photo', () => {
+    setup({ phase: 'enrolling', enrollment: { ...enrolling, countdown: 3 } });
+    expect(screen.getByTestId('kiosk-countdown')).toHaveTextContent('3');
+    expect(screen.getByTestId('kiosk-countdown')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Foto 2 de 3: quedate quieto… 3')).toBeInTheDocument();
+    expect(screen.getByText('Captura 2 de 3')).toBeInTheDocument();
+  });
+
+  it('shows no number when no countdown is running, and none outside the registration', () => {
+    const { rerender } = setup({ phase: 'enrolling', enrollment: enrolling });
+    expect(screen.queryByTestId('kiosk-countdown')).not.toBeInTheDocument();
+    rerender(<KioskScreen phase="idle" clock="18:42:07" frame={FALLBACK_FRAME} camera={{ phase: 'ready' }} videoRef={createRef()} connected scale={1} enrollment={{ ...enrolling, countdown: 2 }} />);
+    expect(screen.queryByTestId('kiosk-countdown')).not.toBeInTheDocument();
+  });
+});
+
 describe('KioskScreen idle', () => {
   it('shows the crest, the welcome, the help and the fallback box', () => {
     setup();

@@ -85,6 +85,13 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
                 {cameraOn ? null : <span className="kiosk-mono kiosk-oval__placeholder">{KIOSK_TEXT.camera.placeholder}</span>}
               </div>
               {phase === 'identifying' ? <div className="kiosk-scan" /> : null}
+              {phase === 'enrolling' && enrollment?.countdown !== undefined ? (
+                <div className="kiosk-countdown" data-testid="kiosk-countdown" aria-hidden="true">
+                  <span key={enrollment.countdown} className="kiosk-countdown__digit">
+                    {enrollment.countdown}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </div>
 

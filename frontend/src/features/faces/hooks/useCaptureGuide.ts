@@ -26,6 +26,16 @@ export interface CaptureGuideState {
   stable: boolean;
   /** Where the single face in view is (fractions of the video frame); absent when there is not exactly one. */
   box?: RelativeBox;
+  /** The number counted down before the next capture (3, 2, 1); absent when no countdown is running. */
+  countdown?: number;
+}
+
+/** A visible countdown to run once the frame is stable and before each capture is taken. */
+export interface CaptureCountdown {
+  /** The number to start from: 3 counts 3, 2, 1. */
+  from: number;
+  /** How long each number stays. */
+  stepMs: number;
 }
 
 const IDLE: CaptureGuideState = { status: 'neutral', hint: '', stable: false };
@@ -46,6 +56,7 @@ export function useCaptureGuide({
   timing,
   onStable,
   onEnd,
+  countdown,
 }: {
   camera: Pick<FaceCamera, 'look' | 'describe'>;
   active: boolean;
@@ -53,9 +64,17 @@ export function useCaptureGuide({
   onStable?: (descriptor: number[]) => Promise<CaptureOutcome>;
   /** Called when the handler answered `stop` (not when the loop is cancelled by the screen going away). */
   onEnd?: () => void;
+  /**
+   * When given, a stable frame is not captured at once: the numbers count down first, and the frame is checked again
+   * on every number. If the face moves or leaves, the countdown is cancelled and the guide starts over.
+   */
+  countdown?: CaptureCountdown;
 }): CaptureGuideState {
   const [guide, setGuide] = useState<CaptureGuideState>(IDLE);
   const [box, setBox] = useState<RelativeBox | undefined>();
+  const [counting, setCounting] = useState<number | undefined>();
+  const countdownFrom = countdown?.from ?? 0;
+  const countdownStepMs = countdown?.stepMs ?? 0;
   const handlers = useRef({ onStable, onEnd });
   handlers.current = { onStable, onEnd };
   const { look, describe } = camera;
@@ -107,6 +126,26 @@ export function useCaptureGuide({
 
         if (!stable || !handlers.current.onStable) continue;
         streak = 0;
+        if (countdownFrom > 0) {
+          // One number per step; the frame is looked at again before the next number, and any slip cancels the count.
+          let held = true;
+          for (let number = countdownFrom; number >= 1 && held; number -= 1) {
+            setCounting(number);
+            await sleep(countdownStepMs);
+            if (cancelled) return;
+            const again = await look().catch(() => undefined);
+            if (cancelled) return;
+            const movement = again?.box && previousBox ? measureMovement(previousBox, again.box) : undefined;
+            previousBox = again?.box;
+            follow(again?.box);
+            held = Boolean(again) && assessCapture({ ...again!, movement }).ready;
+          }
+          setCounting(undefined);
+          if (!held) {
+            shownKey = '';
+            continue;
+          }
+        }
         const descriptor = await describe().catch(() => undefined);
         if (cancelled) return;
         if (!descriptor) continue;
@@ -125,8 +164,9 @@ export function useCaptureGuide({
       clearTimeout(timer);
       setGuide(IDLE);
       setBox(undefined);
+      setCounting(undefined);
     };
-  }, [active, look, describe, scanIntervalMs, stableScans, pauseMs]);
+  }, [active, look, describe, scanIntervalMs, stableScans, pauseMs, countdownFrom, countdownStepMs]);
 
-  return useMemo(() => (box ? { ...guide, box } : guide), [guide, box]);
+  return useMemo(() => ({ ...guide, ...(box ? { box } : {}), ...(counting !== undefined ? { countdown: counting } : {}) }), [guide, box, counting]);
 }

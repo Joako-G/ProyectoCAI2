@@ -11,6 +11,9 @@ import { KIOSK_TEXT } from '../utils/kiosk-texts';
 export const ENROLLMENT_PAUSE_MS = 1200;
 /** How long the confirmation stays before the screen goes back to recognizing. */
 export const DEFAULT_DONE_MS = 4000;
+/** The countdown before each capture counts 3, 2, 1, one number per second. */
+export const ENROLLMENT_COUNTDOWN_FROM = 3;
+export const DEFAULT_COUNTDOWN_STEP_MS = 1000;
 /** Used only if the server sent a time that cannot be read. */
 const FALLBACK_SESSION_MS = 120_000;
 
@@ -33,6 +36,8 @@ export interface KioskEnrollmentView {
   hint: string;
   /** How the guide judges the frame, for color. */
   guideStatus: CaptureGuideState['status'];
+  /** 3, 2 or 1 while the countdown before this capture runs; absent otherwise. */
+  countdown?: number;
 }
 
 /**
@@ -49,6 +54,7 @@ export function useKioskEnrollment({
   event,
   connected,
   doneMs = DEFAULT_DONE_MS,
+  countdownStepMs = DEFAULT_COUNTDOWN_STEP_MS,
 }: {
   camera: FaceCamera;
   timing: CaptureTiming;
@@ -56,6 +62,8 @@ export function useKioskEnrollment({
   event: { event: EnrollmentStreamEvent; key: number } | undefined;
   connected: boolean;
   doneMs?: number;
+  /** How long each number of the countdown stays; tests shorten it. */
+  countdownStepMs?: number;
 }): { enrollment: KioskEnrollmentView | undefined; guide: CaptureGuideState } {
   const [session, setSession] = useState<Session>();
   const [captures, setCaptures] = useState(0);
@@ -159,14 +167,24 @@ export function useKioskEnrollment({
     return 'continue';
   }
 
+  const countdown = useMemo(() => ({ from: ENROLLMENT_COUNTDOWN_FROM, stepMs: countdownStepMs }), [countdownStepMs]);
   const guide = useCaptureGuide({
     camera,
     active: Boolean(session) && camera.state.phase === 'ready',
     timing: enrollTiming,
     onStable: session && !saving ? takeCapture : undefined,
+    countdown,
   });
 
-  const hint = saving ? KIOSK_TEXT.enrolling.saving : (notice ?? (guide.hint || KIOSK_TEXT.enrolling.lookAtCamera));
+  const total = session?.total || ENROLLMENT_CAPTURES;
+  const captureNumber = Math.min(captures + 1, total);
+  // While the numbers count, the hint says which photo it is and the number: the secretary reads the same line.
+  const counting = !saving ? guide.countdown : undefined;
+  const hint = saving
+    ? KIOSK_TEXT.enrolling.saving
+    : counting !== undefined
+      ? KIOSK_TEXT.enrolling.countdown(captureNumber, total, counting)
+      : (notice ?? (guide.hint || KIOSK_TEXT.enrolling.lookAtCamera));
 
   // The secretary follows what the member sees: the hint and how many captures are done.
   const sessionId = session?.id;
@@ -191,10 +209,11 @@ export function useKioskEnrollment({
     enrollment = {
       firstName: session.firstName,
       status: saving ? 'saving' : 'capturing',
-      captureNumber: Math.min(captures + 1, session.total || ENROLLMENT_CAPTURES),
-      total: session.total || ENROLLMENT_CAPTURES,
+      captureNumber,
+      total,
       hint,
       guideStatus: guide.status,
+      ...(counting !== undefined ? { countdown: counting } : {}),
     };
   } else if (done) {
     enrollment = { firstName: done.firstName, status: 'done', captureNumber: done.total, total: done.total, hint: KIOSK_TEXT.enrolling.done, guideStatus: 'ready' };

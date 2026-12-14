@@ -57,8 +57,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show() {
-  return render(<EntranceDisplay createSource={createFakeSource} holdMs={5000} reconnectMs={20} streamGraceMs={5000} timing={TIMING} enrollmentDoneMs={60} checkSession={async () => true} />);
+function show(countdownStepMs = 5) {
+  return render(<EntranceDisplay createSource={createFakeSource} holdMs={5000} reconnectMs={20} streamGraceMs={5000} timing={TIMING} enrollmentDoneMs={60} countdownStepMs={countdownStepMs} checkSession={async () => true} />);
 }
 
 const faceInFront = () => tools.current.detector.look.mockResolvedValue(GOOD_FACTS);
@@ -137,6 +137,37 @@ describe('face enrollment on the public screen', () => {
     expect(await screen.findByText('Esa captura no coincide con las anteriores. Probemos de nuevo.', undefined, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(callsTo('/complete')).toHaveLength(1), { timeout: 3000 });
     expect(JSON.parse(String(callsTo('/complete')[0]![1].body))).toEqual({ descriptor: DESCRIPTOR });
+  });
+
+  it('counts 3, 2, 1 in big digits before each of the three photos and tells the secretary the same line', async () => {
+    faceInFront();
+    tools.current.detector.describe.mockResolvedValue(FAR_AWAY);
+    const shown: string[] = [];
+    const observer = new MutationObserver(() => {
+      const digit = screen.queryByTestId('kiosk-countdown')?.textContent;
+      if (digit && shown[shown.length - 1] !== digit) shown.push(digit);
+    });
+    show(30);
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    FakeSource.latest().enroll(startEvent());
+    await waitFor(() => expect(callsTo('/complete')).toHaveLength(1), { timeout: 5000 });
+    observer.disconnect();
+    // Three photos, each preceded by the whole count.
+    expect(shown.join('')).toBe('321321321');
+    const hints = progressBodies().map((body) => body.hint);
+    expect(hints).toEqual(expect.arrayContaining(['Foto 1 de 3: quedate quieto… 3', 'Foto 2 de 3: quedate quieto… 2', 'Foto 3 de 3: quedate quieto… 1']));
+    expect(callsTo('/progress').every(([, init]) => !String(init.body).includes('data:image'))).toBe(true);
+  });
+
+  it('drops the countdown and goes back to recognition when staff cancel in the middle of it', async () => {
+    faceInFront();
+    show(400);
+    FakeSource.latest().enroll(startEvent());
+    expect(await screen.findByTestId('kiosk-countdown')).toHaveTextContent('3');
+    FakeSource.latest().enroll({ type: 'end', sessionId: 's1', outcome: 'cancelled' });
+    expect(await screen.findByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
+    expect(screen.queryByTestId('kiosk-countdown')).not.toBeInTheDocument();
+    expect(callsTo('/complete')).toHaveLength(0);
   });
 
   it('goes back to recognition when staff cancel, and ignores the end of another session', async () => {

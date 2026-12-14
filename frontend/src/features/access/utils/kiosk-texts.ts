@@ -43,7 +43,7 @@ export const KIOSK_TEXT = {
     restart: 'Las capturas no fueron consistentes. Empezamos de nuevo.',
     saveFailed: 'No se pudo guardar el rostro',
     progress: (current: number, total: number) => `Captura ${current} de ${total}`,
-  },
+    countdown: (current: number, total: number, number: number) => `Foto ${current} de ${total}: quedate quieto… ${number}`,  },
   registered: 'REGISTRADO EN EL SISTEMA',
   unavailable: 'Reconocimiento no disponible: pedí ayuda en secretaría',
   sessionExpired: 'Sesión vencida: iniciá sesión en esta PC',

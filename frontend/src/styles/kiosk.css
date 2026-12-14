@@ -508,6 +508,39 @@
   color: rgba(255, 255, 255, 0.7);
 }
 
+/* The big number counted down inside the oval before each capture; the camera stays visible around it. */
+.kiosk-countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kiosk-countdown__digit {
+  font-size: 200px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.65);
+  animation: countdownPop 0.9s ease-out both;
+}
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: scale(0.95);
+  }
+}
+
 .kiosk-view--result {
   gap: 24px;
   animation: softIn 0.45s ease both;
