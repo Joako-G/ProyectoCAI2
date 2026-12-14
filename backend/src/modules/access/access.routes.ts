@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import type { Authenticator } from '../auth/auth.session.js';
+import { currentSessionId, type Authenticator } from '../auth/auth.session.js';
+import { createPublicCheckLimiter, type PublicCheckLimiter } from './public-check-limiter.js';
 import type { AccessService } from './access.service.js';
 import type { EntriesService } from './access.entries.js';
 import type { GreetingBus } from './greeting.bus.js';
@@ -13,19 +14,38 @@ export interface AccessRouterOptions {
   greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment' | 'subscribeCheck' | 'publishCheck'>>;
   /** How often an idle stream sends a comment so proxies and browsers keep the connection open. */
   heartbeatMs?: number;
+  /** Limits the checks that come from the public screen; tests inject one with a fake clock. */
+  publicLimiter?: PublicCheckLimiter;
 }
 
 const DEFAULT_HEARTBEAT_MS = 25_000;
 
-export function createAccessRouter(service: Pick<AccessService, 'check'>, authenticate: Authenticator, { entries, greetings, heartbeatMs = DEFAULT_HEARTBEAT_MS }: AccessRouterOptions = {}): Router {
+export function createAccessRouter(service: Pick<AccessService, 'check'>, authenticate: Authenticator, { entries, greetings, heartbeatMs = DEFAULT_HEARTBEAT_MS, publicLimiter = createPublicCheckLimiter() }: AccessRouterOptions = {}): Router {
   const router = Router();
 
   router.post('/check', async (request, response) => {
-    const { dni } = parseCheckBody(request.body);
+    const { dni, source } = parseCheckBody(request.body);
+    const user = authenticate(request)!;
+    // Only a check that comes from the public screen is limited; the staff's own checks never are.
+    const limiterKey = `${currentSessionId(request) ?? user.id}|${request.ip ?? ''}`;
+    if (source === 'public-screen') {
+      const lockedMs = publicLimiter.begin(limiterKey);
+      if (lockedMs > 0) {
+        const retryAfterSeconds = Math.ceil(lockedMs / 1000);
+        response.set('Retry-After', String(retryAfterSeconds)).status(429).json({ error: 'too_many_attempts', message: 'Too many attempts from the public screen', retryAfterSeconds });
+        return;
+      }
+    }
     // The public screen is told a check is under way (no DNI in the message) and when it is over, whatever the outcome.
     greetings?.publishCheck?.({ type: 'start' });
     try {
-      response.json(await service.check(dni, { method: 'dni', actorId: authenticate(request)!.id }));
+      const answer = await service.check(dni, { method: 'dni', actorId: user.id });
+      // An unknown DNI stays counted (the attempt was counted by `begin`); any identified member ends the streak.
+      if (source === 'public-screen' && answer.reason !== 'not_found') publicLimiter.found(limiterKey);
+      response.json(answer);
+    } catch (error) {
+      if (source === 'public-screen') publicLimiter.refund(limiterKey);
+      throw error;
     } finally {
       greetings?.publishCheck?.({ type: 'end' });
     }

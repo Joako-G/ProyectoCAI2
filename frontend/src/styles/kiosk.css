@@ -609,6 +609,141 @@
   border-left: 4px solid var(--kiosk-scan-blue);
 }
 
+/* Buttons of the client screen: at least 64px tall so a finger lands on them, with a clear focus ring for the keyboard. */
+.kiosk-button {
+  min-height: 64px;
+  padding: 0 22px;
+  border: 2px solid var(--kiosk-line);
+  border-radius: 12px;
+  background: var(--kiosk-fill);
+  color: #fff;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kiosk-button:focus-visible,
+.kiosk-key:focus-visible {
+  outline: 4px solid var(--kiosk-scan-blue);
+  outline-offset: 3px;
+}
+
+.kiosk-button:disabled,
+.kiosk-key:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.kiosk-button--primary {
+  background: var(--kiosk-scan-blue);
+  border-color: var(--kiosk-scan-blue);
+  color: #0d1b2e;
+}
+
+.kiosk-button--ghost {
+  background: transparent;
+}
+
+/* "Ingresar con DNI" on the welcome: the way in for someone who prefers not to use the camera. */
+.kiosk-button--dni {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 22px;
+  border-color: var(--kiosk-scan-blue);
+  text-align: left;
+}
+
+.kiosk-button__title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.kiosk-button__note {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--kiosk-text);
+}
+
+/* Masked DNI entry: the number is drawn as dots only. */
+.kiosk-view--dni {
+  gap: 14px;
+}
+
+.kiosk-dni__dots {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 30px;
+}
+
+.kiosk-dni__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--kiosk-text-soft);
+}
+
+.kiosk-dni__dot--filled {
+  background: #fff;
+  border-color: #fff;
+}
+
+.kiosk-dni__message {
+  min-height: 44px;
+}
+
+.kiosk-dni__message .kiosk-body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.kiosk-dni__error {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--kiosk-accent-amber);
+}
+
+.kiosk-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.kiosk-key {
+  min-height: 64px;
+  border: 2px solid var(--kiosk-line);
+  border-radius: 12px;
+  background: var(--kiosk-fill);
+  color: #fff;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 28px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kiosk-key:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.kiosk-key--action {
+  font-family: inherit;
+  font-size: 17px;
+  color: var(--kiosk-text-strong);
+}
+
+.kiosk-dni__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .kiosk-eyebrow {
   font-size: 11px;
   letter-spacing: 1.1px;

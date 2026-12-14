@@ -7,6 +7,7 @@ import { createAccessRouter } from './modules/access/access.routes.js';
 import type { EntriesService } from './modules/access/access.entries.js';
 import type { AccessService } from './modules/access/access.service.js';
 import type { GreetingBus } from './modules/access/greeting.bus.js';
+import type { PublicCheckLimiter } from './modules/access/public-check-limiter.js';
 import { createAuditRouter } from './modules/audit/audit.routes.js';
 import { discardAudit, type AuditService } from './modules/audit/audit.service.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
@@ -90,6 +91,8 @@ export interface AppDependencies {
   greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment' | 'subscribeCheck' | 'publishCheck'>>;
   // Test hook: how often an idle display stream sends a heartbeat comment.
   displayHeartbeatMs?: number;
+  // Limits the DNI checks that come from the public screen; defaults to 5 unknown DNIs, then a 60 s lock. Tests inject a fake clock.
+  publicCheckLimiter?: PublicCheckLimiter;
   faceService?: FaceService;
   // Present with the face service: the enrollment sessions that guide a face capture on the public screen.
   faceEnrollment?: FaceEnrollmentService;
@@ -191,7 +194,7 @@ if (options.standingService) {
 }
 if (options.accessService) {
   // The check and the day's entries share one capability; the check writes to the entry log, not to the audit log.
-  app.use('/api/access', requireCapability(authenticate, 'access:check'), createAccessRouter(options.accessService, authenticate, { entries: options.accessEntries, greetings: options.greetings, heartbeatMs: options.displayHeartbeatMs }));
+  app.use('/api/access', requireCapability(authenticate, 'access:check'), createAccessRouter(options.accessService, authenticate, { entries: options.accessEntries, greetings: options.greetings, heartbeatMs: options.displayHeartbeatMs, publicLimiter: options.publicCheckLimiter }));
 }
 if (options.faceService) {
   // Enroll, remove and recognize share one capability; the router audits its own writes and recognize writes nothing.

@@ -4,6 +4,7 @@ import { useFaceCamera } from '../../faces/hooks/useFaceCamera';
 import { defaultCheckSession, defaultCreateSource, useGreetingStream, type GreetingSource } from '../hooks/useGreetingStream';
 import { useClock } from '../hooks/useClock';
 import { useEnrolledCount } from '../hooks/useEnrolledCount';
+import { useDniEntry } from '../hooks/useDniEntry';
 import { useFitScale } from '../hooks/useFitScale';
 import { DEFAULT_DONE_MS, useKioskEnrollment } from '../hooks/useKioskEnrollment';
 import { useKioskRecognition } from '../hooks/useKioskRecognition';
@@ -150,7 +151,11 @@ export function EntranceDisplay({
 
   // A face enrollment started by staff takes the same camera: recognition waits, and resumes when the enrollment ends.
   const { enrollment, guide: enrollmentGuide } = useKioskEnrollment({ camera, timing: captureTiming, event: enrollmentMessage, connected, doneMs: enrollmentDoneMs, countdownStepMs });
-  const { guide: recognitionGuide, identifying, stopped } = useKioskRecognition({ camera, timing: captureTiming, onAttempt: handleAttempt, onAnswer: handleAnswer, paused: Boolean(enrollment) });
+  // The member may type their own DNI instead of using the camera. While the keypad is open nobody is recognized, so a
+  // face passing by cannot take the screen from the person typing; recognition resumes when the keypad closes.
+  const dniEntry = useDniEntry({ onAttempt: handleAttempt, onAnswer: handleAnswer });
+  const { dismiss: dismissDniEntry, close: closeDniEntry } = dniEntry;
+  const { guide: recognitionGuide, identifying, stopped } = useKioskRecognition({ camera, timing: captureTiming, onAttempt: handleAttempt, onAnswer: handleAnswer, paused: Boolean(enrollment) || dniEntry.open });
   const guide = enrollment ? enrollmentGuide : recognitionGuide;
 
   const expired = sessionExpired || stopped === 'unauthorized';
@@ -159,11 +164,26 @@ export function EntranceDisplay({
     if (expired) stop();
   }, [expired, stop]);
 
+  // An enrollment takes priority over the keypad, and so does the end of the session: whatever was typed is dropped.
+  const enrolling = Boolean(enrollment);
+  useEffect(() => {
+    if (enrolling || expired) closeDniEntry();
+  }, [enrolling, expired, closeDniEntry]);
+  // A result or a check made at the desk takes over the screen like a new attempt (the member's own check is not interrupted).
+  useEffect(() => {
+    if (latest) dismissDniEntry();
+  }, [latest, dismissDniEntry]);
+  useEffect(() => {
+    if (dniCheck?.state === 'start') dismissDniEntry();
+  }, [dniCheck, dismissDniEntry]);
+
   const result = useMemo(() => (shown ? buildResultView(shown) : undefined), [shown]);
 
   let phase: KioskPhase = 'idle';
   if (expired) phase = 'expired';
   else if (enrollment) phase = 'enrolling';
+  else if (dniEntry.submitting) phase = 'checking';
+  else if (dniEntry.open) phase = 'dni-entry';
   else if (checking) phase = 'checking';
   else if (result) phase = 'result';
   else if (identifying || awaiting) phase = 'identifying';
@@ -192,6 +212,18 @@ export function EntranceDisplay({
       connected={connected || expired}
       scale={scale}
       signInHref={SIGN_IN_HREF}
+      onOpenDniEntry={dniEntry.start}
+      dniEntry={{
+        count: dniEntry.count,
+        canSubmit: dniEntry.canSubmit,
+        locked: dniEntry.locked,
+        error: dniEntry.error,
+        onDigit: dniEntry.press,
+        onBackspace: dniEntry.backspace,
+        onClear: dniEntry.clear,
+        onSubmit: dniEntry.submit,
+        onCancel: dniEntry.close,
+      }}
     />
   );
 }
