@@ -192,8 +192,8 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
   'PUT /api/members/missing': async (api) => {
     const { id, body } = await createMember(api);
     return {
-      send: () => api.call('PUT', `/api/members/${id}`, { ...body, whatsapp: '1155559999', category: 'Vitalicia' }),
-      expected: () => ({ action: 'update', entityType: 'member', entityId: id, changedFields: ['category', 'whatsapp'] }),
+      send: () => api.call('PUT', `/api/members/${id}`, { ...body, whatsapp: '1155559999', lastName: 'Ríos Pérez' }),
+      expected: () => ({ action: 'update', entityType: 'member', entityId: id, changedFields: ['lastName', 'whatsapp'] }),
     };
   },
   'POST /api/members/missing/deactivate': async (api) => {

@@ -13,7 +13,7 @@ function buildMember(overrides: Partial<Member> = {}): Member {
     birthDate: '1990-03-15',
     category: 'Mayor',
     memberSince: '2015-02-01',
-    whatsapp: '+54 9 11 5555-1234',
+    whatsapp: '1155551234',
     disciplineIds: ['basket', 'volley'],
     status: 'active',
     createdAt: '2026-10-05T15:00:00.000Z',
@@ -122,7 +122,7 @@ describe('PostgreSQL member repository', () => {
     ).rejects.toThrow(/dni/i);
 
     const [member] = await repository().list();
-    expect(member!.whatsapp).toBe('+54 9 11 5555-1234');
+    expect(member!.whatsapp).toBe('1155551234');
   });
 
   it('gives two members at once different results, never the same DNI twice', async () => {

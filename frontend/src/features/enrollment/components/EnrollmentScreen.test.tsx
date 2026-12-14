@@ -344,15 +344,26 @@ describe('EnrollmentScreen: collecting and creating', () => {
     await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
 
-    const send = await screen.findByRole('link', { name: 'Enviar bienvenida por WhatsApp a Lucía Ríos' });
-    expect(send).toHaveAttribute('href', 'https://wa.me/5491155551234?text=hola');
-    expect(send).toHaveAttribute('target', '_blank');
+    // The WhatsApp link is locked until the PDF is downloaded (guided flow).
+    const locked = await screen.findByRole('link', { name: 'Enviar bienvenida por WhatsApp a Lucía Ríos' });
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(locked).not.toHaveAttribute('href');
     expect(callsTo(fetchMock, 'GET /api/notices/welcome/pay-9')).toHaveLength(1);
 
     const download = screen.getByRole('link', { name: 'Descargar PDF' });
     expect(download).toHaveAttribute('href', '/api/payments/pay-9/receipt.pdf');
     expect(download).toHaveAttribute('download');
     expect(download).toHaveAccessibleDescription('Descargue el PDF y adjúntelo en WhatsApp junto al mensaje.');
+    // jsdom cannot navigate: swallow the default action so the click only unlocks the next step.
+    const swallow = (event: Event) => event.preventDefault();
+    document.addEventListener('click', swallow);
+    await user.click(download);
+    document.removeEventListener('click', swallow);
+
+    const send = screen.getByRole('link', { name: 'Enviar bienvenida por WhatsApp a Lucía Ríos' });
+    expect(send).not.toHaveAttribute('aria-disabled');
+    expect(send).toHaveAttribute('href', 'https://wa.me/5491155551234?text=hola');
+    expect(send).toHaveAttribute('target', '_blank');
 
     await user.click(screen.getByRole('button', { name: 'Ver comprobante' }));
     expect(within(screen.getByRole('dialog', { name: 'Comprobante de pago' })).getByRole('region', { name: 'Comprobante' })).toBeInTheDocument();

@@ -1,10 +1,11 @@
+import { isValidEmailFormat } from '../../shared/email.js';
 import { ValidationError } from '../../shared/errors.js';
 import type { DisciplineRef } from './discipline-lookup.js';
 import { validateConsentInput } from './member.consent.js';
+import { MIN_MEMBER_AGE, ageOn, allowedCategoriesForAge, isBelowMinimumAge } from './member.age-category.js';
 import { MEMBER_CATEGORIES, type Guardian, type MemberCategory, type MemberInput } from './member.types.js';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The member form stops typing at the same lengths (frontend/src/features/members/utils/member-validation.ts).
 export const MAX_NAME_LENGTH = 60;
 export const MAX_EMAIL_LENGTH = 120;
@@ -27,9 +28,11 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value.trim() : undefined;
 }
 
+// Argentine national format: area code + number, exactly ten digits, with no trunk 0, no 15 and no +54.
+// Spaces, dashes and parentheses are only separators and are dropped; the stored value is the compact ten digits.
 function phone(value: string): string | undefined {
   const compact = value.replace(/[\s\-()]/g, '');
-  return /^\+?\d{8,15}$/.test(compact) ? compact : undefined;
+  return /^\d{10}$/.test(compact) ? compact : undefined;
 }
 
 export function normalizeDni(value: string): string | undefined {
@@ -55,15 +58,23 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
 
   const whatsappRaw = text(input.whatsapp) ?? '';
   const whatsapp = phone(whatsappRaw);
-  if (!whatsapp) errors.whatsapp = 'WhatsApp must be a valid phone number';
+  if (!whatsapp) errors.whatsapp = 'WhatsApp must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 
   const category = input.category as MemberCategory;
-  if (!MEMBER_CATEGORIES.includes(category)) errors.category = `Category must be one of: ${MEMBER_CATEGORIES.join(', ')}`;
+  const categoryValid = MEMBER_CATEGORIES.includes(category);
+  if (!categoryValid) errors.category = `Category must be one of: ${MEMBER_CATEGORIES.join(', ')}`;
 
   const birthDate = text(input.birthDate) ?? '';
   const birthDateValid = isRealDate(birthDate);
   if (!birthDateValid) errors.birthDate = 'Birth date must be a valid date (YYYY-MM-DD)';
   else if (birthDate > today) errors.birthDate = 'Birth date cannot be in the future';
+  else {
+    const age = ageOn(birthDate, today);
+    if (isBelowMinimumAge(age)) errors.birthDate = `Member must be at least ${MIN_MEMBER_AGE} years old`;
+    else if (categoryValid && !allowedCategoriesForAge(age).includes(category)) {
+      errors.category = `Category ${category} does not match the age of ${age} years`;
+    }
+  }
 
   const memberSince = text(input.memberSince) ?? '';
   if (!isRealDate(memberSince)) errors.memberSince = 'Member since must be a valid date (YYYY-MM-DD)';
@@ -71,7 +82,7 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   else if (birthDateValid && memberSince < birthDate) errors.memberSince = 'Member since cannot be before the birth date';
 
   const emailRaw = text(input.email) ?? '';
-  if (emailRaw && (emailRaw.length > MAX_EMAIL_LENGTH || !EMAIL.test(emailRaw))) errors.email = 'Email is not valid';
+  if (emailRaw && (emailRaw.length > MAX_EMAIL_LENGTH || !isValidEmailFormat(emailRaw))) errors.email = 'Email is not valid';
 
   const disciplineIds = validateDisciplineIds(input.disciplineIds, errors);
 
@@ -135,7 +146,7 @@ function validateGuardian(raw: unknown, required: boolean, errors: Record<string
   if (!name) errors['guardian.name'] = 'Guardian name is required';
   else if (name.length > MAX_NAME_LENGTH) errors['guardian.name'] = `Guardian name must be at most ${MAX_NAME_LENGTH} characters`;
   const contact = phone(contactRaw);
-  if (!contact) errors['guardian.contact'] = 'Guardian contact must be a valid phone number';
+  if (!contact) errors['guardian.contact'] = 'Guardian contact must have exactly 10 digits (area code + number, without 0, 15 or +54)';
   return name && name.length <= MAX_NAME_LENGTH && contact ? { name, contact } : undefined;
 }
 

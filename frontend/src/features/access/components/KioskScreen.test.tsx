@@ -37,14 +37,40 @@ describe('KioskScreen layout', () => {
   });
 });
 
+describe('KioskScreen enrollment countdown', () => {
+  const enrolling = { firstName: 'Ana', status: 'capturing' as const, captureNumber: 2, total: 3, hint: 'Foto 2 de 3: quedate quieto… 3', guideStatus: 'ready' as const };
+
+  it('shows the big number inside the oval and the hint that names the photo', () => {
+    setup({ phase: 'enrolling', enrollment: { ...enrolling, countdown: 3 } });
+    expect(screen.getByTestId('kiosk-countdown')).toHaveTextContent('3');
+    expect(screen.getByTestId('kiosk-countdown')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Foto 2 de 3: quedate quieto… 3')).toBeInTheDocument();
+    expect(screen.getByText('Captura 2 de 3')).toBeInTheDocument();
+  });
+
+  it('shows no number when no countdown is running, and none outside the registration', () => {
+    const { rerender } = setup({ phase: 'enrolling', enrollment: enrolling });
+    expect(screen.queryByTestId('kiosk-countdown')).not.toBeInTheDocument();
+    rerender(<KioskScreen phase="idle" clock="18:42:07" frame={FALLBACK_FRAME} camera={{ phase: 'ready' }} videoRef={createRef()} connected scale={1} enrollment={{ ...enrolling, countdown: 2 }} />);
+    expect(screen.queryByTestId('kiosk-countdown')).not.toBeInTheDocument();
+  });
+});
+
 describe('KioskScreen idle', () => {
   it('shows the crest, the welcome, the help and the fallback box', () => {
     setup();
     expect(screen.getByAltText('Escudo del Club Atlético Independiente')).toHaveAttribute('src', '/brand/logo-cai.png');
     expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
     expect(screen.getByText('Mirá a la cámara para ingresar. No hace falta el carnet ni el DNI.')).toBeInTheDocument();
-    expect(screen.getByText(/¿No funciona\?/)).toHaveTextContent('¿No funciona? Pedí ayuda en secretaría: te buscan por DNI.');
+    expect(screen.getByTestId('kiosk-dni-alternative')).toHaveTextContent('¿Preferís no usar la cámara o no funciona? Decile tu DNI al personal de secretaría: te buscan y registran tu ingreso.');
     expect(stage()).toHaveAttribute('data-tone', 'idle');
+  });
+
+  it('explains the alternative to the camera in plain view, and never shows a DNI field', () => {
+    setup();
+    expect(screen.getByTestId('kiosk-dni-alternative')).toHaveClass('kiosk-note--alternative');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
   });
 
   it('labels the frame, waits with the standard caption and shows the clock', () => {
@@ -114,6 +140,37 @@ describe('KioskScreen identifying', () => {
     setup({ phase: 'identifying' });
     expect(screen.getByText('COMPARANDO CON EL PADRÓN')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/%/);
+  });
+});
+
+describe('KioskScreen checking a DNI', () => {
+  it('says the DNI is being checked, in the scanning palette, with no camera wording or number', () => {
+    setup({ phase: 'checking', enrolled: 312 });
+    expect(stage()).toHaveAttribute('data-tone', 'scanning');
+    expect(screen.getByText('CONTROL POR DNI')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Controlando tu DNI…' })).toBeInTheDocument();
+    expect(screen.getByText('El personal de secretaría está verificando el estado de tu cuota.')).toBeInTheDocument();
+    expect(screen.getByText('CONTROLANDO DNI')).toBeInTheDocument();
+    expect(screen.getByText('CONSULTANDO EL PADRÓN')).toBeInTheDocument();
+    expect(screen.getByText('EL DNI NO SE MUESTRA EN PANTALLA')).toBeInTheDocument();
+    expect(screen.queryByText('ANALIZANDO ROSTRO')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quedate quieto un segundo…')).not.toBeInTheDocument();
+    expect(document.querySelector('.kiosk-scan')).toBeNull();
+  });
+
+  it('shows the result of a DNI without wording about the face', () => {
+    const result = buildResultView({ at: 'x', tone: 'welcome', kind: 'up_to_date', method: 'dni', firstName: 'Valentina', member });
+    setup({ phase: 'result', result, resultTime: '12:30' });
+    expect(screen.getByText('SOCIO IDENTIFICADO')).toBeInTheDocument();
+    expect(screen.queryByText('ROSTRO IDENTIFICADO')).not.toBeInTheDocument();
+  });
+
+  it('shows an unknown DNI with no card and a way out', () => {
+    const result = buildResultView({ at: 'x', tone: 'refused', kind: 'not_found', method: 'dni' });
+    setup({ phase: 'result', result, resultTime: '12:30' });
+    expect(screen.getByRole('heading', { name: 'Consultá en secretaría' })).toBeInTheDocument();
+    expect(screen.queryByTestId('kiosk-card')).not.toBeInTheDocument();
+    expect(screen.queryByText('NO PUDIMOS RECONOCERTE')).not.toBeInTheDocument();
   });
 });
 

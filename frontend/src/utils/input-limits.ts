@@ -7,9 +7,13 @@ export function digitsOnly(value: string, maxLength: number): string {
   return value.replace(/\D/g, '').slice(0, maxLength);
 }
 
-/** Keeps the characters of a phone number (digits, +, spaces, dashes and parentheses), at most `maxLength` of them. */
+/**
+ * Keeps the characters of a phone number (digits, spaces, dashes and parentheses), at most `maxLength` of them.
+ * A phone has exactly ten digits, so twenty characters leave room for the separators; the `+` is dropped
+ * because the number is typed without the country code.
+ */
 export function phoneChars(value: string, maxLength = 20): string {
-  return value.replace(/[^\d+\s()-]/g, '').slice(0, maxLength);
+  return value.replace(/[^\d\s()-]/g, '').slice(0, maxLength);
 }
 
 /** A DNI has at most eight digits; dots and spaces are dropped so they never use up the room for digits. */

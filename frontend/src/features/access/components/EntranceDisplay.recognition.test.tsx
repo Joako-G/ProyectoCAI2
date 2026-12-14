@@ -69,7 +69,8 @@ describe('hands-free recognition', () => {
     const [, init] = recognizeCalls()[0]!;
     expect(init).toMatchObject({ method: 'POST' });
     expect(JSON.parse(String(init.body))).toEqual({ descriptor: DESCRIPTOR });
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // Recognition needs no button: the only one the screen can have is the member's own way to type the DNI.
+    expect(screen.queryByRole('button', { name: /captur|reconoc|escane/i })).not.toBeInTheDocument();
   });
 
   it('shows the identifying state with the number of members while the server answers', async () => {

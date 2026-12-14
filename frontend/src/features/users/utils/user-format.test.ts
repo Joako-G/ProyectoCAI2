@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyUserForm, roleLabel, roleOptions, toFormValues, toUserPayload, userInitial } from './user-format';
+import { USER_EMAIL_MESSAGE, emptyUserForm, roleLabel, roleOptions, toFormValues, toUserPayload, userEmailError, userInitial } from './user-format';
 
 const form = { name: '  Ana Pérez ', email: ' ana@club.test ', role: 'head_secretary' as const, password: '', active: false, disciplineIds: ['disc-1'] };
 
@@ -38,6 +38,17 @@ describe('user-format', () => {
       .toEqual({ name: 'Ana', email: 'ana@club.test', role: 'teacher', password: '', active: true, disciplineIds: [] });
     expect(toFormValues({ id: '1', name: 'Ana', email: 'ana@club.test', role: 'teacher', active: true, disciplineIds: ['disc-2'] }).disciplineIds)
       .toEqual(['disc-2']);
+  });
+
+  it.each(['a@b', 'a@b.', 'a..b@c.com', 'a@b.c', 'a b@c.com', '', `${'a'.repeat(250)}@club.com`])(
+    'flags the email %j before saving',
+    (email) => {
+      expect(userEmailError(email)).toBe(USER_EMAIL_MESSAGE);
+    },
+  );
+
+  it.each(['demo@club.test', ' ana@club.com ', 'ana.perez+club@sub.club.com.ar'])('accepts the email %j', (email) => {
+    expect(userEmailError(email)).toBeUndefined();
   });
 
   it('sends the assigned disciplines only for teachers', () => {

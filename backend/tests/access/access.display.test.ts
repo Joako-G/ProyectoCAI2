@@ -10,7 +10,11 @@ let server: Server;
 let baseUrl: string;
 let cleanup: () => Promise<void>;
 const greetings = createGreetingBus();
-const check = async () => ({ result: 'red' as const, reason: 'not_found' as const });
+let failCheck = false;
+const check = async () => {
+  if (failCheck) throw new Error('boom');
+  return { result: 'red' as const, reason: 'not_found' as const };
+};
 
 beforeAll(async () => {
   const users = await createTestUsers();
@@ -25,6 +29,9 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await cleanup();
 });
+
+const postCheck = (dni: string, cookie: string) =>
+  fetch(`${baseUrl}/api/access/check`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ dni }) });
 
 /** Reads the stream until the text satisfies `done`, or fails after two seconds. */
 async function readUntil(response: Response, done: (text: string) => boolean): Promise<string> {
@@ -82,6 +89,58 @@ describe('GET /api/access/display-events', () => {
     abort.abort();
     expect(text).toContain(`event: greeting\ndata: ${JSON.stringify(event)}\n\n`);
     expect(text).toMatch(/^: ping$/m);
+  });
+
+  it('tells the screens a DNI check started and ended, without carrying the DNI', async () => {
+    const abort = new AbortController();
+    const response = await fetch(`${baseUrl}/api/access/display-events?screen=public`, { headers: { cookie: await signIn(baseUrl, 'secretary') }, signal: abort.signal });
+    const reading = readUntil(response, (seen) => seen.includes('"type":"end"'));
+    await until(() => greetings.listenerCount() >= 1);
+    const answer = await postCheck('30111222', await signIn(baseUrl, 'secretary'));
+    expect(answer.status).toBe(200);
+    const text = await reading;
+    abort.abort();
+    expect(text).toContain('event: dni-check\ndata: {"type":"start"}\n\n');
+    expect(text).toContain('event: dni-check\ndata: {"type":"end"}\n\n');
+    expect(text.indexOf('"type":"start"')).toBeLessThan(text.indexOf('"type":"end"'));
+    expect(text).not.toContain('30111222');
+  });
+
+  it('still ends the check announcement when the check fails, so the screen is never left waiting', async () => {
+    const seen: string[] = [];
+    const stop = greetings.subscribeCheck((event) => seen.push(event.type));
+    failCheck = true;
+    try {
+      const answer = await postCheck('30111222', await signIn(baseUrl, 'secretary'));
+      expect(answer.status).toBe(500);
+      expect(seen).toEqual(['start', 'end']);
+    } finally {
+      failCheck = false;
+      stop();
+    }
+  });
+
+  it('announces nothing for a request that is not a valid check', async () => {
+    const seen: string[] = [];
+    const stop = greetings.subscribeCheck((event) => seen.push(event.type));
+    try {
+      const answer = await postCheck('abc', await signIn(baseUrl, 'secretary'));
+      expect(answer.status).toBe(400);
+      expect(seen).toEqual([]);
+    } finally {
+      stop();
+    }
+  });
+
+  it('announces nothing to, and accepts nothing from, someone without access:check', async () => {
+    const seen: string[] = [];
+    const stop = greetings.subscribeCheck((event) => seen.push(event.type));
+    try {
+      expect((await postCheck('30111222', await signIn(baseUrl, 'teacher'))).status).toBe(403);
+      expect(seen).toEqual([]);
+    } finally {
+      stop();
+    }
   });
 
   it('stops listening when the display closes', async () => {

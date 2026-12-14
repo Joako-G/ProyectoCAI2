@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GreetingEvent } from '../types/greeting';
 import { fetchCurrentUser } from '../../auth/services/auth-api';
+import { parseDniCheckEvent, type DniCheckState } from '../utils/dni-check-event';
 import { parseEnrollmentEvent, type EnrollmentStreamEvent } from '../utils/enrollment-event';
 import { parseGreeting } from '../utils/greeting-format';
 
@@ -9,7 +10,7 @@ export interface GreetingSource {
   readyState: number;
   onopen: (() => void) | null;
   onerror: (() => void) | null;
-  addEventListener(type: 'greeting' | 'enrollment', listener: (event: MessageEvent<string>) => void): void;
+  addEventListener(type: 'greeting' | 'enrollment' | 'dni-check', listener: (event: MessageEvent<string>) => void): void;
   close(): void;
 }
 
@@ -30,7 +31,7 @@ export const defaultCreateSource = (url: string): GreetingSource => new EventSou
  * Listens to the greeting stream. The browser reconnects by itself after a dropped connection; when it gives up
  * (the server answered an error, for example after a restart) a new connection is opened after `reconnectMs`.
  * Before opening a new connection it asks `checkSession`; if the session ended it stops reconnecting for good and
- * reports `sessionExpired`. `latest` changes with every greeting and `enrollment` with every face enrollment event; `connected` is false while the stream is down.
+ * reports `sessionExpired`. `latest` changes with every greeting and `enrollment` with every face enrollment event, `dniCheck` with every start or end of a DNI check made at the desk; `connected` is false while the stream is down.
  */
 export function useGreetingStream({
   createSource,
@@ -46,11 +47,13 @@ export function useGreetingStream({
 }) {
   const [latest, setLatest] = useState<{ event: GreetingEvent; key: number } | undefined>();
   const [enrollment, setEnrollment] = useState<{ event: EnrollmentStreamEvent; key: number } | undefined>();
+  const [dniCheck, setDniCheck] = useState<{ state: DniCheckState; key: number } | undefined>();
   const [connected, setConnected] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
   const key = useRef(0);
   // Apart from the greeting counter: the display compares that one to know whether a result came through the stream.
   const enrollmentKey = useRef(0);
+  const dniCheckKey = useRef(0);
   // Read at the moment of use, so a new function from the caller never reopens the connection.
   const session = useRef(checkSession);
   session.current = checkSession;
@@ -84,6 +87,10 @@ export function useGreetingStream({
         const event = parseEnrollmentEvent(message.data);
         if (event) setEnrollment({ event, key: (enrollmentKey.current += 1) });
       });
+      current.addEventListener('dni-check', (message) => {
+        const state = parseDniCheckEvent(message.data);
+        if (state) setDniCheck({ state, key: (dniCheckKey.current += 1) });
+      });
     }
 
     connect();
@@ -94,5 +101,5 @@ export function useGreetingStream({
     };
   }, [createSource, reconnectMs, publicScreen]);
 
-  return { latest, enrollment, connected, sessionExpired };
+  return { latest, enrollment, dniCheck, connected, sessionExpired };
 }

@@ -4,6 +4,7 @@ import { useFaceCamera } from '../../faces/hooks/useFaceCamera';
 import { defaultCheckSession, defaultCreateSource, useGreetingStream, type GreetingSource } from '../hooks/useGreetingStream';
 import { useClock } from '../hooks/useClock';
 import { useEnrolledCount } from '../hooks/useEnrolledCount';
+import { useDniEntry } from '../hooks/useDniEntry';
 import { useFitScale } from '../hooks/useFitScale';
 import { DEFAULT_DONE_MS, useKioskEnrollment } from '../hooks/useKioskEnrollment';
 import { useKioskRecognition } from '../hooks/useKioskRecognition';
@@ -20,6 +21,8 @@ export const DEFAULT_HOLD_MS = 7000;
 const DEFAULT_RECONNECT_MS = 3000;
 /** How long the screen waits for the stream to deliver a result before it answers from the HTTP response. */
 export const DEFAULT_STREAM_GRACE_MS = 2000;
+/** The longest the screen says "checking your DNI" without an answer: after that it goes back to the welcome. */
+export const DEFAULT_CHECKING_MAX_MS = 8000;
 /** Opening the screen's own path reloads the app: without a session it asks to sign in and comes back here. */
 const SIGN_IN_HREF = '/pantalla-ingreso';
 
@@ -29,12 +32,16 @@ interface EntranceDisplayProps {
   holdMs?: number;
   reconnectMs?: number;
   streamGraceMs?: number;
+  /** How long "checking your DNI" may wait for the result before it clears itself; used by tests. */
+  checkingMaxMs?: number;
   /** Overrides the camera timing; used by tests. */
   timing?: Partial<CaptureTiming>;
   /** Overrides the session check done when the stream closes; used by tests. */
   checkSession?: () => Promise<boolean>;
   /** How long the confirmation of a registered face stays; used by tests. */
   enrollmentDoneMs?: number;
+  /** How long each number of the enrollment countdown stays; used by tests. */
+  countdownStepMs?: number;
 }
 
 /**
@@ -49,12 +56,16 @@ export function EntranceDisplay({
   holdMs = DEFAULT_HOLD_MS,
   reconnectMs = DEFAULT_RECONNECT_MS,
   streamGraceMs = DEFAULT_STREAM_GRACE_MS,
+  checkingMaxMs = DEFAULT_CHECKING_MAX_MS,
   timing,
   checkSession = defaultCheckSession,
   enrollmentDoneMs = DEFAULT_DONE_MS,
+  countdownStepMs,
 }: EntranceDisplayProps) {
-  const { latest, enrollment: enrollmentMessage, connected, sessionExpired } = useGreetingStream({ createSource, reconnectMs, checkSession, publicScreen: true });
+  const { latest, enrollment: enrollmentMessage, dniCheck, connected, sessionExpired } = useGreetingStream({ createSource, reconnectMs, checkSession, publicScreen: true });
   const [shown, setShown] = useState<GreetingEvent | undefined>();
+  // The desk is checking a DNI: true from its announcement until the result, the end of the check or `checkingMaxMs`.
+  const [checking, setChecking] = useState(false);
   const [awaiting, setAwaiting] = useState<AccessCheck | undefined>();
   const camera = useFaceCamera();
   const scale = useFitScale();
@@ -89,7 +100,26 @@ export function EntranceDisplay({
     if (!latest) return;
     present(latest.event);
     setAwaiting(undefined);
+    setChecking(false);
   }, [latest, present]);
+
+  // A check at the desk takes over the screen like a new attempt: the previous result goes away. Whatever ends it
+  // (the result, the end message, or the time running out) brings the screen back, so it never stays on "checking".
+  useEffect(() => {
+    if (!dniCheck) return;
+    if (dniCheck.state === 'end') {
+      setChecking(false);
+      return;
+    }
+    present(undefined);
+    setAwaiting(undefined);
+    setChecking(true);
+  }, [dniCheck, present]);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setTimeout(() => setChecking(false), checkingMaxMs);
+    return () => clearTimeout(timer);
+  }, [checking, checkingMaxMs]);
 
   // A new attempt takes over the screen: the result of the previous person goes away.
   const keyWhenAsked = useRef(0);
@@ -120,8 +150,12 @@ export function EntranceDisplay({
   }, [awaiting, present, streamGraceMs]);
 
   // A face enrollment started by staff takes the same camera: recognition waits, and resumes when the enrollment ends.
-  const { enrollment, guide: enrollmentGuide } = useKioskEnrollment({ camera, timing: captureTiming, event: enrollmentMessage, connected, doneMs: enrollmentDoneMs });
-  const { guide: recognitionGuide, identifying, stopped } = useKioskRecognition({ camera, timing: captureTiming, onAttempt: handleAttempt, onAnswer: handleAnswer, paused: Boolean(enrollment) });
+  const { enrollment, guide: enrollmentGuide } = useKioskEnrollment({ camera, timing: captureTiming, event: enrollmentMessage, connected, doneMs: enrollmentDoneMs, countdownStepMs });
+  // The member may type their own DNI instead of using the camera. While the keypad is open nobody is recognized, so a
+  // face passing by cannot take the screen from the person typing; recognition resumes when the keypad closes.
+  const dniEntry = useDniEntry({ onAttempt: handleAttempt, onAnswer: handleAnswer });
+  const { dismiss: dismissDniEntry, close: closeDniEntry } = dniEntry;
+  const { guide: recognitionGuide, identifying, stopped } = useKioskRecognition({ camera, timing: captureTiming, onAttempt: handleAttempt, onAnswer: handleAnswer, paused: Boolean(enrollment) || dniEntry.open });
   const guide = enrollment ? enrollmentGuide : recognitionGuide;
 
   const expired = sessionExpired || stopped === 'unauthorized';
@@ -130,11 +164,27 @@ export function EntranceDisplay({
     if (expired) stop();
   }, [expired, stop]);
 
+  // An enrollment takes priority over the keypad, and so does the end of the session: whatever was typed is dropped.
+  const enrolling = Boolean(enrollment);
+  useEffect(() => {
+    if (enrolling || expired) closeDniEntry();
+  }, [enrolling, expired, closeDniEntry]);
+  // A result or a check made at the desk takes over the screen like a new attempt (the member's own check is not interrupted).
+  useEffect(() => {
+    if (latest) dismissDniEntry();
+  }, [latest, dismissDniEntry]);
+  useEffect(() => {
+    if (dniCheck?.state === 'start') dismissDniEntry();
+  }, [dniCheck, dismissDniEntry]);
+
   const result = useMemo(() => (shown ? buildResultView(shown) : undefined), [shown]);
 
   let phase: KioskPhase = 'idle';
   if (expired) phase = 'expired';
   else if (enrollment) phase = 'enrolling';
+  else if (dniEntry.submitting) phase = 'checking';
+  else if (dniEntry.open) phase = 'dni-entry';
+  else if (checking) phase = 'checking';
   else if (result) phase = 'result';
   else if (identifying || awaiting) phase = 'identifying';
   else if (stopped === 'unavailable') phase = 'unavailable';
@@ -162,6 +212,21 @@ export function EntranceDisplay({
       connected={connected || expired}
       scale={scale}
       signInHref={SIGN_IN_HREF}
+      dniEntry={{
+        count: dniEntry.count,
+        canSubmit: dniEntry.canSubmit,
+        locked: dniEntry.locked,
+        error: dniEntry.error,
+        // The first touch opens the entry (and pauses recognition); the refs make the digit count right away.
+        onDigit: (digit) => {
+          dniEntry.start();
+          dniEntry.press(digit);
+        },
+        onBackspace: dniEntry.backspace,
+        onClear: dniEntry.clear,
+        onSubmit: dniEntry.submit,
+        onCancel: dniEntry.close,
+      }}
     />
   );
 }

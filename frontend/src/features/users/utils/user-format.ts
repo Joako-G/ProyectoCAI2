@@ -1,3 +1,4 @@
+import { isValidEmail } from '../../../utils/contact-format';
 import type { ManagedUser, UserFormValues, UserPayload, UserRole } from '../types/user';
 
 export const roleOptions: ReadonlyArray<{ value: UserRole; label: string }> = [
@@ -20,6 +21,15 @@ export function userInitial(name: string): string {
 
 export function toFormValues(user: ManagedUser): UserFormValues {
   return { name: user.name, email: user.email, role: user.role as UserRole, password: '', active: user.active, disciplineIds: user.disciplineIds ?? [] };
+}
+
+export const USER_EMAIL_MESSAGE = 'Ingrese un correo electrónico válido (por ejemplo, nombre@club.com).';
+export const MAX_USER_EMAIL_LENGTH = 254;
+
+/** The message to show when the typed email cannot be saved, or `undefined` when it is acceptable. */
+export function userEmailError(email: string): string | undefined {
+  const trimmed = email.trim();
+  return trimmed.length > MAX_USER_EMAIL_LENGTH || !isValidEmail(trimmed) ? USER_EMAIL_MESSAGE : undefined;
 }
 
 /** A blank password keeps the current one; `active` is only sent when editing and `disciplineIds` only for teachers. */

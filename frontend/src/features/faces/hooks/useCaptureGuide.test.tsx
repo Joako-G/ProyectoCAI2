@@ -95,6 +95,56 @@ describe('useCaptureGuide', () => {
     expect(onStable).not.toHaveBeenCalled();
   });
 
+  describe('countdown', () => {
+    const COUNTDOWN = { from: 3, stepMs: 20 };
+
+    function withCountdown(looks: FrameFacts[], onStable?: (descriptor: number[]) => Promise<'continue' | 'stop'>) {
+      let index = 0;
+      const look = vi.fn(async () => looks[Math.min(index++, looks.length - 1)]!);
+      const describe = vi.fn(async () => DESCRIPTOR as number[] | undefined);
+      const seen: Array<number | undefined> = [];
+      const hook = renderHook(() => {
+        const guide = useCaptureGuide({ camera: { look, describe }, active: true, timing: TIMING, onStable, countdown: COUNTDOWN });
+        if (seen[seen.length - 1] !== guide.countdown) seen.push(guide.countdown);
+        return guide;
+      });
+      return { look, describe, seen, ...hook };
+    }
+
+    it('counts 3, 2, 1 before it takes the capture, and takes it only after the last number', async () => {
+      const onStable = vi.fn(async () => 'stop' as const);
+      const { seen, describe } = withCountdown([GOOD_FACTS], onStable);
+      await waitFor(() => expect(onStable).toHaveBeenCalledTimes(1));
+      expect(seen.filter((value) => value !== undefined)).toEqual([3, 2, 1]);
+      expect(describe).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts again before each following capture', async () => {
+      const onStable = vi.fn(async () => 'continue' as const);
+      const { seen } = withCountdown([GOOD_FACTS], onStable);
+      await waitFor(() => expect(onStable).toHaveBeenCalledTimes(2), { timeout: 3000 });
+      expect(seen.filter((value) => value !== undefined).slice(0, 6)).toEqual([3, 2, 1, 3, 2, 1]);
+    });
+
+    it('cancels the count and takes no capture when the face leaves, then starts over', async () => {
+      const onStable = vi.fn(async () => 'stop' as const);
+      // Three good looks make it stable; the first look of the countdown has nobody there; afterwards the face is back.
+      const { seen, describe } = withCountdown([GOOD_FACTS, GOOD_FACTS, GOOD_FACTS, NO_FACE_FACTS, GOOD_FACTS], onStable);
+      // The first count was cancelled, so it counts afresh and only that second count ends in one capture.
+      await waitFor(() => expect(onStable).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(describe).toHaveBeenCalledTimes(1);
+      const numbers = seen.filter((value) => value !== undefined);
+      expect(numbers.slice(0, 4)).toEqual([3, 3, 2, 1]);
+    });
+
+    it('does not count when nobody handles the capture', async () => {
+      const { result } = withCountdown([GOOD_FACTS]);
+      await waitFor(() => expect(result.current.stable).toBe(true));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(result.current.countdown).toBeUndefined();
+    });
+  });
+
   it('exposes the box of the single face in view, and drops it when the face is gone', async () => {
     const { result } = setup({ looks: [GOOD_FACTS] });
     await waitFor(() => expect(result.current.box).toEqual(GOOD_FACTS.box));

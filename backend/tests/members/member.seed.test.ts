@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DisciplineSeedEntry } from '../../src/modules/disciplines/discipline.seed.js';
 import type { DisciplineLookup } from '../../src/modules/members/discipline-lookup.js';
 import { seedMembers, type SeedEntry } from '../../src/modules/members/member.seed.js';
-import { createTestContext } from './helpers.js';
+import { TODAY, createTestContext } from './helpers.js';
 
+// A fixed club date: the seed's ages (and so its categories) must not drift with the real clock.
+const now = () => TODAY;
 const cleanups: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
@@ -30,7 +32,7 @@ async function setup() {
 describe('seedMembers', () => {
   it('loads the synthetic seed through the service', async () => {
     const { service, repository, entries, disciplineLookup } = await setup();
-    const count = await seedMembers({ repository, disciplineLookup, entries });
+    const count = await seedMembers({ repository, disciplineLookup, now, entries });
 
     const members = await service.list();
     expect(count).toBe(entries.length);
@@ -47,7 +49,7 @@ describe('seedMembers', () => {
     const { service, repository, entries, disciplineLookup } = await setup();
     const consent = { form: 'paper' as const, givenOn: '2026-09-20' };
 
-    await seedMembers({ repository, disciplineLookup, entries: entries.map((entry, index) => (index === 0 ? { ...entry, consent } : entry)) });
+    await seedMembers({ repository, disciplineLookup, now, entries: entries.map((entry, index) => (index === 0 ? { ...entry, consent } : entry)) });
 
     const members = await service.list();
     expect(members.filter((member) => member.consent)).toHaveLength(1);
@@ -56,16 +58,16 @@ describe('seedMembers', () => {
 
   it('refuses to overwrite existing data without force', async () => {
     const { service, repository, entries, disciplineLookup } = await setup();
-    await seedMembers({ repository, disciplineLookup, entries });
+    await seedMembers({ repository, disciplineLookup, now, entries });
 
-    await expect(seedMembers({ repository, disciplineLookup, entries })).rejects.toThrow(/already have data/);
+    await expect(seedMembers({ repository, disciplineLookup, now, entries })).rejects.toThrow(/already have data/);
     expect(await service.list()).toHaveLength(8);
   });
 
   it('replaces existing data when forced', async () => {
     const { service, repository, entries, disciplineLookup } = await setup();
-    await seedMembers({ repository, disciplineLookup, entries });
-    await seedMembers({ repository, disciplineLookup, entries, force: true });
+    await seedMembers({ repository, disciplineLookup, now, entries });
+    await seedMembers({ repository, disciplineLookup, now, entries, force: true });
 
     const members = await service.list();
     expect(members).toHaveLength(8);
@@ -74,11 +76,11 @@ describe('seedMembers', () => {
 
   it('leaves the stored members unchanged when a forced seed fails', async () => {
     const { repository, entries, disciplineLookup } = await setup();
-    await seedMembers({ repository, disciplineLookup, entries });
+    await seedMembers({ repository, disciplineLookup, now, entries });
     const before = await repository.list();
     const invalid = [...entries, { ...entries[0]! }];
 
-    await expect(seedMembers({ repository, disciplineLookup, entries: invalid, force: true })).rejects.toThrow(/DNI/);
+    await expect(seedMembers({ repository, disciplineLookup, now, entries: invalid, force: true })).rejects.toThrow(/DNI/);
 
     expect(await repository.list()).toEqual(before);
   });
@@ -87,7 +89,7 @@ describe('seedMembers', () => {
     const { repository, entries, disciplineLookup } = await setup();
     const invalid = [...entries, { ...entries[0]! }];
 
-    await expect(seedMembers({ repository, disciplineLookup, entries: invalid })).rejects.toThrow(/DNI/);
+    await expect(seedMembers({ repository, disciplineLookup, now, entries: invalid })).rejects.toThrow(/DNI/);
 
     expect(await repository.list()).toEqual([]);
   });
@@ -106,7 +108,7 @@ describe('seedMembers', () => {
     const { repository, entries, disciplineLookup } = await setup();
     const invalid = [{ ...entries[0]!, disciplineIds: ['not-seeded'] }];
 
-    await expect(seedMembers({ repository, disciplineLookup, entries: invalid })).rejects.toThrow(/Validation failed/);
+    await expect(seedMembers({ repository, disciplineLookup, now, entries: invalid })).rejects.toThrow(/Validation failed/);
 
     expect(await repository.list()).toEqual([]);
   });

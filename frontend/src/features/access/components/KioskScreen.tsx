@@ -3,8 +3,9 @@ import type { KioskEnrollmentView } from '../hooks/useKioskEnrollment';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../utils/fit-scale';
 import { KIOSK_TEXT, type KioskResultView } from '../utils/kiosk-texts';
 import type { PaneRect } from '../utils/pane-geometry';
+import { DniKeypad, type KioskDniEntryView } from './DniKeypad';
 
-export type KioskPhase = 'idle' | 'identifying' | 'result' | 'unavailable' | 'expired' | 'enrolling';
+export type KioskPhase = 'idle' | 'identifying' | 'checking' | 'result' | 'unavailable' | 'expired' | 'enrolling' | 'dni-entry';
 
 export interface KioskScreenProps {
   phase: KioskPhase;
@@ -30,13 +31,15 @@ export interface KioskScreenProps {
   scale: number;
   /** Where "Iniciar sesión" leads when the session has ended. */
   signInHref?: string;
+  /** The masked DNI entry; required when the phase is `dni-entry`. */
+  dniEntry?: KioskDniEntryView;
 }
 
 type Tone = 'idle' | 'scanning' | 'green' | 'amber' | 'red' | 'gray' | 'dark';
 
 function toneOf(phase: KioskPhase, result: KioskResultView | undefined): Tone {
   if (phase === 'result' && result) return result.tone;
-  if (phase === 'identifying' || phase === 'enrolling') return 'scanning';
+  if (phase === 'identifying' || phase === 'checking' || phase === 'enrolling') return 'scanning';
   if (phase === 'unavailable' || phase === 'expired') return 'gray';
   return 'idle';
 }
@@ -44,7 +47,9 @@ function toneOf(phase: KioskPhase, result: KioskResultView | undefined): Tone {
 function frameLabelOf(phase: KioskPhase, result: KioskResultView | undefined): string {
   if (phase === 'enrolling') return KIOSK_TEXT.enrolling.frameLabel;
   if (phase === 'result' && result) return result.frameLabel;
+  if (phase === 'dni-entry') return KIOSK_TEXT.dniEntry.frameLabel;
   if (phase === 'identifying') return KIOSK_TEXT.identifying.frameLabel;
+  if (phase === 'checking') return KIOSK_TEXT.checking.frameLabel;
   if (phase === 'unavailable' || phase === 'expired') return KIOSK_TEXT.outOfService.frameLabel;
   return KIOSK_TEXT.idle.frameLabel;
 }
@@ -56,8 +61,10 @@ const comparingText = (enrolled: number | undefined) =>
  * The client screen, drawn at the reference size of the approved design (1180 x 700) and scaled to the window.
  * Purely presentational: the container decides the phase and brings the data.
  */
-export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint, frame, enrolled, camera, videoRef, connected, scale, signInHref }: KioskScreenProps) {
+export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint, frame, enrolled, camera, videoRef, connected, scale, signInHref, dniEntry }: KioskScreenProps) {
   const showResult = phase === 'result' && result;
+  // The keypad is already on the waiting screen: touching any number starts the entry, nobody has to enable it.
+  const showKeypad = (phase === 'idle' || phase === 'dni-entry') && Boolean(dniEntry);
   const cameraOn = camera.phase === 'starting' || camera.phase === 'ready';
 
   return (
@@ -85,6 +92,13 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
                 {cameraOn ? null : <span className="kiosk-mono kiosk-oval__placeholder">{KIOSK_TEXT.camera.placeholder}</span>}
               </div>
               {phase === 'identifying' ? <div className="kiosk-scan" /> : null}
+              {phase === 'enrolling' && enrollment?.countdown !== undefined ? (
+                <div className="kiosk-countdown" data-testid="kiosk-countdown" aria-hidden="true">
+                  <span key={enrollment.countdown} className="kiosk-countdown__digit">
+                    {enrollment.countdown}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -115,12 +129,24 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
                 </div>
               </div>
             ) : null}
+            {phase === 'checking' ? (
+              <div className="kiosk-caption__progress">
+                <div className="kiosk-mono kiosk-caption__row">
+                  <span>{KIOSK_TEXT.checking.comparing}</span>
+                  <span>{KIOSK_TEXT.checking.notShown}</span>
+                </div>
+                <div className="kiosk-bar">
+                  <div className="kiosk-bar__fill" />
+                </div>
+              </div>
+            ) : null}
             {phase === 'enrolling' ? (
               <div className="kiosk-mono kiosk-caption__row">
                 <span>{KIOSK_TEXT.enrolling.label}</span>
                 <span>{KIOSK_TEXT.enrolling.notStored}</span>
               </div>
             ) : null}
+            {phase === 'dni-entry' ? <div className="kiosk-mono kiosk-caption__idle">{KIOSK_TEXT.dniEntry.caption}</div> : null}
             {phase === 'idle' ? (
               <div className="kiosk-mono kiosk-caption__idle">{hint ? hint : KIOSK_TEXT.idle.waiting}</div>
             ) : null}
@@ -132,19 +158,22 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
           </div>
         </section>
 
-        <section className="kiosk-panel" role="status" aria-live="polite">
-          {phase === 'idle' ? (
+        {/* The masked entry is not a live region: nothing typed can be announced. */}
+        <section className="kiosk-panel" {...(showKeypad ? {} : { role: 'status', 'aria-live': 'polite' as const })}>
+          {phase === 'idle' && !dniEntry ? (
             <div className="kiosk-view kiosk-view--idle" key="idle">
               <img className="kiosk-crest" src="/brand/logo-cai.png" alt="Escudo del Club Atlético Independiente" />
               <h1 className="kiosk-title kiosk-title--welcome">{KIOSK_TEXT.idle.title}</h1>
               <p className="kiosk-help">{KIOSK_TEXT.idle.help}</p>
-              <p className="kiosk-note">
+              <p className="kiosk-note kiosk-note--alternative" data-testid="kiosk-dni-alternative">
                 {KIOSK_TEXT.idle.fallbackLead}
                 <strong>{KIOSK_TEXT.idle.fallbackStrong}</strong>
                 {KIOSK_TEXT.idle.fallbackRest}
               </p>
             </div>
           ) : null}
+
+          {showKeypad && dniEntry ? <DniKeypad {...dniEntry} resting={phase === 'idle'} /> : null}
 
           {phase === 'enrolling' && enrollment ? (
             <div className="kiosk-view kiosk-view--enrolling" key="enrolling" data-guide={enrollment.guideStatus} data-enrollment={enrollment.status}>
@@ -170,6 +199,14 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
               <div className="kiosk-mono kiosk-eyebrow">{KIOSK_TEXT.identifying.label}</div>
               <h1 className="kiosk-title kiosk-title--identifying">{KIOSK_TEXT.identifying.title}</h1>
               <p className="kiosk-body">{KIOSK_TEXT.identifying.body}</p>
+            </div>
+          ) : null}
+
+          {phase === 'checking' ? (
+            <div className="kiosk-view kiosk-view--identifying" key="checking" data-testid="kiosk-checking">
+              <div className="kiosk-mono kiosk-eyebrow">{KIOSK_TEXT.checking.label}</div>
+              <h1 className="kiosk-title kiosk-title--identifying">{KIOSK_TEXT.checking.title}</h1>
+              <p className="kiosk-body">{KIOSK_TEXT.checking.body}</p>
             </div>
           ) : null}
 

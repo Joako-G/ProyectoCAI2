@@ -1,7 +1,8 @@
+import { isValidEmailFormat } from '../../shared/email.js';
 import { roles, type Role } from './user.types.js';
 
 export function validName(value: unknown): value is string { return typeof value === 'string' && value.trim().length >= 2 && value.trim().length <= 100; }
-export function validEmail(value: unknown): value is string { return typeof value === 'string' && value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()); }
+export function validEmail(value: unknown): value is string { return typeof value === 'string' && value.trim().length <= 254 && isValidEmailFormat(value.trim()); }
 export function validRole(value: unknown): value is Role { return roles.some((role) => role === value); }
 export function validPassword(value: unknown): value is string { return typeof value === 'string' && value.length >= 8 && value.length <= 128; }
 
