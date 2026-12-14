@@ -374,4 +374,45 @@ describe('MemberForm', () => {
       expect(screen.getByText(/No hay disciplinas activas/)).toBeInTheDocument();
     });
   });
+
+  describe('fee warning when editing', () => {
+    const editing = () => ({ mode: 'edit' as const, initialValues: memberToFormValues(buildMember()) });
+
+    it('warns, once a discipline is ticked, that its fee is charged for the whole month', async () => {
+      const { user } = renderForm(editing());
+      expect(screen.queryByText(/por el mes completo/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+
+      const notice = screen.getByRole('status');
+      expect(notice).toHaveTextContent('Fútbol');
+      expect(notice).toHaveTextContent(/por el mes completo/);
+      expect(notice).toHaveTextContent(/Si después la quitás/);
+    });
+
+    it('takes the warning back when the discipline is unticked again', async () => {
+      const { user } = renderForm(editing());
+
+      await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+
+      expect(screen.queryByText(/por el mes completo/)).not.toBeInTheDocument();
+    });
+
+    it('does not warn when a discipline the member already had is only removed', async () => {
+      const { user } = renderForm(editing());
+
+      await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+
+      expect(screen.queryByText(/por el mes completo/)).not.toBeInTheDocument();
+    });
+
+    it('does not warn on a new member: the enrollment collects the fees in its own step', async () => {
+      const { user } = renderForm();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+
+      expect(screen.queryByText(/por el mes completo/)).not.toBeInTheDocument();
+    });
+  });
 });

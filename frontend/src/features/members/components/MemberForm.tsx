@@ -4,6 +4,7 @@ import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
 import { MEMBER_CATEGORIES, type MemberCategory, type MemberInput } from '../types/member';
+import { addedDisciplineFeeNotice } from '../utils/member-fees';
 import {
   CATEGORY_MISMATCH_MESSAGE,
   UNDER_MIN_AGE_MESSAGE,
@@ -167,6 +168,8 @@ export function MemberForm({
   const birthDateError = errors.birthDate ?? (age !== undefined && isBelowMinimumAge(age) ? UNDER_MIN_AGE_MESSAGE : undefined);
   const [options] = useState(() => disciplineOptions(disciplines, initialValues.disciplineIds));
   const disciplinesErrorId = `${useId()}-disciplines-error`;
+  // Only when editing: a new member's fees are shown by the enrollment's own collection step.
+  const feeNotice = mode === 'edit' ? addedDisciplineFeeNotice(initialValues.disciplineIds, values.disciplineIds, disciplines) : null;
 
   function toggleDiscipline(id: string) {
     setValues((current) => ({
@@ -317,6 +320,11 @@ export function MemberForm({
         {errors.disciplineIds ? (
           <p id={disciplinesErrorId} className="form-field__error">
             {errors.disciplineIds}
+          </p>
+        ) : null}
+        {feeNotice ? (
+          <p className="member-form__hint member-form__hint--fee" role="status">
+            {feeNotice}
           </p>
         ) : null}
       </fieldset>
