@@ -36,9 +36,75 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(props: { holdMs?: number; reconnectMs?: number } = {}) {
-  return render(<EntranceDisplay createSource={createSource} holdMs={props.holdMs ?? 5000} reconnectMs={props.reconnectMs ?? 20} timing={{ scanIntervalMs: 5 }} checkSession={async () => true} />);
+function show(props: { holdMs?: number; reconnectMs?: number; checkingMaxMs?: number } = {}) {
+  return render(
+    <EntranceDisplay createSource={createSource} holdMs={props.holdMs ?? 5000} reconnectMs={props.reconnectMs ?? 20} checkingMaxMs={props.checkingMaxMs} timing={{ scanIntervalMs: 5 }} checkSession={async () => true} />,
+  );
 }
+
+describe('EntranceDisplay DNI check from the desk', () => {
+  const checkingHeading = () => screen.queryByRole('heading', { name: 'Controlando tu DNI…' });
+
+  it('says the DNI is being checked as soon as the desk starts, and the result replaces it', () => {
+    show();
+    latest().dniCheck('start');
+    expect(checkingHeading()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Bienvenido al club' })).not.toBeInTheDocument();
+    latest().greet({ ...upToDate, method: 'dni' });
+    expect(checkingHeading()).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pasá, Lucía' })).toBeInTheDocument();
+    expect(screen.getByText('SOCIO IDENTIFICADO')).toBeInTheDocument();
+    // The end message that follows the result must not bring the checking state back or hide the result.
+    latest().dniCheck('end');
+    expect(screen.getByRole('heading', { name: 'Pasá, Lucía' })).toBeInTheDocument();
+  });
+
+  it('takes the screen from the previous person while the next DNI is checked', () => {
+    show();
+    latest().greet(upToDate);
+    latest().dniCheck('start');
+    expect(checkingHeading()).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Pasá, Lucía' })).not.toBeInTheDocument();
+  });
+
+  it('shows an unknown DNI as its own result, with no wording about the camera', () => {
+    show();
+    latest().dniCheck('start');
+    latest().greet({ tone: 'refused', kind: 'not_found', method: 'dni' });
+    latest().dniCheck('end');
+    expect(screen.getByRole('heading', { name: 'Consultá en secretaría' })).toBeInTheDocument();
+    expect(screen.queryByText('NO PUDIMOS RECONOCERTE')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('kiosk-card')).not.toBeInTheDocument();
+  });
+
+  it('goes back to the welcome when the check ends with no result (the check failed)', () => {
+    show();
+    latest().dniCheck('start');
+    latest().dniCheck('end');
+    expect(checkingHeading()).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
+  });
+
+  it('clears itself when nothing arrives, so the screen is never stuck on checking', async () => {
+    show({ checkingMaxMs: 40 });
+    latest().dniCheck('start');
+    expect(checkingHeading()).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument());
+  });
+
+  it('ignores a check message that is not exactly the contract', () => {
+    show();
+    latest().dniCheck('start', 'not json');
+    latest().dniCheck('start', JSON.stringify({ type: 'start', dni: '30111222' }).replace('start', 'begin'));
+    expect(checkingHeading()).not.toBeInTheDocument();
+  });
+
+  it('never shows a DNI while checking', () => {
+    show();
+    latest().dniCheck('start', JSON.stringify({ type: 'start', dni: '30111222' }));
+    expect(document.body.textContent).not.toMatch(/30111222/);
+  });
+});
 
 describe('EntranceDisplay', () => {
   it('connects to the greeting stream and waits with a welcome', () => {

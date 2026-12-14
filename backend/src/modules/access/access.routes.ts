@@ -10,7 +10,7 @@ import { parseCheckBody, parseEntriesQuery } from './access.validation.js';
 export interface AccessRouterOptions {
   entries?: Pick<EntriesService, 'list'>;
   /** Present: GET /display-events streams its greetings to the public display. */
-  greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment'>>;
+  greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment' | 'subscribeCheck' | 'publishCheck'>>;
   /** How often an idle stream sends a comment so proxies and browsers keep the connection open. */
   heartbeatMs?: number;
 }
@@ -22,7 +22,13 @@ export function createAccessRouter(service: Pick<AccessService, 'check'>, authen
 
   router.post('/check', async (request, response) => {
     const { dni } = parseCheckBody(request.body);
-    response.json(await service.check(dni, { method: 'dni', actorId: authenticate(request)!.id }));
+    // The public screen is told a check is under way (no DNI in the message) and when it is over, whatever the outcome.
+    greetings?.publishCheck?.({ type: 'start' });
+    try {
+      response.json(await service.check(dni, { method: 'dni', actorId: authenticate(request)!.id }));
+    } finally {
+      greetings?.publishCheck?.({ type: 'end' });
+    }
   });
 
   // The day's entries (RF-08). Without a database the log does not exist, so staff get a clear 503.
@@ -65,11 +71,16 @@ export function createAccessRouter(service: Pick<AccessService, 'check'>, authen
         },
         { publicScreen: request.query.screen === 'public' },
       );
+      const stopCheck = greetings.subscribeCheck?.((event) => {
+        response.write(`event: dni-check\ndata: ${JSON.stringify(event)}\n\n`);
+      });
       const heartbeat = setInterval(() => response.write(': ping\n\n'), heartbeatMs);
       request.on('close', () => {
         clearInterval(heartbeat);
         stop();
         stopEnrollment?.();
+        stopCheck?.();
+        stopCheck?.();
       });
     });
   }

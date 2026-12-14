@@ -49,10 +49,19 @@ export type EnrollmentEvent =
 
 export type EnrollmentListener = (event: EnrollmentEvent) => void;
 
+/**
+ * Tells the screens that the desk is checking a DNI, so the public screen can say so while the answer is on its way.
+ * It carries nothing else: never the DNI, a name or a member. `end` is sent when the check finished or failed.
+ */
+export type DniCheckEvent = { type: 'start' } | { type: 'end' };
+
+export type DniCheckListener = (event: DniCheckEvent) => void;
+
 /** An in-memory fan-out. Nothing is stored, so a display that connects late sees only what happens next. */
 export function createGreetingBus() {
   const listeners = new Set<GreetingListener>();
   const enrollmentListeners = new Set<EnrollmentListener>();
+  const dniCheckListeners = new Set<DniCheckListener>();
   // Subscribers that identified themselves as the public screen; the staff screens listen to the stream too.
   const publicScreens = new Set<EnrollmentListener>();
   return {
@@ -89,6 +98,23 @@ export function createGreetingBus() {
         } catch {
           enrollmentListeners.delete(listener);
           publicScreens.delete(listener);
+        }
+      }
+    },
+    /** Returns the function that stops listening. */
+    subscribeCheck(listener: DniCheckListener): () => void {
+      dniCheckListeners.add(listener);
+      return () => {
+        dniCheckListeners.delete(listener);
+      };
+    },
+    publishCheck(event: DniCheckEvent): void {
+      for (const listener of [...dniCheckListeners]) {
+        // A closed socket must not fail the check that announced itself.
+        try {
+          listener(event);
+        } catch {
+          dniCheckListeners.delete(listener);
         }
       }
     },

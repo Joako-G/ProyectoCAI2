@@ -9,9 +9,9 @@ export const KIOSK_TEXT = {
   idle: {
     title: 'Bienvenido al club',
     help: 'Mirá a la cámara para ingresar. No hace falta el carnet ni el DNI.',
-    fallbackLead: '¿No funciona? ',
-    fallbackStrong: 'Pedí ayuda en secretaría',
-    fallbackRest: ': te buscan por DNI.',
+    fallbackLead: '¿Preferís no usar la cámara o no funciona? ',
+    fallbackStrong: 'Decile tu DNI al personal de secretaría',
+    fallbackRest: ': te buscan y registran tu ingreso.',
     waiting: 'EN ESPERA · ACERCATE Y MIRÁ A LA CÁMARA',
     frameLabel: 'BUSCANDO ROSTRO',
   },
@@ -22,6 +22,15 @@ export const KIOSK_TEXT = {
     frameLabel: 'ANALIZANDO ROSTRO',
     comparing: 'COMPARANDO CON EL PADRÓN',
     notStored: 'NO SE GUARDA LA IMAGEN',
+  },
+  // The desk is checking a DNI for someone who chose not to use the camera. The number itself never reaches this screen.
+  checking: {
+    label: 'CONTROL POR DNI',
+    title: 'Controlando tu DNI…',
+    body: 'El personal de secretaría está verificando el estado de tu cuota.',
+    frameLabel: 'CONTROLANDO DNI',
+    comparing: 'CONSULTANDO EL PADRÓN',
+    notShown: 'EL DNI NO SE MUESTRA EN PANTALLA',
   },
   camera: {
     live: 'CÁMARA DE ACCESO · EN VIVO',
@@ -69,6 +78,7 @@ export interface KioskResultView {
 
 const MEMBER_FOOTER = 'ACCESO REGISTRADO · PUERTA PRINCIPAL';
 const FOUND_FRAME = 'ROSTRO IDENTIFICADO';
+const FOUND_FRAME_BY_DNI = 'SOCIO IDENTIFICADO';
 
 /** First letter of the first and of the last word of a name, uppercase; one letter for a single word. */
 export function initialsOf(fullName: string): string {
@@ -95,6 +105,17 @@ const NOT_RECOGNIZED_VIEW: KioskResultView = {
   footer: 'SIEMPRE PODÉS PEDIR AYUDA EN SECRETARÍA',
 };
 
+// A DNI that matched nobody: no wording about the camera, and never the number that was typed.
+const DNI_NOT_FOUND_VIEW: KioskResultView = {
+  tone: 'dark',
+  frameLabel: 'DNI NO ENCONTRADO',
+  icon: '?',
+  label: 'NO ENCONTRAMOS TUS DATOS',
+  title: 'Consultá en secretaría',
+  message: 'No pudimos encontrar tu ficha. El personal de secretaría te ayuda a revisarla.',
+  footer: 'SIEMPRE PODÉS PEDIR AYUDA EN SECRETARÍA',
+};
+
 type MemberKind = Exclude<EntranceKind, 'not_recognized' | 'not_found'>;
 
 const MEMBER_VIEWS: Record<MemberKind, { tone: ResultTone; icon: string; label: string; fee: string; title: (firstName: string) => string }> = {
@@ -116,16 +137,17 @@ function messageFor(kind: MemberKind, fullName: string, event: GreetingEvent): s
 }
 
 /**
- * The result panel for one entrance event. A check that named nobody, or an event that carries no member, gives the
- * "try again" view with no member data: nothing about a person appears unless the face matched.
+ * The result panel for one entrance event. A check that named nobody, or an event that carries no member, gives a
+ * view with no member data: nothing about a person appears unless the face or the DNI matched. The wording follows
+ * the method: a check by DNI never talks about the camera.
  */
 export function buildResultView(event: GreetingEvent): KioskResultView {
-  const { kind, member } = event;
-  if (kind === 'not_recognized' || kind === 'not_found' || !member) return NOT_RECOGNIZED_VIEW;
+  const { kind, member, method } = event;
+  if (kind === 'not_recognized' || kind === 'not_found' || !member) return method === 'dni' ? DNI_NOT_FOUND_VIEW : NOT_RECOGNIZED_VIEW;
   const style = MEMBER_VIEWS[kind];
   return {
     tone: style.tone,
-    frameLabel: FOUND_FRAME,
+    frameLabel: method === 'dni' ? FOUND_FRAME_BY_DNI : FOUND_FRAME,
     icon: style.icon,
     label: style.label,
     title: style.title(member.firstName),

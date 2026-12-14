@@ -87,7 +87,7 @@ export interface AppDependencies {
   // Set when there is a database: without it GET /api/access/entries answers 503 entries_unavailable.
   accessEntries?: Pick<EntriesService, 'list'>;
   // Present: GET /api/access/display-events streams the public display's greetings. It needs no database.
-  greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment'>>;
+  greetings?: Pick<GreetingBus, 'subscribe'> & Partial<Pick<GreetingBus, 'subscribeEnrollment' | 'subscribeCheck' | 'publishCheck'>>;
   // Test hook: how often an idle display stream sends a heartbeat comment.
   displayHeartbeatMs?: number;
   faceService?: FaceService;

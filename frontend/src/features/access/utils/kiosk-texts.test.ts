@@ -91,6 +91,25 @@ describe('buildResultView', () => {
     }
   });
 
+  it('by DNI: a member keeps the same panel, but the frame names the member and not the face', () => {
+    const view = buildResultView(event({ method: 'dni', paidThrough: '2026-08' }));
+    expect(view).toMatchObject({ tone: 'green', frameLabel: 'SOCIO IDENTIFICADO', title: 'Pasá, Valentina', footer: 'ACCESO REGISTRADO · PUERTA PRINCIPAL' });
+    expect(JSON.stringify(view)).not.toMatch(/rostro|cámara|camara/i);
+  });
+
+  it('by DNI: an unknown DNI says nothing about the camera, shows no member and sends to the desk', () => {
+    const view = buildResultView({ at: 'x', tone: 'refused', kind: 'not_found', method: 'dni' });
+    expect(view).toMatchObject({
+      tone: 'dark',
+      frameLabel: 'DNI NO ENCONTRADO',
+      label: 'NO ENCONTRAMOS TUS DATOS',
+      title: 'Consultá en secretaría',
+      footer: 'SIEMPRE PODÉS PEDIR AYUDA EN SECRETARÍA',
+    });
+    expect(view.member).toBeUndefined();
+    expect(JSON.stringify(view)).not.toMatch(/rostro|cámara|camara|probá|reconoc/i);
+  });
+
   it('shows nothing about a member when the event names none, even for a member kind', () => {
     const view = buildResultView(event({ kind: 'up_to_date', member: undefined, paidThrough: '2026-08' }));
     expect(view.tone).toBe('dark');
@@ -117,6 +136,10 @@ describe('KIOSK_TEXT', () => {
   it('keeps the idle, identifying and error wording in one place', () => {
     expect(KIOSK_TEXT.idle.title).toBe('Bienvenido al club');
     expect(KIOSK_TEXT.idle.help).toBe('Mirá a la cámara para ingresar. No hace falta el carnet ni el DNI.');
+    expect(KIOSK_TEXT.idle.fallbackLead + KIOSK_TEXT.idle.fallbackStrong + KIOSK_TEXT.idle.fallbackRest).toBe(
+      '¿Preferís no usar la cámara o no funciona? Decile tu DNI al personal de secretaría: te buscan y registran tu ingreso.',
+    );
+    expect(KIOSK_TEXT.checking.title).toBe('Controlando tu DNI…');
     expect(KIOSK_TEXT.identifying.title).toBe('Quedate quieto un segundo…');
     expect(KIOSK_TEXT.unavailable).toBe('Reconocimiento no disponible: pedí ayuda en secretaría');
     expect(KIOSK_TEXT.sessionExpired).toBe('Sesión vencida: iniciá sesión en esta PC');

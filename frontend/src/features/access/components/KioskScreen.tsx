@@ -4,7 +4,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '../utils/fit-scale';
 import { KIOSK_TEXT, type KioskResultView } from '../utils/kiosk-texts';
 import type { PaneRect } from '../utils/pane-geometry';
 
-export type KioskPhase = 'idle' | 'identifying' | 'result' | 'unavailable' | 'expired' | 'enrolling';
+export type KioskPhase = 'idle' | 'identifying' | 'checking' | 'result' | 'unavailable' | 'expired' | 'enrolling';
 
 export interface KioskScreenProps {
   phase: KioskPhase;
@@ -36,7 +36,7 @@ type Tone = 'idle' | 'scanning' | 'green' | 'amber' | 'red' | 'gray' | 'dark';
 
 function toneOf(phase: KioskPhase, result: KioskResultView | undefined): Tone {
   if (phase === 'result' && result) return result.tone;
-  if (phase === 'identifying' || phase === 'enrolling') return 'scanning';
+  if (phase === 'identifying' || phase === 'checking' || phase === 'enrolling') return 'scanning';
   if (phase === 'unavailable' || phase === 'expired') return 'gray';
   return 'idle';
 }
@@ -45,6 +45,7 @@ function frameLabelOf(phase: KioskPhase, result: KioskResultView | undefined): s
   if (phase === 'enrolling') return KIOSK_TEXT.enrolling.frameLabel;
   if (phase === 'result' && result) return result.frameLabel;
   if (phase === 'identifying') return KIOSK_TEXT.identifying.frameLabel;
+  if (phase === 'checking') return KIOSK_TEXT.checking.frameLabel;
   if (phase === 'unavailable' || phase === 'expired') return KIOSK_TEXT.outOfService.frameLabel;
   return KIOSK_TEXT.idle.frameLabel;
 }
@@ -122,6 +123,17 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
                 </div>
               </div>
             ) : null}
+            {phase === 'checking' ? (
+              <div className="kiosk-caption__progress">
+                <div className="kiosk-mono kiosk-caption__row">
+                  <span>{KIOSK_TEXT.checking.comparing}</span>
+                  <span>{KIOSK_TEXT.checking.notShown}</span>
+                </div>
+                <div className="kiosk-bar">
+                  <div className="kiosk-bar__fill" />
+                </div>
+              </div>
+            ) : null}
             {phase === 'enrolling' ? (
               <div className="kiosk-mono kiosk-caption__row">
                 <span>{KIOSK_TEXT.enrolling.label}</span>
@@ -145,7 +157,7 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
               <img className="kiosk-crest" src="/brand/logo-cai.png" alt="Escudo del Club Atlético Independiente" />
               <h1 className="kiosk-title kiosk-title--welcome">{KIOSK_TEXT.idle.title}</h1>
               <p className="kiosk-help">{KIOSK_TEXT.idle.help}</p>
-              <p className="kiosk-note">
+              <p className="kiosk-note kiosk-note--alternative" data-testid="kiosk-dni-alternative">
                 {KIOSK_TEXT.idle.fallbackLead}
                 <strong>{KIOSK_TEXT.idle.fallbackStrong}</strong>
                 {KIOSK_TEXT.idle.fallbackRest}
@@ -177,6 +189,14 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
               <div className="kiosk-mono kiosk-eyebrow">{KIOSK_TEXT.identifying.label}</div>
               <h1 className="kiosk-title kiosk-title--identifying">{KIOSK_TEXT.identifying.title}</h1>
               <p className="kiosk-body">{KIOSK_TEXT.identifying.body}</p>
+            </div>
+          ) : null}
+
+          {phase === 'checking' ? (
+            <div className="kiosk-view kiosk-view--identifying" key="checking" data-testid="kiosk-checking">
+              <div className="kiosk-mono kiosk-eyebrow">{KIOSK_TEXT.checking.label}</div>
+              <h1 className="kiosk-title kiosk-title--identifying">{KIOSK_TEXT.checking.title}</h1>
+              <p className="kiosk-body">{KIOSK_TEXT.checking.body}</p>
             </div>
           ) : null}
 

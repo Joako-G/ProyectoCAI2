@@ -601,6 +601,14 @@
   color: #fff;
 }
 
+/* The way in for someone who does not want the camera: bigger and marked, so it is read from a distance. */
+.kiosk-note--alternative {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--kiosk-text-strong);
+  border-left: 4px solid var(--kiosk-scan-blue);
+}
+
 .kiosk-eyebrow {
   font-size: 11px;
   letter-spacing: 1.1px;

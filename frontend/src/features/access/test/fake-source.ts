@@ -36,6 +36,10 @@ export class FakeSource {
     act(() => (this.handlers.get('enrollment') ?? []).forEach((handler) => handler({ data: raw ?? JSON.stringify(event) } as MessageEvent<string>)));
   }
 
+  dniCheck(type: 'start' | 'end', raw?: string) {
+    act(() => (this.handlers.get('dni-check') ?? []).forEach((handler) => handler({ data: raw ?? JSON.stringify({ type }) } as MessageEvent<string>)));
+  }
+
   fail(closed: boolean) {
     this.readyState = closed ? 2 : 0;
     act(() => this.onerror?.());
