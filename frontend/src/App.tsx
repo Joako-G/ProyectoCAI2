@@ -1,4 +1,5 @@
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { Toaster } from 'sonner';
 import './app.css';
 import { LoginScreen } from './features/auth/components/LoginScreen';
 import { useSession } from './features/auth/hooks/useSession';
@@ -99,7 +100,9 @@ export function App() {
     ? DISPLAY_PATH
     : SECTIONS.find(({ id, path }) => path === requested && allowed.includes(id))?.path ?? home;
 
-  return <Routes>
+  return <>
+    <Toaster theme="light" position="bottom-right" />
+    <Routes>
     <Route path={DISPLAY_PATH} element={allowed.includes('access') ? <EntranceDisplay /> : <main><Forbidden homePath={home} /></main>} />
     <Route element={<ShellLayout user={user} onLogout={() => void handleLogout()} />}>
       {SECTIONS.map(({ id, path }) => (
@@ -109,5 +112,6 @@ export function App() {
       <Route path="/login" element={landing ? <Navigate to={landing} replace /> : <NoSections />} />
       <Route path="*" element={<NotFound homePath={home} />} />
     </Route>
-  </Routes>;
+    </Routes>
+  </>;
 }
