@@ -25,31 +25,22 @@ function setup(overrides: Partial<KioskScreenProps> = {}) {
   return render(<KioskScreen {...props} />);
 }
 
-describe('KioskScreen idle DNI button', () => {
-  it('offers "Ingresar con DNI" as a real button next to the camera guidance', async () => {
-    const onOpenDniEntry = vi.fn();
-    setup({ phase: 'idle', onOpenDniEntry, dniEntry: undefined });
-    const button = screen.getByRole('button', { name: /Ingresar con DNI/ });
-    expect(button).toHaveClass('kiosk-button--dni');
-    await userEvent.click(button);
-    expect(onOpenDniEntry).toHaveBeenCalledTimes(1);
-    // The desk alternative stays, and there is still no text field.
-    expect(screen.getByTestId('kiosk-dni-alternative')).toBeInTheDocument();
+describe('KioskScreen idle keypad', () => {
+  it('shows the keypad on the waiting screen, so touching a number is all it takes', async () => {
+    const view = entry();
+    setup({ phase: 'idle', dniEntry: view });
+    expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '7' }));
+    expect(view.onDigit).toHaveBeenCalledWith('7');
+    // Nothing to enable, nothing to cancel yet, and still no text field.
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
-  it('can be reached and used with the keyboard', async () => {
-    const onOpenDniEntry = vi.fn();
-    setup({ phase: 'idle', onOpenDniEntry, dniEntry: undefined });
-    await userEvent.tab();
-    expect(screen.getByRole('button', { name: /Ingresar con DNI/ })).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    expect(onOpenDniEntry).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows no button when the screen cannot open the entry', () => {
+  it('shows no keypad when the screen cannot take a DNI', () => {
     setup({ phase: 'idle', dniEntry: undefined });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('kiosk-dni-alternative')).toBeInTheDocument();
   });
 });
 

@@ -51,7 +51,10 @@ function show(holdMs = 5000) {
   return render(<EntranceDisplay createSource={createFakeSource} holdMs={holdMs} reconnectMs={20} streamGraceMs={5000} timing={TIMING} checkSession={async () => true} />);
 }
 
-const openEntry = async () => userEvent.click(screen.getByRole('button', { name: /Ingresar con DNI/ }));
+// The keypad is on the waiting screen already: nobody has to enable it, the first touched number starts the entry.
+const openEntry = async () => {
+  expect(screen.getByTestId('kiosk-dni-entry')).toBeInTheDocument();
+};
 const keypad = () => screen.queryByTestId('kiosk-dni-entry');
 const press = async (digits: string) => {
   for (const digit of digits) await userEvent.click(screen.getByRole('button', { name: digit }));
@@ -59,15 +62,18 @@ const press = async (digits: string) => {
 const dots = () => screen.getByRole('img', { name: /dígito/ });
 
 describe('masked DNI entry on the public screen', () => {
-  it('opens from the welcome, in the same screen, and Cancelar goes back to the welcome', async () => {
+  it('is on the waiting screen with no button to enable it, and the first touched number starts the entry', async () => {
     show();
-    await openEntry();
     expect(keypad()).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '3' }));
     expect(screen.getByRole('heading', { name: 'Escribí tu DNI' })).toBeInTheDocument();
+    expect(dots()).toHaveAttribute('data-count', '1');
     expect(window.location.pathname).toBe('/');
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(keypad()).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
+    expect(dots()).toHaveAttribute('data-count', '0');
   });
 
   it('shows only dots while typing with the keypad, and never the digits anywhere', async () => {
@@ -86,8 +92,8 @@ describe('masked DNI entry on the public screen', () => {
 
   it('types with the physical keyboard too: digits, Backspace, Enter', async () => {
     show();
-    await openEntry();
-    await userEvent.keyboard('30111222');
+    await press('3');
+    await userEvent.keyboard('0111222');
     expect(dots()).toHaveAttribute('data-count', '8');
     await userEvent.keyboard('{Backspace}{Backspace}');
     expect(dots()).toHaveAttribute('data-count', '6');
@@ -101,10 +107,9 @@ describe('masked DNI entry on the public screen', () => {
 
   it('Escape leaves the keypad and drops the number', async () => {
     show();
-    await openEntry();
-    await userEvent.keyboard('3011{Escape}');
-    expect(keypad()).not.toBeInTheDocument();
-    await openEntry();
+    await press('3');
+    await userEvent.keyboard('011{Escape}');
+    expect(screen.getByRole('heading', { name: 'Bienvenido al club' })).toBeInTheDocument();
     expect(dots()).toHaveAttribute('data-count', '0');
   });
 
@@ -190,8 +195,8 @@ describe('masked DNI entry on the public screen', () => {
       await press(DNI);
       await userEvent.click(screen.getByRole('button', { name: 'Ingresar' }));
       FakeSource.latest().greet({ tone: 'refused', kind: 'not_found', method: 'dni' });
-      // The result stays a moment, then the welcome (and its button) is back.
-      await screen.findByRole('button', { name: /Ingresar con DNI/ });
+      // The result stays a moment, then the waiting screen (with its keypad) is back.
+      await screen.findByRole('heading', { name: 'Bienvenido al club' });
     }
     expect(checkCalls()).toHaveLength(5);
     await openEntry();
@@ -214,7 +219,7 @@ describe('masked DNI entry on the public screen', () => {
   it('is not taken over by the face recognition: nobody is recognized while the keypad is open', async () => {
     tools.current.detector.look.mockResolvedValue(GOOD_FACTS);
     show();
-    await openEntry();
+    await press('3');
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(recognizeCalls()).toHaveLength(0);
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));

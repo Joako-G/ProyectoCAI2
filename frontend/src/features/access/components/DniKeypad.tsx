@@ -21,10 +21,11 @@ const DIGITS_1_TO_9 = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
  * The on-screen numeric keypad of the masked DNI entry. The value is drawn only as dots: it is not in the text, the
  * labels or any live region, and this view is rendered outside the panel's `status` region.
  */
-export function DniKeypad({ count, canSubmit, locked, error, onDigit, onBackspace, onClear, onSubmit, onCancel }: KioskDniEntryView) {
+export function DniKeypad({ count, canSubmit, locked, error, resting, onDigit, onBackspace, onClear, onSubmit, onCancel }: KioskDniEntryView & { resting?: boolean }) {
   const text = KIOSK_TEXT.dniEntry;
   const key = (digit: string) => (
-    <button key={digit} type="button" className="kiosk-key" disabled={locked} onClick={() => onDigit(digit)}>
+    // The key does not keep focus: otherwise a physical Enter right after a touch would press the same number again.
+    <button key={digit} type="button" className="kiosk-key" disabled={locked} onMouseDown={(event) => event.preventDefault()} onClick={() => onDigit(digit)}>
       {digit}
     </button>
   );
@@ -32,7 +33,7 @@ export function DniKeypad({ count, canSubmit, locked, error, onDigit, onBackspac
   return (
     <div className="kiosk-view kiosk-view--dni" key="dni-entry" data-testid="kiosk-dni-entry">
       <div className="kiosk-mono kiosk-eyebrow">{text.label}</div>
-      <h1 className="kiosk-title kiosk-title--result">{text.title}</h1>
+      <h1 className="kiosk-title kiosk-title--result">{resting ? KIOSK_TEXT.idle.title : text.title}</h1>
       <div className="kiosk-dni__dots" role="img" aria-label={text.digits(count)} data-count={count}>
         {Array.from({ length: MAX_DNI_DIGITS }, (_, index) => (
           <span key={index} className={index < count ? 'kiosk-dni__dot kiosk-dni__dot--filled' : 'kiosk-dni__dot'} />
@@ -48,7 +49,7 @@ export function DniKeypad({ count, canSubmit, locked, error, onDigit, onBackspac
             {error}
           </p>
         ) : (
-          <p className="kiosk-body">{text.body}</p>
+          <p className="kiosk-body">{resting ? text.restingBody : text.body}</p>
         )}
       </div>
       <div className="kiosk-keypad" role="group" aria-label={text.keypad}>
@@ -62,9 +63,11 @@ export function DniKeypad({ count, canSubmit, locked, error, onDigit, onBackspac
         </button>
       </div>
       <div className="kiosk-dni__actions">
-        <button type="button" className="kiosk-button kiosk-button--ghost" onClick={onCancel}>
-          {text.cancel}
-        </button>
+        {resting && count === 0 ? null : (
+          <button type="button" className="kiosk-button kiosk-button--ghost" onClick={onCancel}>
+            {text.cancel}
+          </button>
+        )}
         <button type="button" className="kiosk-button kiosk-button--primary" disabled={!canSubmit} onClick={onSubmit}>
           {text.submit}
         </button>

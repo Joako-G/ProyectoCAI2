@@ -34,8 +34,7 @@ export const KIOSK_TEXT = {
   },
   // The member types their own DNI on this screen: the digits are only ever shown as dots.
   dniEntry: {
-    open: 'Ingresar con DNI',
-    openNote: 'Los números no se ven en pantalla',
+    restingBody: 'Mirá a la cámara o tocá un número para escribir tu DNI. No se muestra en pantalla, solo puntos.',
     label: 'INGRESO POR DNI',
     frameLabel: 'INGRESO POR DNI',
     title: 'Escribí tu DNI',

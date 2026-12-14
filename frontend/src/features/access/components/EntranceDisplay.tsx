@@ -212,13 +212,16 @@ export function EntranceDisplay({
       connected={connected || expired}
       scale={scale}
       signInHref={SIGN_IN_HREF}
-      onOpenDniEntry={dniEntry.start}
       dniEntry={{
         count: dniEntry.count,
         canSubmit: dniEntry.canSubmit,
         locked: dniEntry.locked,
         error: dniEntry.error,
-        onDigit: dniEntry.press,
+        // The first touch opens the entry (and pauses recognition); the refs make the digit count right away.
+        onDigit: (digit) => {
+          dniEntry.start();
+          dniEntry.press(digit);
+        },
         onBackspace: dniEntry.backspace,
         onClear: dniEntry.clear,
         onSubmit: dniEntry.submit,

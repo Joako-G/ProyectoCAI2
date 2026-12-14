@@ -33,8 +33,6 @@ export interface KioskScreenProps {
   signInHref?: string;
   /** The masked DNI entry; required when the phase is `dni-entry`. */
   dniEntry?: KioskDniEntryView;
-  /** Opens the masked DNI entry; the welcome shows its button only when this is given. */
-  onOpenDniEntry?: () => void;
 }
 
 type Tone = 'idle' | 'scanning' | 'green' | 'amber' | 'red' | 'gray' | 'dark';
@@ -63,8 +61,10 @@ const comparingText = (enrolled: number | undefined) =>
  * The client screen, drawn at the reference size of the approved design (1180 x 700) and scaled to the window.
  * Purely presentational: the container decides the phase and brings the data.
  */
-export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint, frame, enrolled, camera, videoRef, connected, scale, signInHref, dniEntry, onOpenDniEntry }: KioskScreenProps) {
+export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint, frame, enrolled, camera, videoRef, connected, scale, signInHref, dniEntry }: KioskScreenProps) {
   const showResult = phase === 'result' && result;
+  // The keypad is already on the waiting screen: touching any number starts the entry, nobody has to enable it.
+  const showKeypad = (phase === 'idle' || phase === 'dni-entry') && Boolean(dniEntry);
   const cameraOn = camera.phase === 'starting' || camera.phase === 'ready';
 
   return (
@@ -159,18 +159,12 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
         </section>
 
         {/* The masked entry is not a live region: nothing typed can be announced. */}
-        <section className="kiosk-panel" {...(phase === 'dni-entry' ? {} : { role: 'status', 'aria-live': 'polite' as const })}>
-          {phase === 'idle' ? (
+        <section className="kiosk-panel" {...(showKeypad ? {} : { role: 'status', 'aria-live': 'polite' as const })}>
+          {phase === 'idle' && !dniEntry ? (
             <div className="kiosk-view kiosk-view--idle" key="idle">
               <img className="kiosk-crest" src="/brand/logo-cai.png" alt="Escudo del Club Atlético Independiente" />
               <h1 className="kiosk-title kiosk-title--welcome">{KIOSK_TEXT.idle.title}</h1>
               <p className="kiosk-help">{KIOSK_TEXT.idle.help}</p>
-              {onOpenDniEntry ? (
-                <button type="button" className="kiosk-button kiosk-button--dni" onClick={onOpenDniEntry}>
-                  <span className="kiosk-button__title">{KIOSK_TEXT.dniEntry.open}</span>
-                  <span className="kiosk-button__note">{KIOSK_TEXT.dniEntry.openNote}</span>
-                </button>
-              ) : null}
               <p className="kiosk-note kiosk-note--alternative" data-testid="kiosk-dni-alternative">
                 {KIOSK_TEXT.idle.fallbackLead}
                 <strong>{KIOSK_TEXT.idle.fallbackStrong}</strong>
@@ -179,7 +173,7 @@ export function KioskScreen({ phase, enrollment, result, resultTime, clock, hint
             </div>
           ) : null}
 
-          {phase === 'dni-entry' && dniEntry ? <DniKeypad {...dniEntry} /> : null}
+          {showKeypad && dniEntry ? <DniKeypad {...dniEntry} resting={phase === 'idle'} /> : null}
 
           {phase === 'enrolling' && enrollment ? (
             <div className="kiosk-view kiosk-view--enrolling" key="enrolling" data-guide={enrollment.guideStatus} data-enrollment={enrollment.status}>
