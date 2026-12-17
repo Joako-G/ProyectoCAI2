@@ -25,7 +25,7 @@ export function createMembersImporter(filePath: string): StoreImporter {
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
              ON CONFLICT (id) DO NOTHING`,
             [
-              member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate, member.category, member.memberSince,
+              member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, member.category, member.memberSince,
               member.whatsapp, member.disciplineIds, member.email ?? null, member.guardian ? JSON.stringify(member.guardian) : null, member.status,
               member.deactivation ? JSON.stringify(member.deactivation) : null, member.disciplinesChangedOn ?? null, member.createdAt, member.updatedAt,
               ...consentColumns(member.consent),

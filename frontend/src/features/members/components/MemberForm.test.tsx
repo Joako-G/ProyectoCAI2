@@ -32,7 +32,7 @@ async function fillAdult(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Nombre'), 'Lucía');
   await user.type(screen.getByLabelText('Apellido'), 'Ríos');
   await user.type(screen.getByLabelText('DNI'), '30123456');
-  await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
+  await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
   await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
   await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
@@ -42,10 +42,13 @@ describe('MemberForm', () => {
   it('renders the personal data fields with the member-since date defaulting to today', () => {
     renderForm();
 
-    for (const label of ['Nombre', 'Apellido', 'DNI', 'Fecha de nacimiento', 'Categoría', 'WhatsApp']) {
+    for (const label of ['Nombre', 'Apellido', 'DNI', 'Categoría', 'WhatsApp']) {
       expect(screen.getByLabelText(label)).toBeRequired();
     }
-    expect(screen.getByLabelText('Email (opcional)')).not.toBeRequired();
+    // The birth date is optional while the club loads members whose date nobody has.
+    for (const label of ['Fecha de nacimiento (opcional)', 'Email (opcional)']) {
+      expect(screen.getByLabelText(label)).not.toBeRequired();
+    }
     expect(screen.getByLabelText('Socio desde')).toHaveValue(TODAY);
     expect(screen.getByRole('button', { name: 'Crear socio' })).toBeEnabled();
   });
@@ -104,7 +107,7 @@ describe('MemberForm', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Mateo');
     await user.type(screen.getByLabelText('Apellido'), 'Quiroga');
     await user.type(screen.getByLabelText('DNI'), '57201998');
-    await user.type(screen.getByLabelText('Fecha de nacimiento'), '2015-04-01');
+    await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Infantil');
     await user.type(screen.getByLabelText('WhatsApp'), '(381) 612-8874');
     await user.type(screen.getByLabelText('Nombre del tutor'), 'Darío Quiroga');
@@ -138,7 +141,7 @@ describe('MemberForm', () => {
 
   it('shows the guardian fields only while the birth date makes the person a minor', async () => {
     const { user } = renderForm();
-    const birthDate = screen.getByLabelText('Fecha de nacimiento');
+    const birthDate = screen.getByLabelText('Fecha de nacimiento (opcional)');
     expect(screen.queryByLabelText('Nombre del tutor')).not.toBeInTheDocument();
 
     await user.type(birthDate, '2015-04-01');
@@ -168,7 +171,7 @@ describe('MemberForm', () => {
     ])('only enables the categories that fit a birth date of %s', async (birthDate, enabled) => {
       const { user } = renderForm();
 
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), birthDate);
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), birthDate);
 
       for (const name of ['Infantil', 'Cadete', 'Mayor', 'Vitalicia']) {
         expect(optionState(name).disabled).toBe(!enabled.includes(name));
@@ -177,11 +180,11 @@ describe('MemberForm', () => {
 
     it('resets a category that no longer fits and explains why', async () => {
       const { user } = renderForm();
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), '2015-04-01');
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
       await user.selectOptions(category(), 'Infantil');
 
-      await user.clear(screen.getByLabelText('Fecha de nacimiento'));
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
+      await user.clear(screen.getByLabelText('Fecha de nacimiento (opcional)'));
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
 
       expect(category()).toHaveValue('');
       expect(category()).toHaveAccessibleDescription('La categoría no corresponde a la edad.');
@@ -189,11 +192,11 @@ describe('MemberForm', () => {
 
     it('keeps a category that still fits when the birth date changes', async () => {
       const { user } = renderForm();
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), '1950-03-15');
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1950-03-15');
       await user.selectOptions(category(), 'Vitalicia');
 
-      await user.clear(screen.getByLabelText('Fecha de nacimiento'));
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), '1940-03-15');
+      await user.clear(screen.getByLabelText('Fecha de nacimiento (opcional)'));
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1940-03-15');
 
       expect(category()).toHaveValue('Vitalicia');
       expect(screen.queryByText('La categoría no corresponde a la edad.')).not.toBeInTheDocument();
@@ -202,9 +205,9 @@ describe('MemberForm', () => {
     it('shows an inline error and offers no category under the minimum age', async () => {
       const { user, onSubmit } = renderForm();
 
-      await user.type(screen.getByLabelText('Fecha de nacimiento'), '2025-10-05');
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2025-10-05');
 
-      expect(screen.getByLabelText('Fecha de nacimiento')).toHaveAccessibleDescription('El socio debe tener al menos 2 años.');
+      expect(screen.getByLabelText('Fecha de nacimiento (opcional)')).toHaveAccessibleDescription('El socio debe tener al menos 2 años.');
       for (const name of ['Infantil', 'Cadete', 'Mayor', 'Vitalicia']) expect(optionState(name).disabled).toBe(true);
       await user.click(screen.getByRole('button', { name: 'Crear socio' }));
       expect(onSubmit).not.toHaveBeenCalled();
@@ -226,7 +229,7 @@ describe('MemberForm', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Mateo');
     await user.type(screen.getByLabelText('Apellido'), 'Quiroga');
     await user.type(screen.getByLabelText('DNI'), '57201998');
-    await user.type(screen.getByLabelText('Fecha de nacimiento'), '2015-04-01');
+    await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Infantil');
     await user.type(screen.getByLabelText('WhatsApp'), '3816128874');
 

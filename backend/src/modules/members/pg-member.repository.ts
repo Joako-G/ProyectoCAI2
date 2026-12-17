@@ -10,7 +10,8 @@ interface MemberRow {
   firstName: string;
   lastName: string;
   dni: string;
-  birthDate: string;
+  // NULL when the member was loaded without it (migration 207).
+  birthDate: string | null;
   category: Member['category'];
   memberSince: string;
   whatsapp: string;
@@ -39,7 +40,7 @@ const COLUMNS = `id, member_number AS "memberNumber", first_name AS "firstName",
 // Optional fields that are absent are not part of the member, as they were not part of the JSON record.
 function toMember(row: MemberRow): Member {
   const {
-    email, guardian, deactivation, disciplinesChangedOn, consentForm, consentTextVersion, consentGivenOn, consentRecordedBy,
+    birthDate, email, guardian, deactivation, disciplinesChangedOn, consentForm, consentTextVersion, consentGivenOn, consentRecordedBy,
     consentRecordedAt, createdAt, updatedAt, ...required
   } = row;
   // The columns are all set or all empty (a CHECK of the table), so the form says whether there is a consent.
@@ -55,6 +56,7 @@ function toMember(row: MemberRow): Member {
         };
   return {
     ...required,
+    ...(birthDate !== null && { birthDate }),
     ...(email !== null && { email }),
     ...(guardian !== null && { guardian }),
     ...(deactivation !== null && { deactivation }),
@@ -91,7 +93,7 @@ async function upsert(client: Queryable, member: Member): Promise<void> {
        consent_given_on = EXCLUDED.consent_given_on, consent_recorded_by = EXCLUDED.consent_recorded_by,
        consent_recorded_at = EXCLUDED.consent_recorded_at`,
     [
-      member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate, member.category, member.memberSince,
+      member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, member.category, member.memberSince,
       member.whatsapp, member.disciplineIds, member.email ?? null, member.guardian ? JSON.stringify(member.guardian) : null, member.status,
       member.deactivation ? JSON.stringify(member.deactivation) : null, member.disciplinesChangedOn ?? null, member.createdAt, member.updatedAt,
       ...consentColumns(member.consent),

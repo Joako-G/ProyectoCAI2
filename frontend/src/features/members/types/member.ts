@@ -20,7 +20,8 @@ export interface MemberInput {
   firstName: string;
   lastName: string;
   dni: string;
-  birthDate: string;
+  /** Optional while the club loads members whose date nobody has; absent means unknown, never a placeholder. */
+  birthDate?: string;
   category: MemberCategory;
   memberSince: string;
   whatsapp: string;

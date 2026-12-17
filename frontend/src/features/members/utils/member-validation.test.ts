@@ -151,10 +151,7 @@ describe('validateMemberForm', () => {
     );
   });
 
-  it('rejects missing, impossible and future birth dates', () => {
-    expect(validateMemberForm(adultForm({ birthDate: '' }), TODAY).errors.birthDate).toBe(
-      'Ingresá una fecha de nacimiento válida.',
-    );
+  it('rejects impossible and future birth dates', () => {
     expect(validateMemberForm(adultForm({ birthDate: '2001-02-30' }), TODAY).errors.birthDate).toBe(
       'Ingresá una fecha de nacimiento válida.',
     );
@@ -164,6 +161,28 @@ describe('validateMemberForm', () => {
     expect(
       validateMemberForm(adultForm({ birthDate: '2024-10-05', category: 'Infantil', memberSince: TODAY }), TODAY).errors,
     ).toMatchObject({ 'guardian.name': expect.any(String) });
+  });
+
+  it('accepts a member whose birth date is unknown and leaves it out of the payload', () => {
+    const { errors, input } = validateMemberForm(adultForm({ birthDate: '' }), TODAY);
+
+    expect(errors).toEqual({});
+    expect(input).toBeDefined();
+    expect(input).not.toHaveProperty('birthDate');
+  });
+
+  it('keeps the chosen category and asks for no guardian while the birth date is unknown', () => {
+    // Without the date nobody can tell the age, so the category the secretary picked stands and the minor rules
+    // cannot apply: 'Infantil' with no guardian would both fail if a date said the member is a child.
+    const { errors } = validateMemberForm(adultForm({ birthDate: '', category: 'Infantil' }), TODAY);
+
+    expect(errors).toEqual({});
+  });
+
+  it('checks the category against the age again once the birth date is filled in', () => {
+    const { errors } = validateMemberForm(adultForm({ birthDate: '1990-03-15', category: 'Infantil' }), TODAY);
+
+    expect(errors.category).toBe('La categoría no corresponde a la edad.');
   });
 
   it('rejects a birth date under the minimum age and accepts the second birthday', () => {

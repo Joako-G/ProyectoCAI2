@@ -3,7 +3,7 @@ import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineNames } from '../../disciplines/utils/discipline-labels';
 import { describeConsent } from '../consent/consent-draft';
 import type { Member } from '../types/member';
-import { calculateAge, formatAge, formatIsoDate } from '../utils/member-format';
+import { formatCategoryAndAge, formatIsoDate } from '../utils/member-format';
 
 interface MemberDetailProps {
   member: Member;
@@ -86,7 +86,7 @@ export function MemberDetail({
             <p className="member-sheet__line">
               <span className="member-sheet__number">N° {member.memberNumber}</span>
               <span>
-                {member.category} · {formatAge(calculateAge(member.birthDate, today))}
+                {formatCategoryAndAge(member.category, member.birthDate, today)}
               </span>
             </p>
             <span className={`status-chip status-chip--${member.status}`}>{STATUS_LABEL[member.status]}</span>
@@ -111,7 +111,7 @@ export function MemberDetail({
 
         <dl className="member-facts">
           <Fact term="DNI" figure>{member.dni}</Fact>
-          <Fact term="Fecha de nacimiento" figure>{formatIsoDate(member.birthDate)}</Fact>
+          <Fact term="Fecha de nacimiento" figure>{member.birthDate ? formatIsoDate(member.birthDate) : MISSING}</Fact>
           <Fact term="Socio desde" figure>{formatIsoDate(member.memberSince)}</Fact>
           <Fact term="WhatsApp" figure>{member.whatsapp}</Fact>
           <Fact term="Email">{member.email ?? MISSING}</Fact>

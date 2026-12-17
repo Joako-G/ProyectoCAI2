@@ -104,7 +104,7 @@ async function fillCreateForm(user: ReturnType<typeof userEvent.setup>, { discip
   await user.type(await screen.findByLabelText('Nombre'), 'Valentina');
   await user.type(screen.getByLabelText('Apellido'), 'Ferreyra');
   await user.type(screen.getByLabelText('DNI'), '39884120');
-  await user.type(screen.getByLabelText('Fecha de nacimiento'), '1999-05-20');
+  await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1999-05-20');
   await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '3814903321');
   if (discipline) await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));

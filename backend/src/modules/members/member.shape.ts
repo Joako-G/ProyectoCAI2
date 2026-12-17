@@ -23,7 +23,8 @@ function isWellShaped(value: unknown): value is Member {
   if (!isRecord(value)) return false;
   const required = ['id', 'memberNumber', 'firstName', 'lastName', 'dni', 'whatsapp', 'createdAt', 'updatedAt'] as const;
   if (!required.every((field) => isText(value[field]) && value[field] !== '')) return false;
-  if (!isText(value.birthDate) || !DATE_PATTERN.test(value.birthDate)) return false;
+  // Absent means the birth date is unknown (migration 207); when it is there it must still be a real date.
+  if (value.birthDate !== undefined && !(isText(value.birthDate) && DATE_PATTERN.test(value.birthDate))) return false;
   if (!isText(value.memberSince) || !DATE_PATTERN.test(value.memberSince)) return false;
   if (!MEMBER_CATEGORIES.includes(value.category as never)) return false;
   if (value.status !== 'active' && value.status !== 'inactive') return false;

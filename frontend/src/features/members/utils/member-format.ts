@@ -48,3 +48,8 @@ export function formatIsoDate(value: string): string {
 export function formatAge(age: number): string {
   return `${age} ${age === 1 ? 'año' : 'años'}`;
 }
+
+/** "Mayor · 26 años", or the category alone while the birth date is unknown (a member loaded without it). */
+export function formatCategoryAndAge(category: string, birthDate: string | undefined, today: string): string {
+  return birthDate === undefined ? category : `${category} · ${formatAge(calculateAge(birthDate, today))}`;
+}

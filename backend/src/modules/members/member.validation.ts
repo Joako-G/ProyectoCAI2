@@ -64,15 +64,21 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   const categoryValid = MEMBER_CATEGORIES.includes(category);
   if (!categoryValid) errors.category = `Category must be one of: ${MEMBER_CATEGORIES.join(', ')}`;
 
+  // Optional while the club loads members whose date nobody has (migration 207). Left out, it is unknown: the minimum
+  // age, the category-to-age check and the guardian rule below are all skipped, so the category is the one the
+  // secretary chose. A date that is sent is checked exactly as before, and filling it in later restores every rule.
   const birthDate = text(input.birthDate) ?? '';
-  const birthDateValid = isRealDate(birthDate);
-  if (!birthDateValid) errors.birthDate = 'Birth date must be a valid date (YYYY-MM-DD)';
-  else if (birthDate > today) errors.birthDate = 'Birth date cannot be in the future';
-  else {
-    const age = ageOn(birthDate, today);
-    if (isBelowMinimumAge(age)) errors.birthDate = `Member must be at least ${MIN_MEMBER_AGE} years old`;
-    else if (categoryValid && !allowedCategoriesForAge(age).includes(category)) {
-      errors.category = `Category ${category} does not match the age of ${age} years`;
+  const birthDateGiven = birthDate !== '';
+  const birthDateValid = birthDateGiven && isRealDate(birthDate);
+  if (birthDateGiven && !birthDateValid) errors.birthDate = 'Birth date must be a valid date (YYYY-MM-DD)';
+  else if (birthDateValid) {
+    if (birthDate > today) errors.birthDate = 'Birth date cannot be in the future';
+    else {
+      const age = ageOn(birthDate, today);
+      if (isBelowMinimumAge(age)) errors.birthDate = `Member must be at least ${MIN_MEMBER_AGE} years old`;
+      else if (categoryValid && !allowedCategoriesForAge(age).includes(category)) {
+        errors.category = `Category ${category} does not match the age of ${age} years`;
+      }
     }
   }
 
@@ -94,7 +100,7 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
     firstName,
     lastName,
     dni: dni!,
-    birthDate,
+    ...(birthDateGiven && { birthDate }),
     category,
     memberSince,
     whatsapp: whatsapp!,

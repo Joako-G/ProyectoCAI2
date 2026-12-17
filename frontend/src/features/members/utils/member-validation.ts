@@ -87,7 +87,7 @@ export function memberToFormValues(member: Member): MemberFormValues {
     firstName: member.firstName,
     lastName: member.lastName,
     dni: member.dni,
-    birthDate: member.birthDate,
+    birthDate: member.birthDate ?? '',
     category: member.category,
     memberSince: member.memberSince,
     whatsapp: member.whatsapp,
@@ -117,14 +117,20 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
   const category = MEMBER_CATEGORIES.find((option) => option === values.category);
   if (!category) errors.category = 'Elegí una categoría.';
 
+  // Optional while the club loads members whose date nobody has: left empty it is unknown, so the minimum age, the
+  // category-to-age check and the guardian rule below are skipped and the chosen category stands. A date that is
+  // typed is checked exactly as before, and filling it in later restores every rule for that member.
   const birthDate = values.birthDate.trim();
-  const birthDateValid = isRealDate(birthDate);
-  if (!birthDateValid) errors.birthDate = 'Ingresá una fecha de nacimiento válida.';
-  else if (birthDate > today) errors.birthDate = 'La fecha de nacimiento no puede ser futura.';
-  else {
-    const age = calculateAge(birthDate, today);
-    if (isBelowMinimumAge(age)) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
-    else if (category && !allowedCategoriesForAge(age).includes(category)) errors.category = CATEGORY_MISMATCH_MESSAGE;
+  const birthDateGiven = birthDate !== '';
+  const birthDateValid = birthDateGiven && isRealDate(birthDate);
+  if (birthDateGiven && !birthDateValid) errors.birthDate = 'Ingresá una fecha de nacimiento válida.';
+  else if (birthDateValid) {
+    if (birthDate > today) errors.birthDate = 'La fecha de nacimiento no puede ser futura.';
+    else {
+      const age = calculateAge(birthDate, today);
+      if (isBelowMinimumAge(age)) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
+      else if (category && !allowedCategoriesForAge(age).includes(category)) errors.category = CATEGORY_MISMATCH_MESSAGE;
+    }
   }
 
   const memberSince = values.memberSince.trim();
@@ -160,7 +166,7 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
       firstName,
       lastName,
       dni: dni!,
-      birthDate,
+      ...(birthDateGiven && { birthDate }),
       category: category!,
       memberSince,
       whatsapp: whatsapp!,

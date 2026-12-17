@@ -17,7 +17,10 @@ export interface MemberInput {
   firstName: string;
   lastName: string;
   dni: string;
-  birthDate: string;
+  // Optional while the club loads members whose date nobody has (migration 207). Absent means unknown, never a
+  // placeholder: the age checks, the category check and the minor rules are skipped for such a member, and the
+  // category is then whatever the secretary chose. Completing it later re-enables all of them for that member.
+  birthDate?: string;
   category: MemberCategory;
   memberSince: string;
   whatsapp: string;

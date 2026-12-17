@@ -68,7 +68,7 @@ async function fillData(user: User) {
   await user.type(screen.getByLabelText('Nombre'), 'Lucía');
   await user.type(screen.getByLabelText('Apellido'), 'Ríos');
   await user.type(screen.getByLabelText('DNI'), '30123456');
-  await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
+  await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
   await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
   // The consent is part of the data step: a signed paper, dated today by default.
@@ -117,7 +117,7 @@ describe('EnrollmentScreen: steps', () => {
     await user.type(screen.getByLabelText('Nombre'), 'Lucía');
     await user.type(screen.getByLabelText('Apellido'), 'Ríos');
     await user.type(screen.getByLabelText('DNI'), '30123456');
-    await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-03-15');
+    await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
     await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
     await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
     await next(user);
@@ -181,7 +181,7 @@ describe('EnrollmentScreen: steps', () => {
     expect(await screen.findByLabelText('Nombre')).toHaveValue('Lucía');
     expect(screen.getByLabelText('Apellido')).toHaveValue('Ríos');
     expect(screen.getByLabelText('DNI')).toHaveValue('30123456');
-    expect(screen.getByLabelText('Fecha de nacimiento')).toHaveValue('1990-03-15');
+    expect(screen.getByLabelText('Fecha de nacimiento (opcional)')).toHaveValue('1990-03-15');
     expect(screen.getByLabelText('Categoría')).toHaveValue('Mayor');
     expect(screen.getByLabelText('WhatsApp')).toHaveValue('1155551234');
 

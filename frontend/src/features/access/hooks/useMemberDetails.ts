@@ -51,7 +51,14 @@ export function useMemberDetails(event: GreetingEvent | undefined, today: string
     void (async () => {
       const found = await findMember(member, signal);
       if (found) {
-        publish({ memberId: found.id, dni: found.dni, age: calculateAge(found.birthDate, today), category: found.category, memberSince: found.memberSince });
+        // A member loaded without a birth date has no age to show; the card already treats every detail as optional.
+        publish({
+          memberId: found.id,
+          dni: found.dni,
+          ...(found.birthDate !== undefined && { age: calculateAge(found.birthDate, today) }),
+          category: found.category,
+          memberSince: found.memberSince,
+        });
       }
       try {
         const last = lastPaymentDate(await fetchHistory(found?.id ?? member.id, signal));

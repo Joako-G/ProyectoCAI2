@@ -106,6 +106,45 @@ describe('create', () => {
     expect(errors).toHaveProperty('birthDate');
   });
 
+  describe('without a birth date (migration 207)', () => {
+    // Optional while the club loads members whose date nobody has. Absent means unknown, so every rule that needs the
+    // age is skipped for that member and nothing is stored in its place.
+    const undated = ({ birthDate: _unknown, ...rest }: typeof adultInput) => rest;
+
+    it('creates the member and stores no birth date at all', async () => {
+      const member = await ctx.service.create(undated(adultInput) as never, 'user-test');
+
+      expect(member).not.toHaveProperty('birthDate');
+      expect(member.status).toBe('active');
+    });
+
+    it('keeps the chosen category and asks for no guardian, because the age is unknown', async () => {
+      // 'Infantil' with no guardian is exactly what a known child's date would reject.
+      const member = await ctx.service.create({ ...undated(adultInput), category: 'Infantil' } as never, 'user-test');
+
+      expect(member.category).toBe('Infantil');
+      expect(member.guardian).toBeUndefined();
+    });
+
+    it('checks the category against the age again once the birth date is recorded', async () => {
+      const member = await ctx.service.create({ ...undated(adultInput), category: 'Infantil' } as never, 'user-test');
+      const input = { ...withoutConsent(undated(adultInput)), category: 'Infantil' as const, birthDate: '1990-03-15' };
+
+      const errors = await fieldErrors(ctx.service.update(member.id, input as never, 'user-test'));
+
+      expect(errors).toHaveProperty('category');
+    });
+
+    it('records the birth date when it is filled in with a category that fits', async () => {
+      const member = await ctx.service.create(undated(adultInput) as never, 'user-test');
+      const input = { ...withoutConsent(adultInput), birthDate: '1990-03-15' };
+
+      const updated = await ctx.service.update(member.id, input as never, 'user-test');
+
+      expect(updated.birthDate).toBe('1990-03-15');
+    });
+  });
+
   it('rejects a member-since date in the future or before the birth date', async () => {
     const future = await fieldErrors(ctx.service.create({ ...adultInput, memberSince: '2026-10-06' }, 'user-test'));
     const early = await fieldErrors(ctx.service.create({ ...adultInput, memberSince: '1989-01-01' }, 'user-test'));

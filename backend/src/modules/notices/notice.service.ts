@@ -31,7 +31,8 @@ export interface NoticeMember {
   lastName: string;
   whatsapp: string;
   status: 'active' | 'inactive';
-  birthDate: string;
+  // Absent when the member was loaded without it (migration 207); such a member is written to directly.
+  birthDate?: string;
   deactivation?: { date: string };
   email?: string;
   guardian?: { name: string; contact: string };
@@ -79,11 +80,13 @@ function dueSoonWindow(asOf: string, config: PricingConfig): { opensOn: string; 
 }
 
 // A minor is written to through the guardian; once of age the member is, even if a guardian is still stored.
+// A member loaded without a birth date (migration 207) cannot be known to be a minor, so the member is written to;
+// recording the date turns the guardian back on for the next notice.
 function resolveRecipient(
   member: NoticeMember,
   asOf: string,
 ): { recipient: NoticeRecipient; recipientName: string; contact: string; number: string | undefined } {
-  const guardian = isMinor(member.birthDate, asOf) ? member.guardian : undefined;
+  const guardian = member.birthDate !== undefined && isMinor(member.birthDate, asOf) ? member.guardian : undefined;
   const contact = guardian ? guardian.contact : member.whatsapp;
   return {
     recipient: guardian ? 'guardian' : 'member',

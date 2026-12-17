@@ -244,7 +244,7 @@ export function MemberForm({
           <Field name="dni" label="DNI" error={errors.dni}>
             {(props) => <input type="text" inputMode="numeric" autoComplete="off" maxLength={DNI_INPUT_MAX_LENGTH} {...props} {...text('dni')} />}
           </Field>
-          <Field name="birthDate" label="Fecha de nacimiento" error={birthDateError}>
+          <Field name="birthDate" label="Fecha de nacimiento (opcional)" required={false} error={birthDateError}>
             {(props) => <input type="date" max={today} {...props} {...text('birthDate')} />}
           </Field>
           <Field name="category" label="Categoría" error={errors.category}>
