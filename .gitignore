@@ -19,3 +19,6 @@ frontend/public/models/
 *.tsbuildinfo
 # Server log of the club installation (scripts/club/start.ps1)
 logs/
+
+# TLS certificate and its private key (mkcert). Never commit them.
+certs/

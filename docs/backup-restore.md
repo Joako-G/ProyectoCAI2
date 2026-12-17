@@ -14,7 +14,7 @@ Copies contain personal data. `database.dump` also holds the biometric face desc
 ## The database dump
 
 Because `DATABASE_URL` is required, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain.
-How the backend finds `pg_dump`, in this order (this PC has no `pg_dump` installed; the database runs in Docker):
+How the backend finds `pg_dump`, in this order. Which one applies depends on how the backend runs: started on the PC itself (the PC has no `pg_dump` of its own and the database runs in Docker, so the second one does the work), or in its own container with `docker compose --profile app up -d` (the container has no Docker client and no `docker-compose.yml`, so only the third one can work, and `backend/Dockerfile` installs `postgresql-client-17` for it; it has to match the major version of the server in `docker-compose.yml`, because `pg_dump` refuses a server newer than itself):
 
 1. `PG_DUMP_COMMAND`, if set: the command to run, as a JSON array (`["C:\\Program Files\\PostgreSQL\\17\\bin\\pg_dump.exe","-Fc","-w"]`) or plain text split on spaces (`pg_dump -Fc -w`). It is used alone, and the connection reaches it through `PGHOST`, `PGPORT`, `PGUSER`, `PGDATABASE` and `PGPASSWORD`. It must write a custom-format dump to standard output.
 2. `docker compose -f <project>/docker-compose.yml exec -T db pg_dump -U <user> -d <database> -Fc -w`, when the database in `DATABASE_URL` is on this computer (`localhost`, `127.0.0.1`) and `docker-compose.yml` is there. Docker Desktop must be running.

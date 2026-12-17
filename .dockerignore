@@ -1,0 +1,34 @@
+# Keeps the build context small and never copies local state or secrets into an image.
+
+node_modules
+**/node_modules
+dist
+**/dist
+*.tsbuildinfo
+
+.git
+.github
+
+# Local configuration, data and logs
+.env
+.env.*
+!.env.example
+!.env.*.example
+backend/backups
+backend/data/users.json
+logs
+*.log
+*.dump
+*.backup
+
+# Rebuilt inside the image by frontend/scripts/copy-face-models.mjs
+frontend/public/models
+
+# Not needed to build or run the services
+docs
+odd
+.atl
+.engram
+
+# TLS material: mounted at runtime, never baked into an image
+certs
