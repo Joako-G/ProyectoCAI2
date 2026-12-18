@@ -55,7 +55,7 @@ describe('register', () => {
     const tampered = [{ kind: 'socialFee', period: '2026-10', amount: 1 }] as unknown as ChargeConcept[];
     const payment = await service.register(MEMBER_ID, { concepts: tampered, method: 'cash' }, ACTOR);
     expect(payment.total).toBe(20_000);
-    expect(payment.lines).toEqual([{ kind: 'socialFee', period: '2026-10', amount: 20_000 }]);
+    expect(payment.lines).toEqual([{ prorated: false, kind: 'socialFee', period: '2026-10', amount: 20_000 }]);
   });
 
   it('keeps the stored amounts when a tariff changes later', async () => {
@@ -298,7 +298,8 @@ describe('server-owned enrollment date', () => {
     const charge = await service.preview(MEMBER_ID, [{ kind: 'enrollment' }, social('2026-10'), activity('2026-10')], {
       registration: {},
     });
-    // Registered on the 20th: the activity fee is prorated to half; the social fee never is.
+    // Registered on the 20th: the social fee and the activity fee are both prorated to half.
+    expect(charge.lines.find((line) => line.kind === 'socialFee')!.amount).toBe(10_000);
     expect(charge.lines.find((line) => line.kind === 'activityFee')!.amount).toBe(10_000);
   });
 });
@@ -311,7 +312,7 @@ describe('account without tariffs', () => {
       repository,
       members: { getById: async () => members[0]! },
       memberships: { list: async () => memberships },
-      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, activityPercent: 50 }, deregistrationThreshold: 2 }) },
+      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, feePercent: 50 }, deregistrationThreshold: 2 }) },
     });
     await expect(service.account(MEMBER_ID)).rejects.toBeInstanceOf(ConflictError);
   });

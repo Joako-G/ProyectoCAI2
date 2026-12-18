@@ -107,9 +107,9 @@ describe('re-registering after paying the old debt', () => {
   it('charges enrollment plus the re-registration month as a first-time member, prorated after the 15th', async () => {
     const { service } = await frozenAndPaid();
     const payment = await reRegister(service, '2026-11');
-    // 20,000 enrollment + 20,000 social + 10,000 activity (half after the 15th), the enrollment month never surcharged.
+    // 20,000 enrollment + 10,000 social + 10,000 activity (half a month after the 15th), the enrollment month never surcharged.
     expect(payment.lines.map((line) => line.kind)).toEqual(['enrollment', 'socialFee', 'activityFee']);
-    expect(payment.total).toBe(50_000);
+    expect(payment.total).toBe(40_000);
     expect(payment.registration).toBeDefined();
   });
 
@@ -126,7 +126,7 @@ describe('re-registering after paying the old debt', () => {
   it('previews the same charge it then registers', async () => {
     const { service } = await frozenAndPaid();
     const preview = await service.preview(MEMBER_ID, [enrollment, ...monthConcepts('2026-11')], { registration: {} });
-    expect(preview.total).toBe(50_000);
+    expect(preview.total).toBe(40_000);
   });
 
   it('closes the record on the registration date and leaves the member up to date', async () => {

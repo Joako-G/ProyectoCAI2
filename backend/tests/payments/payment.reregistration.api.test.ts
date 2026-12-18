@@ -68,7 +68,7 @@ describe('payments API: re-registration needs the old debt paid', () => {
     const concepts = [{ kind: 'enrollment' }, { kind: 'socialFee', period: '2026-11' }, { kind: 'activityFee', period: '2026-11', disciplineId: 'basket' }];
     const response = await send('POST', '/api/payments', { memberId: MEMBER_ID, concepts, registration: {}, method: 'cash', requestId: `request-${++sequence}-reregister` });
     expect(response.status).toBe(201);
-    expect((await response.json()).total).toBe(50_000);
+    expect((await response.json()).total).toBe(40_000);
     expect(await (await send('GET', `/api/payments/members/${MEMBER_ID}/account`)).json()).toMatchObject({ standing: 'up_to_date', enrollmentAvailable: false });
   });
 });

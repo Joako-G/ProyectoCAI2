@@ -74,9 +74,9 @@ describe('calculateCharge: first-time registration', () => {
   });
 
   it.each([
-    [['d1'], 50_000],
-    [['d1', 'd2'], 60_000],
-  ])('prorates activities for a new member enrolling after the 15th (%j totals %i)', (disciplines, expected) => {
+    [['d1'], 40_000],
+    [['d1', 'd2'], 50_000],
+  ])('halves every monthly fee for a new member enrolling after the 15th (%j totals %i)', (disciplines, expected) => {
     // Paying on the 16th would add a surcharge, so a zero-surcharge table isolates the proration.
     const result = charge({
       surchargeTiers: [{ fromDay: 1, amount: 0 }],
@@ -84,9 +84,12 @@ describe('calculateCharge: first-time registration', () => {
       paymentDate: day(16),
       concepts: [enrollment, social, ...disciplines.map((id) => activity(id))],
     });
+    // 20,000 enrollment (never reduced) + 10,000 social fee + 10,000 per activity.
     expect(result.total).toBe(expected);
-    const activityLines = result.lines.filter((line) => line.kind === 'activityFee');
-    expect(activityLines.every((line) => line.amount === 10_000 && line.prorated)).toBe(true);
+    const halved = result.lines.filter((line) => line.kind === 'socialFee' || line.kind === 'activityFee');
+    expect(halved).toHaveLength(disciplines.length + 1);
+    expect(halved.every((line) => line.amount === 10_000 && line.prorated)).toBe(true);
+    expect(result.lines.find((line) => line.kind === 'enrollment')).toMatchObject({ amount: 20_000 });
   });
 
   it('charges the full activity fee when enrolling on the cutoff day itself', () => {
@@ -97,6 +100,21 @@ describe('calculateCharge: first-time registration', () => {
     });
     // 20,000 + 20,000 + 20,000; no proration on the cutoff day and no surcharge in the enrollment month
     expect(result.total).toBe(60_000);
+  });
+
+  it('prorates the social fee of the enrollment month only', () => {
+    const result = charge({
+      surchargeTiers: [{ fromDay: 1, amount: 0 }],
+      registration: registration(day(16)),
+      paymentDate: day(16),
+      concepts: [enrollment, { kind: 'socialFee', period: '2026-09' }, social],
+    });
+    const socialFees = result.lines.filter((line) => line.kind === 'socialFee');
+    // September was owed before the member enrolled, so it is charged in full.
+    expect(socialFees.map((line) => [line.period, line.amount, line.prorated])).toEqual([
+      ['2026-09', 20_000, false],
+      [PERIOD, 10_000, true],
+    ]);
   });
 
   it('prorates only the period of the enrollment date', () => {
@@ -115,8 +133,8 @@ describe('calculateCharge: first-time registration', () => {
       paymentDate: day(18),
       concepts: [enrollment, social, activity('d1'), activity('d2')],
     });
-    // 20,000 + 20,000 + 10,000 + 10,000; a new member never had an earlier due date
-    expect(result.total).toBe(60_000);
+    // 20,000 enrollment + 10,000 social + 10,000 + 10,000; a new member never had an earlier due date
+    expect(result.total).toBe(50_000);
     expect(result.lines.some((line) => line.kind === 'activitySurcharge')).toBe(false);
   });
 
@@ -186,7 +204,7 @@ describe('calculateCharge: surcharges and tariffs', () => {
   it('emits the surcharge as its own line linked to the activity', () => {
     const result = charge({ paymentDate: day(13), concepts: [social, activity('d1')] });
     expect(result.lines).toEqual([
-      { kind: 'socialFee', period: PERIOD, amount: 20_000 },
+      { kind: 'socialFee', period: PERIOD, amount: 20_000, prorated: false },
       { kind: 'activityFee', period: PERIOD, disciplineId: 'd1', amount: 20_000, prorated: false },
       { kind: 'activitySurcharge', period: PERIOD, disciplineId: 'd1', amount: 3_000 },
     ]);

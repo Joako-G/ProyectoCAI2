@@ -56,11 +56,16 @@ export function lineLabel(line: ChargeLine, disciplines: readonly Discipline[]):
   if (line.kind === 'activitySurcharge') {
     return `Recargo por pago tardío de ${nameOf(line.disciplineId ?? '', disciplines)} ${formatPeriod(line.period)}`;
   }
-  if (line.kind === 'activityFee') {
-    const label = conceptLabel({ kind: 'activityFee', period: line.period, disciplineId: line.disciplineId ?? '' }, disciplines);
+  // Both monthly fees can be halved for a member who joined after the cutoff day, so both say so.
+  if (line.kind === 'activityFee' || line.kind === 'socialFee') {
+    const concept: ChargeConcept =
+      line.kind === 'activityFee'
+        ? { kind: 'activityFee', period: line.period, disciplineId: line.disciplineId ?? '' }
+        : { kind: 'socialFee', period: line.period };
+    const label = conceptLabel(concept, disciplines);
     return line.prorated ? `${label} (prorrateada)` : label;
   }
-  return conceptLabel(line.kind === 'socialFee' ? { kind: 'socialFee', period: line.period } : { kind: line.kind }, disciplines);
+  return conceptLabel({ kind: line.kind }, disciplines);
 }
 
 /** Spanish copy for a failed read (search, account, history). Backend messages are English and never shown. */

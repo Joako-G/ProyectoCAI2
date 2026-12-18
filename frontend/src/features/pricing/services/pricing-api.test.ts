@@ -55,7 +55,7 @@ describe('pricing api', () => {
 
   it('replaces the surcharge tiers and the proration rule with PUT', async () => {
     const tiers = [{ fromDay: 1, amount: 0 }];
-    const rule = { afterDay: 10, activityPercent: 40 };
+    const rule = { afterDay: 10, feePercent: 40 };
     const fetchMock = stubFetch(jsonResponse(tiers));
     await replaceSurchargeTiers(tiers);
     expect(fetchMock).toHaveBeenCalledWith('/api/pricing/surcharge-tiers', jsonInit('PUT', tiers));

@@ -34,16 +34,16 @@ describe('validateTiers', () => {
 
 describe('validateProration', () => {
   it('accepts a day and a whole percentage', () => {
-    expect(validateProration({ afterDay: '15', activityPercent: '50' })).toEqual({ errors: {}, rule: { afterDay: 15, activityPercent: 50 } });
-    expect(validateProration({ afterDay: '31', activityPercent: '0' }).rule).toEqual({ afterDay: 31, activityPercent: 0 });
+    expect(validateProration({ afterDay: '15', feePercent: '50' })).toEqual({ errors: {}, rule: { afterDay: 15, feePercent: 50 } });
+    expect(validateProration({ afterDay: '31', feePercent: '0' }).rule).toEqual({ afterDay: 31, feePercent: 0 });
   });
 
   it('reports each invalid field', () => {
-    expect(validateProration({ afterDay: '0', activityPercent: '101' }).errors).toEqual({
+    expect(validateProration({ afterDay: '0', feePercent: '101' }).errors).toEqual({
       afterDay: 'Ingrese un día entero entre 1 y 31.',
-      activityPercent: 'Ingrese un porcentaje entero entre 0 y 100.',
+      feePercent: 'Ingrese un porcentaje entero entre 0 y 100.',
     });
-    expect(validateProration({ afterDay: '', activityPercent: '5.5' }).rule).toBeUndefined();
+    expect(validateProration({ afterDay: '', feePercent: '5.5' }).rule).toBeUndefined();
   });
 });
 

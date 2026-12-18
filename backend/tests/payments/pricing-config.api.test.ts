@@ -44,7 +44,7 @@ const writes: Array<[string, string, unknown]> = [
   ['PUT', '/api/pricing/tariffs/2027-03', AMOUNTS_BODY],
   ['DELETE', '/api/pricing/tariffs/2027-03', undefined],
   ['PUT', '/api/pricing/surcharge-tiers', [{ fromDay: 1, amount: 0 }]],
-  ['PUT', '/api/pricing/proration-rule', { afterDay: 15, activityPercent: 50 }],
+  ['PUT', '/api/pricing/proration-rule', { afterDay: 15, feePercent: 50 }],
   ['PUT', '/api/pricing/deregistration-threshold', { months: 2 }],
 ];
 
@@ -142,7 +142,7 @@ describe('pricing API: behavior', () => {
     const tiersResponse = await send('PUT', '/api/pricing/surcharge-tiers', 'head_secretary', tiers);
     expect(tiersResponse.status).toBe(200);
     expect(await tiersResponse.json()).toEqual(tiers);
-    const rule = { afterDay: 18, activityPercent: 70 };
+    const rule = { afterDay: 18, feePercent: 70 };
     expect(await (await send('PUT', '/api/pricing/proration-rule', 'head_secretary', rule)).json()).toEqual(rule);
     const config = await (await send('GET', '/api/pricing', 'head_secretary')).json();
     expect(config.surchargeTiers).toEqual(tiers);

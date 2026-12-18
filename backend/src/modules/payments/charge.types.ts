@@ -39,7 +39,7 @@ export interface ChargeLine {
   /** Set on activity fee lines and on the surcharge line linked to that activity. */
   disciplineId?: string;
   amount: Money;
-  /** Set on activity fee lines only: true when the first-registration proration reduced the fee. */
+  /** Set on the monthly fee lines (social and activity): true when the first-registration proration reduced it. */
   prorated?: boolean;
 }
 

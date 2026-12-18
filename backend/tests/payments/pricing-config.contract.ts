@@ -39,7 +39,7 @@ export function pricingConfigContract(harness: PricingConfigContractHarness): vo
     });
 
     it('answers what was stored, through another repository instance', async () => {
-      const config = { ...DEFAULT_CONFIG, deregistrationThreshold: 4, prorationRule: { afterDay: 20, activityPercent: 60 } };
+      const config = { ...DEFAULT_CONFIG, deregistrationThreshold: 4, prorationRule: { afterDay: 20, feePercent: 60 } };
       await harness.seed(config);
       expect(await harness.repository().read()).toEqual(config);
     });
@@ -75,8 +75,8 @@ export function pricingConfigContract(harness: PricingConfigContractHarness): vo
 
     it('changes one field and keeps the others', async () => {
       await harness.seed({ ...DEFAULT_CONFIG, deregistrationThreshold: 5 });
-      await harness.repository().mutate((config) => ({ config: { ...config, prorationRule: { afterDay: 10, activityPercent: 70 } }, result: undefined }));
-      expect(await harness.stored()).toEqual({ ...DEFAULT_CONFIG, deregistrationThreshold: 5, prorationRule: { afterDay: 10, activityPercent: 70 } });
+      await harness.repository().mutate((config) => ({ config: { ...config, prorationRule: { afterDay: 10, feePercent: 70 } }, result: undefined }));
+      expect(await harness.stored()).toEqual({ ...DEFAULT_CONFIG, deregistrationThreshold: 5, prorationRule: { afterDay: 10, feePercent: 70 } });
     });
 
     it('applies every change when writes run concurrently, with none lost', async () => {
@@ -84,12 +84,12 @@ export function pricingConfigContract(harness: PricingConfigContractHarness): vo
       await Promise.all([
         ...periods.map((period) => harness.repository().mutate(addTariff(period))),
         harness.repository().mutate((config) => ({ config: { ...config, surchargeTiers: [{ fromDay: 1, amount: 0 }, { fromDay: 5, amount: 1_000 }] }, result: undefined })),
-        harness.repository().mutate((config) => ({ config: { ...config, prorationRule: { afterDay: 12, activityPercent: 40 } }, result: undefined })),
+        harness.repository().mutate((config) => ({ config: { ...config, prorationRule: { afterDay: 12, feePercent: 40 } }, result: undefined })),
       ]);
       const stored = await harness.stored();
       expect(stored?.tariffs).toHaveLength(periods.length + 1);
       expect(stored?.surchargeTiers).toHaveLength(2);
-      expect(stored?.prorationRule).toEqual({ afterDay: 12, activityPercent: 40 });
+      expect(stored?.prorationRule).toEqual({ afterDay: 12, feePercent: 40 });
       expect(await harness.repository().read()).toEqual(stored);
     });
   });

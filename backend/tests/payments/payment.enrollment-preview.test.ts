@@ -21,10 +21,12 @@ describe('enrollment preview (a member who does not exist yet)', () => {
     expect(await repository.list()).toEqual([]);
   });
 
-  it('halves each activity fee, never the social fee, when joining after the 15th', async () => {
+  it('halves the social fee and each activity fee, never the enrollment, when joining after the 15th', async () => {
     const { service } = await contexts.create({ now: day20 });
     const charge = await service.previewEnrollment(['basket']);
-    expect(charge.total).toBe(50_000);
+    // 20,000 enrollment + 10,000 social + 10,000 activity.
+    expect(charge.total).toBe(40_000);
+    expect(charge.lines.map((line) => line.amount)).toEqual([20_000, 10_000, 10_000]);
   });
 
   it('charges the same as the registration it announces, so the screen total is what gets collected', async () => {

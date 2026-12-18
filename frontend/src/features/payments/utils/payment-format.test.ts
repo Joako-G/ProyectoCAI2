@@ -22,6 +22,8 @@ describe('labels', () => {
   it('labels charge lines, flagging surcharges and prorated fees', () => {
     expect(lineLabel({ kind: 'activitySurcharge', period: '2026-09', disciplineId: 'disc-1', amount: 1 }, disciplines)).toBe('Recargo por pago tardío de Básquet 09/2026');
     expect(lineLabel({ kind: 'activityFee', period: '2026-10', disciplineId: 'disc-1', amount: 1, prorated: true }, disciplines)).toBe('Cuota de Básquet 10/2026 (prorrateada)');
+    expect(lineLabel({ kind: 'socialFee', period: '2026-10', amount: 1, prorated: true }, disciplines)).toBe('Cuota social 10/2026 (prorrateada)');
+    expect(lineLabel({ kind: 'socialFee', period: '2026-10', amount: 1, prorated: false }, disciplines)).toBe('Cuota social 10/2026');
     expect(lineLabel({ kind: 'enrollment', period: '2026-10', amount: 1 }, disciplines)).toBe('Inscripción');
     expect(lineLabel({ kind: 'carnetReplacement', period: '2026-10', amount: 1 }, disciplines)).toBe('Reposición de carnet');
   });
