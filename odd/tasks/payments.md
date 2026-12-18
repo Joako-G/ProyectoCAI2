@@ -9,7 +9,7 @@ Let the club secretariat register member payments end to end: look up a member b
 ## Rules in force (summary; `docs/team-handoff.md` is authoritative)
 - Enrollment `$20,000` once per member. Social fee `$20,000` once per member and month. Activity fee `$20,000` per discipline and month. Carnet: first free, replacement `$3,000`.
 - Late surcharge per activity by payment day: 1–10 `$0`, 11–15 `$3,000`, 16–20 `$5,000`, 21 onward `$7,000` (day 31 included). Surcharges do not accumulate across months.
-- New member after the 15th: enrollment and social fee in full, each activity at half. The social fee is never discounted. Cutoff day and percentage are configuration.
+- New member after the 15th: enrollment in full, the social fee and each activity at half ("media cuota", RN-05). Cutoff day and percentage are configuration. Corrected on 2026-12-18; see `odd/tasks/media-cuota-proration.md`.
 - Existing member adds an activity mid-month: full activity fee, no second social fee.
 - Overdue months are charged at the tariff in force for that month. More than 3 unpaid months means deregistered; re-registering is paid as a first-time member, enrollment included.
 - No partial payments and no credit. Payment methods: cash, debit, QR (transfer is mainly rentals). Payments are never deleted; an annulment needs a reason and is restricted to the Head of Secretariat.
@@ -148,7 +148,7 @@ Let the club secretariat register member payments end to end: look up a member b
   - RED: `vitest run tests/payments` failed with "Cannot find module '../../src/modules/payments/pricing.js'".
   - GREEN: 45 payments tests; backend 260/260 vitest and 17/17 node tests (parent re-run 260/260). `pnpm -r typecheck`, `pnpm -r build` and `git diff --check` pass.
   - Environment: `corepack pnpm` now fails the inner `pnpm run build` with `ERR_PNPM_BAD_PM_VERSION` (pinned 11.6.0, corepack provides 12.9.1). Checks run with `pnpm_config_pm_on_fail=ignore corepack pnpm --pm-on-fail=ignore ...`.
-  - Design choices: tiers are re-validated on every call; proration rounds half up to whole pesos; `activityPercent` is a whole number 0–100; `afterDay` is strict (enrolling on the 15th pays full); tariffs start on month boundaries (`YYYY-MM`).
+  - Design choices: tiers are re-validated on every call; proration rounds half up to whole pesos; `feePercent` (named `activityPercent` until 2026-12-18) is a whole number 0–100; `afterDay` is strict (enrolling on the 15th pays full); tariffs start on month boundaries (`YYYY-MM`).
   - About 371 authored lines.
   - Committed as `735fb70`. Gentle-AI review (consent granted, lineage `review-3f2b13461623542b`, base `48d9257`, committed only: handoff + plan + T1, 6 files, 470 lines, high risk, four lenses): approved and acknowledged; reviewed boundary is now `735fb70`. Non-blocking SUGGESTION findings (later work):
     - `R3-duplicate-tariff-effective-from`: `resolveTariff` keeps the first of two tariffs with the same `effectiveFrom`, so the price depends on input order. Reject duplicates with a `ValidationError` and a test (do it before T3, since tariffs become admin-editable).

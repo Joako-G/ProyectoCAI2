@@ -239,20 +239,20 @@ describe('PricingView', () => {
     await screen.findByRole('table', { name: 'Tarifas' });
 
     const proration = within(prorationRegion());
-    expect(prorationRegion()).toHaveTextContent('La cuota social nunca se descuenta.');
-    await user.clear(proration.getByLabelText('Porcentaje de la cuota por actividad'));
-    await user.type(proration.getByLabelText('Porcentaje de la cuota por actividad'), '120');
+    expect(prorationRegion()).toHaveTextContent('La inscripción nunca se descuenta.');
+    await user.clear(proration.getByLabelText('Porcentaje de la cuota'));
+    await user.type(proration.getByLabelText('Porcentaje de la cuota'), '120');
     await user.click(proration.getByRole('button', { name: 'Guardar prorrateo' }));
     expect(proration.getByText('Ingrese un porcentaje entero entre 0 y 100.')).toBeInTheDocument();
     expect(writesMade(fetchMock)).toHaveLength(0);
 
-    await user.clear(proration.getByLabelText('Porcentaje de la cuota por actividad'));
-    await user.type(proration.getByLabelText('Porcentaje de la cuota por actividad'), '60');
+    await user.clear(proration.getByLabelText('Porcentaje de la cuota'));
+    await user.type(proration.getByLabelText('Porcentaje de la cuota'), '60');
     await user.click(proration.getByRole('button', { name: 'Guardar prorrateo' }));
     expect(await proration.findByRole('status')).toHaveTextContent('Prorrateo guardado.');
     expect(fetchMock).toHaveBeenCalledWith('/api/pricing/proration-rule', expect.objectContaining({
       method: 'PUT',
-      body: JSON.stringify({ afterDay: 15, activityPercent: 60 }),
+      body: JSON.stringify({ afterDay: 15, feePercent: 60 }),
     }));
   });
 

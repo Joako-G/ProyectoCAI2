@@ -1,7 +1,7 @@
 import { ValidationError } from '../../shared/errors.js';
 import type { Charge, ChargeConcept, ChargeInput, ChargeLine, ClubDate } from './charge.types.js';
-import { nextPeriod, prorateActivityFee, resolveTariff, sameMonthlyFees, surchargeForDay } from './pricing.js';
-import type { Period } from './pricing.types.js';
+import { nextPeriod, prorateMonthlyFee, resolveTariff, sameMonthlyFees, surchargeForDay } from './pricing.js';
+import type { Money, Period } from './pricing.types.js';
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -80,6 +80,10 @@ function assertConcepts(concepts: readonly ChargeConcept[], paymentPeriod: Perio
  * Pricing: every line is priced at the tariff in force in the PAYMENT month, so an owed month is
  * charged its updated amount, not the tariff of the month it was owed (owner decision, 2026-11-26).
  *
+ * Proration: a new member enrolling after the configured cutoff day pays the configured percentage of the
+ * enrollment month's social fee AND of each of its activity fees ("media cuota", RN-05), because the month is
+ * already half gone. The enrollment fee is never reduced, and no other month is.
+ *
  * Surcharge: one line per activity, by the PAYMENT date's day, for any period (an overdue month adds
  * nothing for the missed month). A new member's enrollment month is never surcharged, because it had
  * no earlier due date (owner decision, 2026-10-25).
@@ -99,6 +103,15 @@ export function calculateCharge(input: ChargeInput): Charge {
   const paymentTariff = resolveTariff(input.tariffs, payment.period);
   const lines: ChargeLine[] = [];
 
+  /**
+   * The enrollment month of a new member is charged at the configured percentage of each monthly fee, the
+   * social fee included; every other month is charged in full, so an owed or advanced month is never reduced.
+   */
+  const prorate = (fee: Money, period: Period): Money =>
+    enrollment && enrollment.period === period
+      ? prorateMonthlyFee(fee, input.prorationRule, { isNewMember: true, enrollmentDay: enrollment.day })
+      : fee;
+
   for (const concept of input.concepts) {
     switch (concept.kind) {
       case 'enrollment':
@@ -107,21 +120,22 @@ export function calculateCharge(input: ChargeInput): Charge {
       case 'carnetReplacement':
         lines.push({ kind: 'carnetReplacement', period: payment.period, amount: paymentTariff.carnetReplacement });
         break;
-      case 'socialFee':
+      case 'socialFee': {
+        const fee = paymentTariff.socialFee;
+        const amount = prorate(fee, concept.period);
         lines.push({
           kind: 'socialFee',
           period: concept.period,
-          amount: paymentTariff.socialFee,
+          amount,
+          prorated: amount !== fee,
         });
         break;
+      }
       case 'activityFee': {
         const fee = paymentTariff.activityFee;
         // Only a new member's enrollment month is special: it may be prorated and is never surcharged.
         const enrollmentDay = enrollment?.period === concept.period ? enrollment.day : undefined;
-        const amount =
-          enrollmentDay === undefined
-            ? fee
-            : prorateActivityFee(fee, input.prorationRule, { isNewMember: true, enrollmentDay });
+        const amount = prorate(fee, concept.period);
         lines.push({
           kind: 'activityFee',
           period: concept.period,

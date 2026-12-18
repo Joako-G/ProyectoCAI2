@@ -46,5 +46,5 @@ export function parseDeregistrationThreshold(body: unknown): number {
 
 export function parseProrationRule(body: unknown): ProrationRule {
   const rule = asRecord(body, 'prorationRule');
-  return { afterDay: rule.afterDay as number, activityPercent: rule.activityPercent as number };
+  return { afterDay: rule.afterDay as number, feePercent: rule.feePercent as number };
 }

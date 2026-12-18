@@ -6,7 +6,7 @@ import {
   DEFAULT_TARIFF,
   assertMoney,
   assertSurchargeTiers,
-  prorateActivityFee,
+  prorateMonthlyFee,
   resolveTariff,
   surchargeForDay,
 } from '../../src/modules/payments/pricing.js';
@@ -75,7 +75,7 @@ describe('default configuration', () => {
       activityFee: 20_000,
       carnetReplacement: 3_000,
     });
-    expect(DEFAULT_PRORATION_RULE).toEqual({ afterDay: 15, activityPercent: 50 });
+    expect(DEFAULT_PRORATION_RULE).toEqual({ afterDay: 15, feePercent: 50 });
   });
 
   it('ships valid surcharge tiers', () => {
@@ -151,42 +151,42 @@ describe('assertSurchargeTiers', () => {
   });
 });
 
-describe('prorateActivityFee', () => {
+describe('prorateMonthlyFee', () => {
   const rule = DEFAULT_PRORATION_RULE;
 
-  it('halves the activity fee for a new member enrolling after the cutoff day', () => {
-    expect(prorateActivityFee(20_000, rule, { isNewMember: true, enrollmentDay: 16 })).toBe(10_000);
-    expect(prorateActivityFee(20_000, rule, { isNewMember: true, enrollmentDay: 31 })).toBe(10_000);
+  it('halves a monthly fee for a new member enrolling after the cutoff day', () => {
+    expect(prorateMonthlyFee(20_000, rule, { isNewMember: true, enrollmentDay: 16 })).toBe(10_000);
+    expect(prorateMonthlyFee(20_000, rule, { isNewMember: true, enrollmentDay: 31 })).toBe(10_000);
   });
 
   it('charges the full fee on the cutoff day itself', () => {
-    expect(prorateActivityFee(20_000, rule, { isNewMember: true, enrollmentDay: 15 })).toBe(20_000);
+    expect(prorateMonthlyFee(20_000, rule, { isNewMember: true, enrollmentDay: 15 })).toBe(20_000);
   });
 
   it('never prorates an existing member', () => {
-    expect(prorateActivityFee(20_000, rule, { isNewMember: false, enrollmentDay: 28 })).toBe(20_000);
+    expect(prorateMonthlyFee(20_000, rule, { isNewMember: false, enrollmentDay: 28 })).toBe(20_000);
   });
 
   it('honors a configured cutoff day and percentage', () => {
-    const custom = { afterDay: 10, activityPercent: 25 };
-    expect(prorateActivityFee(20_000, custom, { isNewMember: true, enrollmentDay: 11 })).toBe(5_000);
-    expect(prorateActivityFee(20_000, custom, { isNewMember: true, enrollmentDay: 10 })).toBe(20_000);
+    const custom = { afterDay: 10, feePercent: 25 };
+    expect(prorateMonthlyFee(20_000, custom, { isNewMember: true, enrollmentDay: 11 })).toBe(5_000);
+    expect(prorateMonthlyFee(20_000, custom, { isNewMember: true, enrollmentDay: 10 })).toBe(20_000);
   });
 
   it('rounds half up to whole pesos', () => {
     // 33% of 10,025 = 3,308.25 -> 3,308; 50% of 10,001 = 5,000.5 -> 5,001
-    expect(prorateActivityFee(10_025, { afterDay: 15, activityPercent: 33 }, { isNewMember: true, enrollmentDay: 20 })).toBe(3_308);
-    expect(prorateActivityFee(10_001, rule, { isNewMember: true, enrollmentDay: 20 })).toBe(5_001);
+    expect(prorateMonthlyFee(10_025, { afterDay: 15, feePercent: 33 }, { isNewMember: true, enrollmentDay: 20 })).toBe(3_308);
+    expect(prorateMonthlyFee(10_001, rule, { isNewMember: true, enrollmentDay: 20 })).toBe(5_001);
   });
 
   it('rejects an invalid fee, day or rule', () => {
-    expect(() => prorateActivityFee(-1, rule, { isNewMember: true, enrollmentDay: 20 })).toThrow(ValidationError);
-    expect(() => prorateActivityFee(20_000, rule, { isNewMember: true, enrollmentDay: 0 })).toThrow(ValidationError);
+    expect(() => prorateMonthlyFee(-1, rule, { isNewMember: true, enrollmentDay: 20 })).toThrow(ValidationError);
+    expect(() => prorateMonthlyFee(20_000, rule, { isNewMember: true, enrollmentDay: 0 })).toThrow(ValidationError);
     expect(() =>
-      prorateActivityFee(20_000, { afterDay: 15, activityPercent: 101 }, { isNewMember: true, enrollmentDay: 20 }),
+      prorateMonthlyFee(20_000, { afterDay: 15, feePercent: 101 }, { isNewMember: true, enrollmentDay: 20 }),
     ).toThrow(ValidationError);
     expect(() =>
-      prorateActivityFee(20_000, { afterDay: 0, activityPercent: 50 }, { isNewMember: true, enrollmentDay: 20 }),
+      prorateMonthlyFee(20_000, { afterDay: 0, feePercent: 50 }, { isNewMember: true, enrollmentDay: 20 }),
     ).toThrow(ValidationError);
   });
 });
@@ -220,15 +220,15 @@ describe('handoff totals composed from the pricing functions', () => {
     expect(tariff.enrollment + existingMemberTotal([5, 5])).toBe(80_000);
   });
 
-  it('charges a new member after the 15th half per activity but full social fee and enrollment', () => {
-    const half = (day: number) =>
-      prorateActivityFee(tariff.activityFee, DEFAULT_PRORATION_RULE, { isNewMember: true, enrollmentDay: day });
-    expect(tariff.enrollment + tariff.socialFee + half(16)).toBe(50_000);
-    expect(tariff.enrollment + tariff.socialFee + half(16) + half(16)).toBe(60_000);
+  it('charges a new member after the 15th half the monthly fee and the full enrollment', () => {
+    const half = (fee: number) =>
+      prorateMonthlyFee(fee, DEFAULT_PRORATION_RULE, { isNewMember: true, enrollmentDay: 16 });
+    expect(tariff.enrollment + half(tariff.socialFee) + half(tariff.activityFee)).toBe(40_000);
+    expect(tariff.enrollment + half(tariff.socialFee) + half(tariff.activityFee) * 2).toBe(50_000);
   });
 
   it('charges an existing member adding an activity only the full activity fee', () => {
-    const fee = prorateActivityFee(tariff.activityFee, DEFAULT_PRORATION_RULE, {
+    const fee = prorateMonthlyFee(tariff.activityFee, DEFAULT_PRORATION_RULE, {
       isNewMember: false,
       enrollmentDay: 20,
     });

@@ -37,7 +37,7 @@ export function describeReceiptLine(line: ChargeLine, disciplineName: (id: strin
     case 'enrollment':
       return 'Inscripción';
     case 'socialFee':
-      return `Cuota social ${monthLabel(line.period)}`;
+      return `Cuota social ${monthLabel(line.period)}${line.prorated ? ' (prorrateada)' : ''}`;
     case 'activityFee':
       return `Cuota de ${activity} ${monthLabel(line.period)}${line.prorated ? ' (prorrateada)' : ''}`;
     case 'activitySurcharge':

@@ -266,7 +266,7 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     expected: () => ({ action: 'update', entityType: 'surcharge_tiers', entityId: 'surcharge_tiers', changedFields: ['surchargeTiers'] }),
   }),
   'PUT /api/pricing/proration-rule': async (api) => ({
-    send: () => api.call('PUT', '/api/pricing/proration-rule', { afterDay: 20, activityPercent: 50 }),
+    send: () => api.call('PUT', '/api/pricing/proration-rule', { afterDay: 20, feePercent: 50 }),
     expected: () => ({ action: 'update', entityType: 'proration_rule', entityId: 'proration_rule', changedFields: ['afterDay'] }),
   }),
   'PUT /api/pricing/deregistration-threshold': async (api) => ({

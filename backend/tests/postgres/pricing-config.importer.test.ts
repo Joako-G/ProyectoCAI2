@@ -22,7 +22,7 @@ describe('pricing config importer', () => {
   const config = {
     tariffs: [DEFAULT_TARIFF, { ...DEFAULT_TARIFF, effectiveFrom: '2026-12', activityFee: 25_000 }],
     surchargeTiers: DEFAULT_SURCHARGE_TIERS,
-    prorationRule: { afterDay: 20, activityPercent: 60 },
+    prorationRule: { afterDay: 20, feePercent: 60 },
     deregistrationThreshold: 3,
   };
 

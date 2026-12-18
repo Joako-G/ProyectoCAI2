@@ -13,10 +13,10 @@ export interface SurchargeTier {
   amount: number;
 }
 
-/** A new member enrolling after `afterDay` pays `activityPercent` of each activity fee. */
+/** A new member enrolling after `afterDay` pays `feePercent` of each activity fee. */
 export interface ProrationRule {
   afterDay: number;
-  activityPercent: number;
+  feePercent: number;
 }
 
 /** Mirrors `GET /api/pricing`; tariffs arrive ordered by `effectiveFrom`. */

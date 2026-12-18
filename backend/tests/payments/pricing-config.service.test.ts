@@ -190,16 +190,16 @@ describe('pricing configuration: surcharge tiers and proration rule', () => {
 
   it('replaces the proration rule', async () => {
     const { service } = await setup();
-    const rule = { afterDay: 20, activityPercent: 60 };
+    const rule = { afterDay: 20, feePercent: 60 };
     expect(await service.replaceProrationRule(rule, 'user-test')).toEqual(rule);
     expect((await service.get()).prorationRule).toEqual(rule);
   });
 
   it.each([
-    { afterDay: 0, activityPercent: 50 },
-    { afterDay: 15, activityPercent: 101 },
-    { afterDay: 15, activityPercent: 50.5 },
-    { afterDay: 15, activityPercent: -1 },
+    { afterDay: 0, feePercent: 50 },
+    { afterDay: 15, feePercent: 101 },
+    { afterDay: 15, feePercent: 50.5 },
+    { afterDay: 15, feePercent: -1 },
   ])('rejects the proration rule %j', async (rule) => {
     const { service, hasStoredConfig } = await setup();
     await expect(service.replaceProrationRule(rule, 'user-test')).rejects.toBeInstanceOf(ValidationError);
@@ -210,7 +210,7 @@ describe('pricing configuration: surcharge tiers and proration rule', () => {
     const { service } = await setup();
     await service.addTariff(tariffFrom('2026-12'), 'user-test');
     await service.replaceSurchargeTiers([{ fromDay: 1, amount: 0 }], 'user-test');
-    await service.replaceProrationRule({ afterDay: 10, activityPercent: 70 }, 'user-test');
+    await service.replaceProrationRule({ afterDay: 10, feePercent: 70 }, 'user-test');
     expect((await service.get()).tariffs).toHaveLength(2);
   });
 });
@@ -276,11 +276,11 @@ describe('pricing configuration: concurrent writes', () => {
     await Promise.all([
       ...periods.map((period) => service.addTariff(tariffFrom(period), 'user-test')),
       service.replaceSurchargeTiers([{ fromDay: 1, amount: 0 }, { fromDay: 5, amount: 1_000 }], 'user-test'),
-      service.replaceProrationRule({ afterDay: 12, activityPercent: 40 }, 'user-test'),
+      service.replaceProrationRule({ afterDay: 12, feePercent: 40 }, 'user-test'),
     ]);
     const stored = await service.get();
     expect(stored.tariffs).toHaveLength(periods.length + 1);
     expect(stored.surchargeTiers).toHaveLength(2);
-    expect(stored.prorationRule).toEqual({ afterDay: 12, activityPercent: 40 });
+    expect(stored.prorationRule).toEqual({ afterDay: 12, feePercent: 40 });
   });
 });

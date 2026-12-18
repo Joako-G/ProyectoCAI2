@@ -12,11 +12,11 @@ interface ProrationSectionProps {
 }
 
 /** A day of the month has two digits and a percentage at most three. */
-const MAX_DIGITS: Record<keyof ProrationValues, number> = { afterDay: 2, activityPercent: 3 };
+const MAX_DIGITS: Record<keyof ProrationValues, number> = { afterDay: 2, feePercent: 3 };
 
-/** Proration of the activity fee for members who join late in the month; the social fee is never reduced. */
+/** Proration of the monthly fees for members who join late in the month; the enrollment fee is never reduced. */
 export function ProrationSection({ rule, canWrite, onSave }: ProrationSectionProps) {
-  const [values, setValues] = useState<ProrationValues>({ afterDay: String(rule.afterDay), activityPercent: String(rule.activityPercent) });
+  const [values, setValues] = useState<ProrationValues>({ afterDay: String(rule.afterDay), feePercent: String(rule.feePercent) });
   const [errors, setErrors] = useState<Partial<Record<keyof ProrationValues, string>>>({});
   const save = useSaveAction();
   const idPrefix = useId();
@@ -53,14 +53,14 @@ export function ProrationSection({ rule, canWrite, onSave }: ProrationSectionPro
     <section className="card pricing-section" aria-labelledby="pricing-proration-title">
       <h2 id="pricing-proration-title" className="pricing-section__title">Prorrateo para socios nuevos</h2>
       <p className="member-form__hint">
-        Un socio nuevo que ingresa después del día indicado paga solo ese porcentaje de cada cuota por actividad.
-        La cuota social nunca se descuenta.
+        Un socio nuevo que ingresa después del día indicado paga solo ese porcentaje de la cuota social y de cada
+        cuota por actividad, porque va medio mes. La inscripción nunca se descuenta.
       </p>
       {canWrite ? (
         <form className="member-form" noValidate onSubmit={handleSubmit}>
           <div className="member-form__grid">
             {field('afterDay', 'Día a partir del cual se prorratea')}
-            {field('activityPercent', 'Porcentaje de la cuota por actividad')}
+            {field('feePercent', 'Porcentaje de la cuota')}
           </div>
           <SaveFeedback error={save.error} notice={save.notice} />
           <div className="member-form__actions">
@@ -68,7 +68,7 @@ export function ProrationSection({ rule, canWrite, onSave }: ProrationSectionPro
           </div>
         </form>
       ) : (
-        <p>Después del día {rule.afterDay} se cobra el {rule.activityPercent} % de la cuota por actividad.</p>
+        <p>Después del día {rule.afterDay} se cobra el {rule.feePercent} % de la cuota social y de cada cuota por actividad.</p>
       )}
     </section>
   );

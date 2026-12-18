@@ -19,7 +19,7 @@ export const DEFAULT_SURCHARGE_TIERS: readonly SurchargeTier[] = [
   { fromDay: 21, amount: 7_000 },
 ];
 
-export const DEFAULT_PRORATION_RULE: ProrationRule = { afterDay: 15, activityPercent: 50 };
+export const DEFAULT_PRORATION_RULE: ProrationRule = { afterDay: 15, feePercent: 50 };
 
 export const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_DAY_OF_MONTH = 31;
@@ -146,19 +146,21 @@ export function assertDeregistrationThreshold(value: number): void {
 
 export function assertProrationRule(rule: ProrationRule): void {
   assertDay(rule.afterDay, 'afterDay');
-  if (!Number.isInteger(rule.activityPercent) || rule.activityPercent < 0 || rule.activityPercent > 100) {
-    fail('activityPercent', 'Must be a whole percentage between 0 and 100');
+  if (!Number.isInteger(rule.feePercent) || rule.feePercent < 0 || rule.feePercent > 100) {
+    fail('feePercent', 'Must be a whole percentage between 0 and 100');
   }
 }
 
 /**
- * Activity fee owed by a member. Only a NEW member enrolling after `rule.afterDay` pays a reduced
- * share, rounded half up to whole pesos. Enrollment and social fee are never passed through here.
+ * One monthly fee owed by a member: the social fee, or one activity fee. Only a NEW member enrolling after
+ * `rule.afterDay` pays a reduced share ("media cuota", RN-05), rounded half up to whole pesos, because the
+ * month is already half gone. The enrollment fee and the carnet replacement are never passed through here:
+ * they buy a membership and a card, not a month.
  */
-export function prorateActivityFee(activityFee: Money, rule: ProrationRule, context: ProrationContext): Money {
-  assertMoney(activityFee, 'activityFee');
+export function prorateMonthlyFee(fee: Money, rule: ProrationRule, context: ProrationContext): Money {
+  assertMoney(fee, 'fee');
   assertProrationRule(rule);
   assertDay(context.enrollmentDay, 'enrollmentDay');
-  if (!context.isNewMember || context.enrollmentDay <= rule.afterDay) return activityFee;
-  return Math.floor((activityFee * rule.activityPercent + 50) / 100);
+  if (!context.isNewMember || context.enrollmentDay <= rule.afterDay) return fee;
+  return Math.floor((fee * rule.feePercent + 50) / 100);
 }

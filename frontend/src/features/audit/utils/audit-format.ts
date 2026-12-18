@@ -112,7 +112,7 @@ const fieldLabels: Record<string, string> = {
   carnetReplacement: 'Reposición de carnet',
   surchargeTiers: 'Recargos',
   afterDay: 'Día de corte',
-  activityPercent: 'Porcentaje de actividad',
+  feePercent: 'Porcentaje de la cuota',
   contact: 'Contacto',
   taxId: 'CUIT o DNI',
   monthlyAmount: 'Importe mensual',

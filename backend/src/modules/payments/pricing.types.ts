@@ -19,10 +19,10 @@ export interface SurchargeTier {
   amount: Money;
 }
 
-/** A new member enrolling after `afterDay` pays `activityPercent` of each activity fee. */
+/** A new member enrolling after `afterDay` pays `feePercent` of the social fee and of each activity fee. */
 export interface ProrationRule {
   afterDay: number;
-  activityPercent: number;
+  feePercent: number;
 }
 
 export interface ProrationContext {

@@ -28,7 +28,7 @@ function payment(overrides: Partial<Payment> = {}): Payment {
     paymentDate: '2026-10-26',
     lines: [
       { kind: 'enrollment', period: '2026-10', amount: 10000 },
-      { kind: 'socialFee', period: '2026-10', amount: 20000 },
+      { kind: 'socialFee', period: '2026-10', amount: 10000, prorated: true },
       { kind: 'activityFee', period: '2026-10', disciplineId: 'basket', amount: 20000, prorated: true },
     ],
     total: 50000,
@@ -103,8 +103,9 @@ describe('welcomeNotice', () => {
     const text = url.searchParams.get('text')!;
     expect(text).toContain('Comprobante N.º 0008');
     expect(text).toContain('Inscripción');
-    expect(text).toContain('Cuota social octubre de 2026');
-    expect(text).toContain('Cuota de Básquet octubre de 2026');
+    // Both monthly fees were halved for a member who joined after the cutoff day, and the message says so.
+    expect(text).toContain('Cuota social octubre de 2026 (prorrateada)');
+    expect(text).toContain('Cuota de Básquet octubre de 2026 (prorrateada)');
     expect(text).toContain('$ 50.000');
   });
 

@@ -138,7 +138,7 @@ export function createPricingConfigService({ repository, audit, now = () => new 
 
     async replaceProrationRule(input: ProrationRule, actorId: string): Promise<ProrationRule> {
       assertProrationRule(input);
-      const prorationRule = { afterDay: input.afterDay, activityPercent: input.activityPercent };
+      const prorationRule = { afterDay: input.afterDay, feePercent: input.feePercent };
       let before!: ProrationRule;
       const replaced = await repository.mutate((config) => {
         before = config.prorationRule;

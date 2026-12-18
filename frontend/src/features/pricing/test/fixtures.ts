@@ -23,7 +23,7 @@ export function buildPricingConfig(overrides: Partial<PricingConfig> = {}): Pric
       { fromDay: 1, amount: 0 },
       { fromDay: 11, amount: 10000 },
     ],
-    prorationRule: { afterDay: 15, activityPercent: 50 },
+    prorationRule: { afterDay: 15, feePercent: 50 },
     deregistrationThreshold: 2,
     ...overrides,
   };

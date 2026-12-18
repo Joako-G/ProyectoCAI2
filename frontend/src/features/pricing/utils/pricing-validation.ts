@@ -48,21 +48,21 @@ export function validateTiers(rows: TierRow[]): { tiers?: SurchargeTier[]; error
 
 export interface ProrationValues {
   afterDay: string;
-  activityPercent: string;
+  feePercent: string;
 }
 
 export function validateProration(values: ProrationValues): { errors: Partial<Record<keyof ProrationValues, string>>; rule?: ProrationRule } {
   const afterDay = parseWhole(values.afterDay);
-  const activityPercent = parseWhole(values.activityPercent);
+  const feePercent = parseWhole(values.feePercent);
   const errors: Partial<Record<keyof ProrationValues, string>> = {};
   if (afterDay === undefined || afterDay < 1 || afterDay > MAX_DAY) {
     errors.afterDay = `Ingrese un día entero entre 1 y ${MAX_DAY}.`;
   }
-  if (activityPercent === undefined || activityPercent > 100) {
-    errors.activityPercent = 'Ingrese un porcentaje entero entre 0 y 100.';
+  if (feePercent === undefined || feePercent > 100) {
+    errors.feePercent = 'Ingrese un porcentaje entero entre 0 y 100.';
   }
-  if (afterDay === undefined || activityPercent === undefined || Object.keys(errors).length > 0) return { errors };
-  return { errors, rule: { afterDay, activityPercent } };
+  if (afterDay === undefined || feePercent === undefined || Object.keys(errors).length > 0) return { errors };
+  return { errors, rule: { afterDay, feePercent } };
 }
 
 export function validateDeregistrationThreshold(text: string): { months?: number; error?: string } {
