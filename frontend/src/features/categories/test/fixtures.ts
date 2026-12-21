@@ -13,3 +13,14 @@ export function buildCategory(overrides: Partial<Category> = {}): Category {
     ...overrides,
   };
 }
+
+/**
+ * The categories the club had hardcoded before they became rows, with their old ranges. Tests use them to prove
+ * the data-driven rule still answers exactly as the retired union did; the app never ships them.
+ */
+export const retiredClubCategories: Category[] = [
+  buildCategory({ id: 'cat-infantil', name: 'Infantil', minAge: 2, maxAge: 12, sortOrder: 0 }),
+  buildCategory({ id: 'cat-cadete', name: 'Cadete', minAge: 13, maxAge: 17, sortOrder: 1 }),
+  buildCategory({ id: 'cat-mayor', name: 'Mayor', minAge: 18, maxAge: undefined, sortOrder: 2 }),
+  buildCategory({ id: 'cat-vitalicia', name: 'Vitalicia', minAge: 65, maxAge: undefined, sortOrder: 3 }),
+];

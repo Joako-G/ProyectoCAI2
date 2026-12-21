@@ -1,6 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CategoryCatalog } from '../../categories/hooks/useCategoryCatalog';
+import { retiredClubCategories } from '../../categories/test/fixtures';
 import type { DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
@@ -14,6 +16,8 @@ afterEach(() => {
 });
 
 const TODAY = '2026-10-05';
+const categoryCatalog: CategoryCatalog = { state: { phase: 'ready', categories: retiredClubCategories }, retry: vi.fn() };
+
 const catalog: DisciplineCatalog = {
   state: { phase: 'ready', disciplines: [buildDiscipline(), buildDiscipline({ id: 'disc-2', name: 'Vóley' })] },
   retry: vi.fn(),
@@ -56,7 +60,7 @@ const callsTo = (fetchMock: ReturnType<typeof stubApi>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}` === key);
 
 function setup() {
-  const props = { today: TODAY, catalog, onSaved: vi.fn(), onCancel: vi.fn() };
+  const props = { today: TODAY, catalog, categoryCatalog, onSaved: vi.fn(), onCancel: vi.fn() };
   const user = userEvent.setup({ delay: null });
   render(<EnrollmentScreen {...props} />);
   return { user, ...props };
