@@ -1,4 +1,4 @@
-import { CONSENT_FORMS, MEMBER_CATEGORIES, type Member } from './member.types.js';
+import { CONSENT_FORMS, type Member } from './member.types.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -26,7 +26,9 @@ function isWellShaped(value: unknown): value is Member {
   // Absent means the birth date is unknown (migration 207); when it is there it must still be a real date.
   if (value.birthDate !== undefined && !(isText(value.birthDate) && DATE_PATTERN.test(value.birthDate))) return false;
   if (!isText(value.memberSince) || !DATE_PATTERN.test(value.memberSince)) return false;
-  if (!MEMBER_CATEGORIES.includes(value.category as never)) return false;
+  // Any name with something in it: the categories are rows now (migration 209) and a stored member may hold a retired
+  // one, so the name is not checked against a list. Blank, whitespace included, is a broken record.
+  if (typeof value.category !== 'string' || value.category.trim() === '') return false;
   if (value.status !== 'active' && value.status !== 'inactive') return false;
   // A member stored before disciplines existed has no list; it reads as unassigned.
   if (value.disciplineIds !== undefined && !(Array.isArray(value.disciplineIds) && value.disciplineIds.every(isText))) return false;

@@ -7,7 +7,7 @@ import { createMemberService } from '../../src/modules/members/member.service.js
 import type { MemberService } from '../../src/modules/members/member.service.js';
 import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
-import { adultInput, createMemberRepository, createTestContext, fakeDisciplineLookup, minorInput, paperConsent, storeMembers, TODAY, virtualConsent } from './helpers.js';
+import { fakeCategoryLookup, adultInput, createMemberRepository, createTestContext, fakeDisciplineLookup, minorInput, paperConsent, storeMembers, TODAY, virtualConsent } from './helpers.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -201,7 +201,7 @@ describe('recording the consent of an existing member', () => {
   it('audits the recording as an update of the consent field, without any personal data', async () => {
     const context = await memberWithoutConsent();
     const record = vi.fn(async () => undefined);
-    const service = createMemberService({ repository: context.repository, disciplineLookup: fakeDisciplineLookup(), audit: { record }, now: () => TODAY });
+    const service = createMemberService({ categoryLookup: fakeCategoryLookup(), repository: context.repository, disciplineLookup: fakeDisciplineLookup(), audit: { record }, now: () => TODAY });
 
     await service.recordConsent(context.id, { form: 'paper', givenOn: '2026-09-20' }, 'user-7');
 
@@ -211,7 +211,7 @@ describe('recording the consent of an existing member', () => {
   it('audits a refused recording as nothing', async () => {
     const context = await memberWithoutConsent();
     const record = vi.fn(async () => undefined);
-    const service = createMemberService({ repository: context.repository, disciplineLookup: fakeDisciplineLookup(), audit: { record }, now: () => TODAY });
+    const service = createMemberService({ categoryLookup: fakeCategoryLookup(), repository: context.repository, disciplineLookup: fakeDisciplineLookup(), audit: { record }, now: () => TODAY });
 
     await expect(service.recordConsent(context.id, { form: 'paper' }, 'user-7')).rejects.toThrow();
 
@@ -249,7 +249,7 @@ describe('members without consent', () => {
 describe('the seed and the importer', () => {
   it('lets the service register without consent only when the caller is exempt, and then keeps a consent it is given', async () => {
     const repository = await createMemberRepository();
-    const service = createMemberService({ repository, disciplineLookup: fakeDisciplineLookup(), audit: { record: async () => undefined }, now: () => TODAY });
+    const service = createMemberService({ categoryLookup: fakeCategoryLookup(), repository, disciplineLookup: fakeDisciplineLookup(), audit: { record: async () => undefined }, now: () => TODAY });
     const { consent: _consent, ...bare } = adultInput;
 
     const exempt = await service.create(bare, 'seed', { consentOptional: true });

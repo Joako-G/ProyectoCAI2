@@ -131,6 +131,8 @@ const membershipService = createMembershipService({
 const memberService = createMemberService({
   repository: createPgMemberRepository(pool),
   disciplineLookup: disciplineService,
+  // Every category, retired ones included: a member keeps holding a name the federation has since dropped.
+  categoryLookup: memberCategoryService,
   audit: auditService,
   disciplineHistory: {
     onDisciplinesChanged: (memberId, disciplineIds, date) =>

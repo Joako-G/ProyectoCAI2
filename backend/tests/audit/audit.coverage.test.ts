@@ -44,6 +44,7 @@ import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
 import { usePostgres } from '../helpers/postgres.js';
 import { storedAuditText } from './helpers.js';
+import { fakeCategoryLookup } from '../members/helpers.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
 // The pricing configuration and the activity pauses live in PostgreSQL; the rest of the application still runs over temporary JSON files.
@@ -489,7 +490,7 @@ async function startApp(failingAudit = false) {
   const disciplineService = createDisciplineService({ repository: createPgDisciplineRepository(db.pool), audit: auditService, now });
   const memberCategoryService = createAgeCategoryService({ repository: createPgAgeCategoryRepository(db.pool), audit: auditService, now });
   const membershipService = createMembershipService({ repository: createPgMembershipRepository(db.pool), now });
-  const memberService = createMemberService({
+  const memberService = createMemberService({ categoryLookup: fakeCategoryLookup(),
     repository: createPgMemberRepository(db.pool),
     disciplineLookup: disciplineService,
     disciplineHistory: { onDisciplinesChanged: (memberId, disciplineIds, date) => membershipService.syncMember(memberId, disciplineIds, date) },
