@@ -19,9 +19,9 @@ describe('sectionsFor', () => {
   });
 
   it('gives the pricing section to config:read holders and never to a teacher', () => {
-    expect(sectionsFor(userWith(['members:read', 'config:read']))).toEqual(['members', 'padron', 'pricing']);
+    expect(sectionsFor(userWith(['members:read', 'config:read']))).toEqual(['members', 'padron', 'config']);
     expect(sectionsFor(userWith(['config:manage']))).toEqual([]);
-    expect(sectionsFor(userWith(['roster:read']))).not.toContain('pricing');
+    expect(sectionsFor(userWith(['roster:read']))).not.toContain('config');
   });
 
   it('gives reports to reports:read holders and the cash count only to cashcount:run holders', () => {
@@ -70,7 +70,7 @@ describe('sectionsFor', () => {
 
   it('gives the audit section to audit:read holders only, last in the navigation', () => {
     expect(sectionsFor(userWith(['members:read', 'audit:read']))).toEqual(['members', 'padron', 'audit']);
-    expect(sectionsFor(userWith(['users:manage', 'config:read', 'audit:read']))).toEqual(['users', 'pricing', 'audit']);
+    expect(sectionsFor(userWith(['users:manage', 'config:read', 'audit:read']))).toEqual(['users', 'config', 'audit']);
     expect(sectionsFor(userWith(['members:read', 'users:manage']))).not.toContain('audit');
     expect(sectionsFor(userWith(['roster:read']))).not.toContain('audit');
   });
@@ -91,7 +91,7 @@ describe('navigationFor', () => {
   // Stands in for a layout with a group: "pricing" opens the group, "users" is also reachable on its own.
   const grouped: ReadonlyArray<NavLayoutEntry> = [
     'members',
-    { id: 'admin', label: 'Administración', requires: 'pricing', items: ['pricing', 'users'] },
+    { id: 'admin', label: 'Administración', requires: 'config', items: ['config', 'users'] },
     'users',
   ];
 
@@ -125,22 +125,22 @@ describe('navigationFor', () => {
   });
 
   it('shows a group with the allowed items when the section it requires is allowed', () => {
-    expect(navigationFor(['members', 'pricing', 'users'], grouped)).toEqual([
+    expect(navigationFor(['members', 'config', 'users'], grouped)).toEqual([
       link('members'),
-      { kind: 'group', id: 'admin', label: 'Administración', items: ['pricing', 'users'] },
+      { kind: 'group', id: 'admin', label: 'Administración', items: ['config', 'users'] },
     ]);
   });
 
   it('lists a section once: inside the group when shown, on its own when the group is hidden', () => {
     expect(navigationFor(['users'], grouped)).toEqual([link('users')]);
-    expect(navigationFor(['pricing', 'users'], grouped)).toEqual([
-      { kind: 'group', id: 'admin', label: 'Administración', items: ['pricing', 'users'] },
+    expect(navigationFor(['config', 'users'], grouped)).toEqual([
+      { kind: 'group', id: 'admin', label: 'Administración', items: ['config', 'users'] },
     ]);
   });
 
   it('drops group items that are not allowed and hides a group left without items', () => {
-    expect(navigationFor(['pricing'], grouped)).toEqual([
-      { kind: 'group', id: 'admin', label: 'Administración', items: ['pricing'] },
+    expect(navigationFor(['config'], grouped)).toEqual([
+      { kind: 'group', id: 'admin', label: 'Administración', items: ['config'] },
     ]);
     expect(navigationFor([], grouped)).toEqual([]);
   });

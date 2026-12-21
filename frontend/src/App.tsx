@@ -17,7 +17,7 @@ import { DebtorsView } from './features/standings/components/DebtorsView';
 import { NoticesView } from './features/notices/components/NoticesView';
 import { PadronView } from './features/padron/components/PadronView';
 import { PaymentsRoute } from './features/payments/components/PaymentsRoute';
-import { PricingView } from './features/pricing/components/PricingView';
+import { ConfigView } from './features/config/components/ConfigView';
 import { RentalsView } from './features/rentals/components/RentalsView';
 import { HistoryView } from './features/history/components/HistoryView';
 import { ReportsView } from './features/reports/components/ReportsView';
@@ -49,7 +49,7 @@ function pageFor(section: Section, user: AuthUser) {
     case 'history': return <HistoryView />;
     case 'expenses': return <ExpensesView canWrite={can(user, 'expenses:write')} />;
     case 'roster': return <RosterView />;
-    case 'pricing': return <PricingView canWrite={can(user, 'config:manage')} />;
+    case 'config': return <ConfigView canWrite={can(user, 'config:manage')} />;
     case 'audit': return <AuditView />;
     case 'backup': return <BackupView />;
     case 'users': return <UsersView currentUserId={user.id} />;
