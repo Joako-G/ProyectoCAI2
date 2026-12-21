@@ -30,6 +30,8 @@ import type { MemberSummaryService } from './modules/members/member-summary.serv
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createMembersRouter } from './modules/members/member.routes.js';
 import type { MemberService } from './modules/members/member.service.js';
+import { createMemberCategoriesRouter } from './modules/members/age-category.routes.js';
+import type { AgeCategoryService } from './modules/members/age-category.service.js';
 import { createMembershipsRouter } from './modules/memberships/membership.routes.js';
 import type { MembershipService } from './modules/memberships/membership.service.js';
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
@@ -62,6 +64,9 @@ export interface AppDependencies {
   memberService?: MemberService;
   // The stat cards' counts; mounted ahead of the members router so GET /api/members/summary never reaches GET /:id.
   memberSummaryService?: MemberSummaryService;
+  // The member categories the secretaries manage (migration 209). Read with config:read like the prices, since both
+  // tabs of the Configuración section share it; writing is config:manage.
+  memberCategoryService?: AgeCategoryService;
   // Optional so apps that only exercise members (tests) can omit the catalog.
   disciplineService?: DisciplineService;
   membershipService?: MembershipService;
@@ -142,6 +147,11 @@ if (options.padronService) {
 }
 if (options.memberService) {
   app.use('/api/members', requireCapabilityByMethod(authenticate, { read: 'members:read', write: 'members:write' }), createMembersRouter(options.memberService, authenticate));
+}
+if (options.memberCategoryService) {
+  // Its own prefix, so it never collides with /api/members/:id. Guarded like the prices: the Configuración section
+  // reads both tabs with config:read, and only the head secretary (config:manage) changes either.
+  app.use('/api/member-categories', requireCapabilityByMethod(authenticate, { read: 'config:read', write: 'config:manage' }), createMemberCategoriesRouter(options.memberCategoryService, authenticate));
 }
 if (options.disciplineService) {
   app.use('/api/disciplines', requireCapabilityByMethod(authenticate, { read: 'disciplines:read', write: 'disciplines:write' }), createDisciplinesRouter(createDisciplineStaffing({ disciplines: options.disciplineService, users: repository }), authenticate));

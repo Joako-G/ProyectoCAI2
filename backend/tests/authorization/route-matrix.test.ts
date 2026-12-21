@@ -6,6 +6,7 @@ import { createTestContext as createCashCount } from '../cashcount/helpers.js';
 import { createTestContext as createExpenses } from '../expenses/helpers.js';
 import { createTestContext as createDisciplines } from '../disciplines/helpers.js';
 import { createTestContext as createMembers } from '../members/helpers.js';
+import { createTestContext as createMemberCategories } from '../members/age-category.helpers.js';
 import { createTestContext as createMemberships } from '../memberships/helpers.js';
 import { createTestContext as createPricing } from '../payments/pricing-config.helpers.js';
 import { createTestContext as createPayments } from '../payments/payment.helpers.js';
@@ -31,6 +32,7 @@ const cleanups: Array<() => Promise<void>> = [];
 beforeAll(async () => {
   const users = await createTestUsers();
   const members = await createMembers();
+  const memberCategories = await createMemberCategories();
   const disciplines = await createDisciplines();
   const memberships = await createMemberships();
   const pricing = await createPricing();
@@ -40,10 +42,11 @@ beforeAll(async () => {
   const expenses = await createExpenses();
   const trialClasses = await createTrialClasses();
   const rentals = await createRentals();
-  cleanups.push(rentals.cleanup, trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
+  cleanups.push(rentals.cleanup, trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, memberCategories.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
   server = await listenOnFetchSafePort(createApp({
     ...users.app,
     memberService: members.service,
+    memberCategoryService: memberCategories.service,
     memberSummaryService: createMemberSummaryService({ members: members.service, memberships: memberships.service, payments: payments.repository, pricing: pricing.service }),
     disciplineService: disciplines.service,
     membershipService: memberships.service,

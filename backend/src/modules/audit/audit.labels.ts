@@ -36,6 +36,7 @@ type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
   member: 'Socio',
+  member_category: 'Categoría de socio',
   discipline: 'Disciplina',
   user: 'Usuario',
   tariff: 'Tarifa desde',

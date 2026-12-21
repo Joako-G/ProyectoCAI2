@@ -28,6 +28,13 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['GET', '/api/memberships', both],
   ['GET', '/api/memberships/missing', both],
   ['GET', '/api/roster', teacherOnly],
+  // Both tabs of the Configuración section: the secretaries read, only the head secretary writes.
+  ['GET', '/api/member-categories', both],
+  ['GET', '/api/member-categories/missing', both],
+  ['POST', '/api/member-categories', headOnly],
+  ['PUT', '/api/member-categories/missing', headOnly],
+  ['POST', '/api/member-categories/missing/deactivate', headOnly],
+  ['POST', '/api/member-categories/missing/reactivate', headOnly],
   ['GET', '/api/pricing', both],
   ['POST', '/api/pricing/tariffs', headOnly],
   ['PUT', '/api/pricing/tariffs/2030-01', headOnly],
