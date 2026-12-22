@@ -8,6 +8,7 @@ import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { basketball, createTestContext } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
+import { fakeCategoryLookup } from '../members/helpers.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -26,7 +27,7 @@ async function startApi() {
   cleanups.push(users.cleanup);
   const app = createApp({
     ...users.app,
-    memberService: createMemberService({ audit: noAudit, repository: memberRepository, disciplineLookup: context.service }),
+    memberService: createMemberService({ categoryLookup: fakeCategoryLookup(), audit: noAudit, repository: memberRepository, disciplineLookup: context.service }),
     disciplineService: context.service,
   });
   const server: Server = await listenOnFetchSafePort(app);

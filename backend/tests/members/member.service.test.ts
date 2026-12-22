@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import type { Member } from '../../src/modules/members/member.types.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts, withoutConsent } from './helpers.js';
+import { fakeCategoryLookup, adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts, withoutConsent } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -689,7 +689,7 @@ describe('member numbers with corrupted data', () => {
       updatedAt: '2026-01-01T00:00:00.000Z',
     });
     await storeMembers(repository, [stored('0007', '30000001'), stored('abc', '30000002'), stored('-3', '30000003'), stored('1.5', '30000004')]);
-    const service = createMemberService({
+    const service = createMemberService({ categoryLookup: fakeCategoryLookup(),
       audit: noAudit,
       repository,
       now: () => TODAY,

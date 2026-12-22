@@ -18,6 +18,8 @@ import { createFaceService } from '../../src/modules/faces/face.service.js';
 import { createPgCashCountRepository } from '../../src/modules/cashcount/pg-cashcount.repository.js';
 import { createPgDisciplineRepository } from '../../src/modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from '../../src/modules/disciplines/discipline.service.js';
+import { createPgAgeCategoryRepository } from '../../src/modules/members/pg-age-category.repository.js';
+import { createAgeCategoryService } from '../../src/modules/members/age-category.service.js';
 import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
 import { CURRENT_CONSENT_TEXT_VERSION } from '../../src/modules/members/member.consent.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
@@ -42,6 +44,7 @@ import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { routes } from '../authorization/routes.js';
 import { usePostgres } from '../helpers/postgres.js';
 import { storedAuditText } from './helpers.js';
+import { fakeCategoryLookup } from '../members/helpers.js';
 
 const TODAY = new Date('2026-10-05T15:00:00Z');
 // The pricing configuration and the activity pauses live in PostgreSQL; the rest of the application still runs over temporary JSON files.
@@ -93,6 +96,11 @@ const next = () => ++sequence;
 
 async function createDiscipline(api: Api): Promise<string> {
   const { body } = await api.call('POST', '/api/disciplines', { name: `Disciplina ${next()}`, teacherIds: ['user-teacher'], leadTeacherId: 'user-teacher' });
+  return body.id!;
+}
+
+async function createCategory(api: Api): Promise<string> {
+  const { body } = await api.call('POST', '/api/member-categories', { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 });
   return body.id!;
 }
 
@@ -218,6 +226,32 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     return {
       send: () => api.call('POST', `/api/members/${id}/consent`, { form: 'paper', givenOn: '2026-09-20' }),
       expected: () => ({ action: 'update', entityType: 'member', entityId: id, changedFields: ['consent'] }),
+    };
+  },
+  'POST /api/member-categories': async (api) => ({
+    send: () => api.call('POST', '/api/member-categories', { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 }),
+    expected: (response) => ({ action: 'create', entityType: 'member_category', entityId: response.body.id!, changedFields: [] }),
+  }),
+  'PUT /api/member-categories/missing': async (api) => {
+    const id = await createCategory(api);
+    return {
+      send: () => api.call('PUT', `/api/member-categories/${id}`, { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 }),
+      expected: () => ({ action: 'update', entityType: 'member_category', entityId: id, changedFields: ['name'] }),
+    };
+  },
+  'POST /api/member-categories/missing/deactivate': async (api) => {
+    const id = await createCategory(api);
+    return {
+      send: () => api.call('POST', `/api/member-categories/${id}/deactivate`),
+      expected: () => ({ action: 'deactivate', entityType: 'member_category', entityId: id, changedFields: [] }),
+    };
+  },
+  'POST /api/member-categories/missing/reactivate': async (api) => {
+    const id = await createCategory(api);
+    await api.call('POST', `/api/member-categories/${id}/deactivate`);
+    return {
+      send: () => api.call('POST', `/api/member-categories/${id}/reactivate`),
+      expected: () => ({ action: 'reactivate', entityType: 'member_category', entityId: id, changedFields: [] }),
     };
   },
   'POST /api/disciplines': async (api) => ({
@@ -454,8 +488,9 @@ async function startApp(failingAudit = false) {
     now,
   });
   const disciplineService = createDisciplineService({ repository: createPgDisciplineRepository(db.pool), audit: auditService, now });
+  const memberCategoryService = createAgeCategoryService({ repository: createPgAgeCategoryRepository(db.pool), audit: auditService, now });
   const membershipService = createMembershipService({ repository: createPgMembershipRepository(db.pool), now });
-  const memberService = createMemberService({
+  const memberService = createMemberService({ categoryLookup: fakeCategoryLookup(),
     repository: createPgMemberRepository(db.pool),
     disciplineLookup: disciplineService,
     disciplineHistory: { onDisciplinesChanged: (memberId, disciplineIds, date) => membershipService.syncMember(memberId, disciplineIds, date) },
@@ -495,6 +530,7 @@ async function startApp(failingAudit = false) {
   const server = await listenOnFetchSafePort(createApp({
     ...users.app,
     memberService,
+    memberCategoryService,
     disciplineService,
     membershipService,
     pricingConfigService,

@@ -1,5 +1,6 @@
 import { createPgMemberRepository } from '../../src/modules/members/pg-member.repository.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
+import type { CategoryLookup, CategoryRef } from '../../src/modules/members/category-lookup.js';
 import type { DisciplineLookup, DisciplineRef } from '../../src/modules/members/discipline-lookup.js';
 import type { MemberRepository } from '../../src/modules/members/member.repository.js';
 import { CURRENT_CONSENT_TEXT_VERSION } from '../../src/modules/members/member.consent.js';
@@ -22,6 +23,30 @@ export const knownDisciplines: DisciplineRef[] = [
 // Fake of the port the members module depends on; unknown ids are simply absent, like the real lookup.
 export function fakeDisciplineLookup(disciplines: DisciplineRef[] = knownDisciplines): DisciplineLookup {
   return { findByIds: async (ids) => disciplines.filter((discipline) => ids.includes(discipline.id)) };
+}
+
+/**
+ * The four categories the club had hardcoded until migration 209, as rows. They are test data, not a seed: in
+ * production `member_categories` ships empty and the secretary loads what the federation sent. Keeping the retired
+ * rule here lets every member test go on using the names and ages it always used.
+ */
+export const retiredClubCategories: CategoryRef[] = [
+  { name: 'Infantil', status: 'active', minAge: 2, maxAge: 12 },
+  { name: 'Cadete', status: 'active', minAge: 13, maxAge: 17 },
+  { name: 'Mayor', status: 'active', minAge: 18 },
+  { name: 'Vitalicia', status: 'active', minAge: 65 },
+];
+
+/** A category the secretary has retired: members keep it, but nobody may be newly given it. */
+export const RETIRED_CATEGORY = 'Cadete Retirada';
+
+export const knownCategories: CategoryRef[] = [
+  ...retiredClubCategories,
+  { name: RETIRED_CATEGORY, status: 'inactive', minAge: 13, maxAge: 17 },
+];
+
+export function fakeCategoryLookup(categories: CategoryRef[] = knownCategories): CategoryLookup {
+  return { list: async () => categories };
 }
 
 // The consent every new member needs (RNF-09): accepted on screen, with the text version the server expects.
@@ -74,17 +99,18 @@ export async function storeMembers(repository: MemberRepository, members: Member
 export async function createTestContext(
   now: () => Date = () => TODAY,
   disciplineLookup: DisciplineLookup = fakeDisciplineLookup(),
+  categoryLookup: CategoryLookup = fakeCategoryLookup(),
 ) {
   const repository = await createMemberRepository();
-  const service = createMemberService({ audit: noAudit, repository, now, disciplineLookup });
+  const service = createMemberService({ audit: noAudit, repository, now, disciplineLookup, categoryLookup });
   return { service, repository, cleanup: async () => undefined };
 }
 
 export function trackContexts() {
   const cleanups: Array<() => Promise<void>> = [];
   return {
-    async create(now?: () => Date, disciplineLookup?: DisciplineLookup) {
-      const context = await createTestContext(now, disciplineLookup);
+    async create(now?: () => Date, disciplineLookup?: DisciplineLookup, categoryLookup?: CategoryLookup) {
+      const context = await createTestContext(now, disciplineLookup, categoryLookup);
       cleanups.push(context.cleanup);
       return context;
     },

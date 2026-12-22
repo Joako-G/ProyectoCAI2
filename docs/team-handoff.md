@@ -65,7 +65,7 @@ These rules come from project-owner answers and are not yet reflected in the app
 
 ## Next project work
 
-Frontend routing, route protection, payments (the `/cobros` section) and the pricing configuration (the `/precios` section) are implemented. Check the approved requirements before extending them. Role-based authorization is distinct from merely requiring a signed-in session.
+Frontend routing, route protection, payments (the `/cobros` section) and the configuration section (`/configuracion`, with the pricing and member-category tabs) are implemented. Check the approved requirements before extending them. Role-based authorization is distinct from merely requiring a signed-in session.
 
 Tariffs, late-surcharge tiers, the new-member proration (cutoff day and percentage), discounts, promotions, and price increases must not be hardcoded. Each tariff has an effective date, so past and overdue periods keep the price in force at the time.
 

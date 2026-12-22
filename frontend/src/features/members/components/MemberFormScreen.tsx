@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { CategoryCatalog } from '../../categories/hooks/useCategoryCatalog';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
 import { describeError, useMemberDetail } from '../hooks/useMemberDetail';
@@ -13,6 +14,8 @@ interface MemberFormScreenProps {
   today: string;
   /** Discipline catalog shared by the members screens; the form waits until it is loaded. */
   catalog: DisciplineCatalog;
+  /** Category catalog shared by the members screens; the form waits until it is loaded. */
+  categoryCatalog: CategoryCatalog;
   onSaved: (member: Member) => void;
   onCancel: () => void;
 }
@@ -45,7 +48,7 @@ function FormHeading({ children }: { children: string }) {
 }
 
 /** Container: owns the request for the shared create / edit form. */
-export function MemberFormScreen({ memberId, today, catalog, onSaved, onCancel }: MemberFormScreenProps) {
+export function MemberFormScreen({ memberId, today, catalog, categoryCatalog, onSaved, onCancel }: MemberFormScreenProps) {
   const editing = memberId !== null;
   const { state, retry } = useMemberDetail(memberId);
   const [saving, setSaving] = useState(false);
@@ -111,6 +114,28 @@ export function MemberFormScreen({ memberId, today, catalog, onSaved, onCancel }
     );
   }
 
+  if (categoryCatalog.state.phase !== 'ready') {
+    return categoryCatalog.state.phase === 'loading' ? (
+      <p className="card members-page__notice" role="status">
+        Cargando categorías…
+      </p>
+    ) : (
+      <div className="card members-page__notice members-page__notice--error" role="alert">
+        <p>
+          <strong>No se pudieron cargar las categorías.</strong> {categoryCatalog.state.message}
+        </p>
+        <div className="member-detail__actions">
+          <button type="button" className="button button--secondary" onClick={categoryCatalog.retry}>
+            Reintentar
+          </button>
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            Volver
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <section className="card member-form-card member-form-card--members" aria-label={title}>
       <FormHeading>{title}</FormHeading>
@@ -119,6 +144,7 @@ export function MemberFormScreen({ memberId, today, catalog, onSaved, onCancel }
         initialValues={state.phase === 'ready' ? memberToFormValues(state.member) : emptyMemberForm(today)}
         today={today}
         disciplines={catalogDisciplines(catalog)}
+        categories={categoryCatalog.state.categories}
         saving={saving}
         fieldErrors={failure?.fieldErrors}
         submitError={failure?.message}

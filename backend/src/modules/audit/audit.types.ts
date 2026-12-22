@@ -3,6 +3,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_ENTITY_TYPES = [
   'member',
+  'member_category',
   'discipline',
   'user',
   'tariff',

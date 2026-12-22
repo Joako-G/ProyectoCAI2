@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { retiredClubCategories } from '../../categories/test/fixtures';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { buildMember, jsonResponse } from '../test/fixtures';
@@ -56,6 +57,7 @@ beforeEach(() => {
     if (override) return override();
 
     if (key(call) === 'GET /api/disciplines') return jsonResponse(disciplines);
+    if (key(call) === 'GET /api/member-categories') return jsonResponse(retiredClubCategories);
     if (key(call).startsWith('GET /api/members?') || key(call) === 'GET /api/members') {
       const disciplineId = new URL(call.url, 'http://club.test').searchParams.get('disciplineId');
       return jsonResponse(

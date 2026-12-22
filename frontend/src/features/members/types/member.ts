@@ -1,5 +1,10 @@
 // Mirrors the backend response shape (backend/src/modules/members/member.types.ts).
-export type MemberCategory = 'Infantil' | 'Cadete' | 'Mayor' | 'Vitalicia';
+/**
+ * The NAME of a category the secretaries manage in Configuración, not one of a fixed set: the basketball
+ * federation renames and re-ranges them (backend migration 209). A member keeps the name they were saved with,
+ * even after that category is retired.
+ */
+export type MemberCategory = string;
 export type MemberStatus = 'active' | 'inactive';
 export type MemberStatusFilter = MemberStatus | 'all';
 
@@ -12,8 +17,6 @@ export interface Deactivation {
   date: string;
   reason: string;
 }
-
-export const MEMBER_CATEGORIES: readonly MemberCategory[] = ['Infantil', 'Cadete', 'Mayor', 'Vitalicia'];
 
 /** Personal data sent on create and update (the backend replaces all personal fields on update). */
 export interface MemberInput {

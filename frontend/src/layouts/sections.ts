@@ -1,7 +1,7 @@
 import type { AuthUser, Capability } from '../features/auth/types/auth';
 import { can } from '../features/auth/utils/can';
 
-export type Section = 'members' | 'padron' | 'disciplines' | 'payments' | 'rentals' | 'notices' | 'debtors' | 'access' | 'cashcount' | 'reports' | 'history' | 'expenses' | 'users' | 'roster' | 'pricing' | 'audit' | 'backup';
+export type Section = 'members' | 'padron' | 'disciplines' | 'payments' | 'rentals' | 'notices' | 'debtors' | 'access' | 'cashcount' | 'reports' | 'history' | 'expenses' | 'users' | 'roster' | 'config' | 'audit' | 'backup';
 
 /**
  * Navigation order; each section lives at its own URL and needs one capability to be reachable.
@@ -22,7 +22,7 @@ export const SECTIONS: ReadonlyArray<{ id: Section; label: string; subtitle: str
   { id: 'expenses', label: 'Gastos', subtitle: 'Registro de los gastos del club', path: '/gastos', capability: 'expenses:read' },
   { id: 'users', label: 'Usuarios', subtitle: 'Cuentas del personal y el rol de cada una', path: '/usuarios', capability: 'users:manage' },
   { id: 'roster', label: 'Mis disciplinas', subtitle: 'Alumnos actuales y anteriores de sus disciplinas', path: '/mis-disciplinas', capability: 'roster:read' },
-  { id: 'pricing', label: 'Precios', subtitle: 'Tarifas, recargos por pago tardío y prorrateo', path: '/precios', capability: 'config:read' },
+  { id: 'config', label: 'Configuración', subtitle: 'Precios y categorías de socio: lo que la secretaría cambia sin tocar el código', path: '/configuracion', capability: 'config:read' },
   { id: 'audit', label: 'Auditoría', subtitle: 'Quién creó, modificó o anuló cada registro y cuándo', path: '/auditoria', capability: 'audit:read' },
   { id: 'backup', label: 'Respaldo', subtitle: 'Copia diaria de los datos y cuándo fue la última', path: '/respaldo', capability: 'backup:run' },
 ];

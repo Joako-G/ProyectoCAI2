@@ -141,9 +141,23 @@ Referencia rápida de las reglas vigentes:
 
 Calcular las fechas de nacimiento a partir de la fecha del día de la prueba.
 
+Las categorías ya no están fijas en el código: la secretaría las define en **Configuración → Categorías**
+con el nombre y el rango de edades que manda la federación. Antes de correr este bloque, cargar estas
+cuatro, que son las que usan los casos 3.1 a 3.13:
+
+| Nombre | Edad mínima | Edad máxima |
+| --- | --- | --- |
+| Infantil | 2 | 12 |
+| Cadete | 13 | 17 |
+| Mayor | 18 | *(vacía)* |
+| Vitalicia | 65 | *(vacía)* |
+
+Los rangos pueden superponerse a propósito: a los 65 entran tanto Mayor como Vitalicia, y el sistema
+acepta las dos.
+
 | # | Prueba | Resultado esperado | OK |
 | --- | --- | --- | --- |
-| 3.1 | Socio de 1 año | Rechaza: la edad mínima es 2 años | |
+| 3.1 | Socio de 1 año | Rechaza: la edad mínima es 2 años, cualquiera sea la categoría cargada | |
 | 3.2 | Socio de 2 años con categoría Infantil | Acepta | |
 | 3.3 | Socio de 12 años con categoría Infantil | Acepta | |
 | 3.4 | Socio de 12 años con categoría Cadete | Rechaza: la categoría no corresponde a la edad | |
@@ -151,10 +165,10 @@ Calcular las fechas de nacimiento a partir de la fecha del día de la prueba.
 | 3.6 | Socio de 17 años con categoría Cadete | Acepta | |
 | 3.7 | Socio de 17 años con categoría Mayor | Rechaza | |
 | 3.8 | Socio de 18 años con categoría Mayor | Acepta | |
-| 3.9 | Socio de 18 años con categoría Vitalicia | Rechaza: Vitalicia es desde los 65 | |
+| 3.9 | Socio de 18 años con categoría Vitalicia | Rechaza: Vitalicia arranca en 65 según la tabla cargada | |
 | 3.10 | Socio de 64 años con categoría Mayor | Acepta | |
 | 3.11 | Socio de 65 años con categoría Vitalicia | Acepta | |
-| 3.12 | Socio de 65 años con categoría Mayor | Acepta también: a los 65+ valen las dos | |
+| 3.12 | Socio de 65 años con categoría Mayor | Acepta también: los rangos se superponen | |
 | 3.13 | Socio de 70 años con categoría Infantil | Rechaza | |
 | 3.14 | Socio menor de 18 sin cargar tutor | Rechaza: pide nombre y contacto del tutor | |
 | 3.15 | Socio menor de 18 con tutor cargado | Acepta y guarda el tutor | |
@@ -162,6 +176,31 @@ Calcular las fechas de nacimiento a partir de la fecha del día de la prueba.
 | 3.17 | Socio mayor de 18 sin tutor | Acepta: el tutor no es obligatorio | |
 | 3.18 | Socio que cumple 18 años justo hoy | Se toma como mayor: no exige tutor | |
 | 3.19 | Socio nacido un 29 de febrero, probado en un año no bisiesto | Cumple el 1 de marzo a los efectos del cálculo de edad | |
+
+## 3-bis. Configuración → Categorías
+
+La secretaría define acá las categorías. El alta de socio ofrece sólo las activas.
+
+| # | Prueba | Resultado esperado | OK |
+| --- | --- | --- | --- |
+| 3b.1 | Entrar a Configuración con un usuario que sólo tiene lectura | Ve las dos pestañas y la tabla, sin botones de crear, editar ni dar de baja | |
+| 3b.2 | Abrir Configuración sin ninguna categoría cargada | Dice que hay que cargar las que mandó la federación y avisa que sin categorías no se puede dar de alta un socio | |
+| 3b.3 | Dar de alta un socio sin ninguna categoría cargada | El selector de categoría aparece deshabilitado y el formulario indica cargarlas en Configuración | |
+| 3b.4 | Crear "U13" de 12 a 13 | Queda en la lista como activa, y el alta de socio la ofrece | |
+| 3b.5 | Crear otra categoría llamada "u13" | Rechaza: ya existe una con ese nombre (no distingue mayúsculas ni acentos) | |
+| 3b.6 | Crear una categoría con edad máxima 5 y mínima 13 | Rechaza antes de enviar: la máxima no puede ser menor que la mínima | |
+| 3b.7 | Crear una categoría dejando la edad máxima vacía | Acepta y la lista la muestra como "desde N años" | |
+| 3b.8 | Crear dos categorías con rangos superpuestos (U13 12-13 y Mini 10-13) | Acepta las dos, y a los 13 el alta de socio ofrece ambas | |
+| 3b.9 | Editar "U13" y pasarla a 12-14 | Guarda, y el alta de socio ya ofrece U13 a los 14 | |
+| 3b.10 | Dar de baja "U13" teniendo socios con esa categoría | Antes de confirmar avisa que no se elimina y que los socios la conservan. Al confirmar queda inactiva y ningún socio cambia de categoría | |
+| 3b.11 | Dar de alta un socio nuevo después de esa baja | "U13" ya no aparece en el selector | |
+| 3b.12 | Editar un socio que tiene "U13" dada de baja, cambiando sólo el teléfono | Guarda. La categoría sigue ofreciéndose marcada como inactiva y no se pierde | |
+| 3b.13 | A ese mismo socio cambiarle la fecha de nacimiento a una edad fuera del rango de "U13" | Rechaza: la categoría no corresponde a la edad | |
+| 3b.14 | Crear una categoría con el mismo nombre que una dada de baja | Rechaza: el nombre sigue reservado mientras exista la categoría inactiva | |
+| 3b.15 | Reactivar "U13" | Vuelve a estar activa, se borra la fecha de baja y el alta de socio la ofrece de nuevo | |
+| 3b.16 | Cambiar el campo Orden de una categoría | La lista y el selector del alta la muestran en el lugar nuevo | |
+| 3b.17 | Revisar Auditoría después de los casos anteriores | Hay un registro por cada creación, edición, baja y reactivación, con usuario y fecha | |
+| 3b.18 | Cortar la red y abrir la pestaña Categorías | Muestra el error con botón Reintentar, y al volver la red carga la lista | |
 
 ## 4. Fechas
 
