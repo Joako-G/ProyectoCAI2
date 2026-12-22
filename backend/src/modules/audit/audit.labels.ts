@@ -53,10 +53,11 @@ const kindLabels: Record<AuditEntityType, string> = {
   rental_tenant: 'Inquilino',
   rental_agreement: 'Convenio de alquiler',
   rental: 'Alquiler',
+  camp_season: 'Temporada de colonia',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
-const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'deregistration_threshold']);
+const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'deregistration_threshold', 'camp_season']);
 
 // The names the expenses screen shows (frontend/src/features/expenses/utils/expense-format.ts).
 const expenseCategoryLabels: Record<ExpenseCategory, string> = {

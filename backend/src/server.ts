@@ -24,6 +24,8 @@ import { createPgEntryRepository } from './modules/access/pg-entry.repository.js
 import type { AuditLabelSources } from './modules/audit/audit.labels.js';
 import { createAuditService } from './modules/audit/audit.service.js';
 import { startBackupScheduler } from './modules/backup/backup.scheduler.js';
+import { createPgCampSeasonRepository } from './modules/camp/pg-camp-season.repository.js';
+import { createCampSeasonService } from './modules/camp/camp-season.service.js';
 import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
 import { backupSources } from './modules/backup/backup.sources.js';
@@ -136,6 +138,8 @@ const pricingConfigService = createPricingConfigService({
   repository: createPgPricingConfigRepository(pool),
   audit: auditService,
 });
+// The summer camp's season and tariffs: one row in PostgreSQL; an absent row means the default season.
+const campSeasonService = createCampSeasonService({ repository: createPgCampSeasonRepository(pool), audit: auditService });
 // Payments are append-only receipts in PostgreSQL, served under /api/payments; their receipt numbers come from the shared counter.
 const paymentRepository = createPgPaymentRepository(pool);
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
@@ -290,7 +294,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, campSeasonService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
   return bootstrap({
     memberService,
     membershipService,

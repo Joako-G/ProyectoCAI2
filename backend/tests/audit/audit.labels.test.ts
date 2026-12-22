@@ -109,6 +109,7 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'surcharge_tiers', 'surcharge_tiers')).toBe('Recargos por pago tardío');
     expect(await labelOf(service, 'proration_rule', 'proration_rule')).toBe('Prorrateo');
     expect(await labelOf(service, 'deregistration_threshold', 'deregistration_threshold')).toBe('Baja por falta de pago');
+    expect(await labelOf(service, 'camp_season', 'camp_season')).toBe('Temporada de colonia');
     for (const source of Object.values(all)) expect(source).not.toHaveBeenCalled();
   });
 

@@ -9,6 +9,7 @@ import { AccessPage } from './features/access/components/AccessPage';
 import { EntranceDisplay } from './features/access/components/EntranceDisplay';
 import { AuditView } from './features/audit/components/AuditView';
 import { BackupView } from './features/backup/components/BackupView';
+import { CampView } from './features/camp/components/CampView';
 import { ArqueoView } from './features/cashcount/components/ArqueoView';
 import { DisciplinesView } from './features/disciplines/components/DisciplinesView';
 import { ExpensesView } from './features/expenses/components/ExpensesView';
@@ -41,6 +42,7 @@ function pageFor(section: Section, user: AuthUser) {
     case 'disciplines': return <DisciplinesView canWrite={can(user, 'disciplines:write')} />;
     case 'payments': return <PaymentsRoute canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} />;
     case 'rentals': return <RentalsView canCollect={can(user, 'payments:collect')} canAnnul={can(user, 'payments:annul')} canManage={can(user, 'rentals:manage')} />;
+    case 'camp': return <CampView canManage={can(user, 'camp:manage')} />;
     case 'notices': return <NoticesView />;
     case 'debtors': return <DebtorsView canRefresh={can(user, 'standings:refresh')} />;
     case 'access': return <AccessPage />;

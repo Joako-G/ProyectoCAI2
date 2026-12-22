@@ -11,6 +11,7 @@ import { createTestContext as createPricing } from '../payments/pricing-config.h
 import { createTestContext as createPayments } from '../payments/payment.helpers.js';
 import { createTestContext as createTrialClasses } from '../trialclasses/helpers.js';
 import { createTestContext as createRentals } from '../rentals/helpers.js';
+import { createTestContext as createCamp } from '../camp/helpers.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createGreetingBus } from '../../src/modules/access/greeting.bus.js';
 import { createMemberSummaryService } from '../../src/modules/members/member-summary.service.js';
@@ -51,6 +52,7 @@ beforeAll(async () => {
     paymentService: payments.service,
     trialClassService: trialClasses.service,
     rentalService: rentals.service,
+    campSeasonService: createCamp().service,
     receiptPdfService: { render: async () => { throw new NotFoundError('Payment not found'); } },
     reportService: cashCount.reports,
     cashCountService: cashCount.cashCount,

@@ -10,6 +10,8 @@ import { createAuditService } from '../../src/modules/audit/audit.service.js';
 import type { AuditEntry } from '../../src/modules/audit/audit.types.js';
 import { createBackupService } from '../../src/modules/backup/backup.service.js';
 import { createPgAuditRepository } from '../../src/modules/audit/pg-audit.repository.js';
+import { createCampSeasonService } from '../../src/modules/camp/camp-season.service.js';
+import { createPgCampSeasonRepository } from '../../src/modules/camp/pg-camp-season.repository.js';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
 import { createExpenseService } from '../../src/modules/expenses/expense.service.js';
 import { createPgExpenseRepository } from '../../src/modules/expenses/pg-expense.repository.js';
@@ -389,6 +391,10 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'annul', entityType: 'rental', entityId: id, changedFields: [] }),
     };
   },
+  'PUT /api/camp/season': async (api) => ({
+    send: () => api.call('PUT', '/api/camp/season', { startDate: '2026-12-14', endDate: '2027-02-28', fortnightPrice: 125000, monthPrice: 220000, memberDiscountAmount: 20000, agreementDiscountPercent: 20, cashDiscountAmount: 5000 }),
+    expected: () => ({ action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['fortnightPrice'] }),
+  }),
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -463,6 +469,7 @@ async function startApp(failingAudit = false) {
     now,
   });
   const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
+  const campSeasonService = createCampSeasonService({ repository: createPgCampSeasonRepository(db.pool), audit: auditService });
   const paymentRepository = createPgPaymentRepository(db.pool);
   const trialClassRepository = createPgTrialClassRepository(db.pool);
   const rentalRepository = createPgRentalRepository(db.pool);
@@ -501,6 +508,7 @@ async function startApp(failingAudit = false) {
     paymentService,
     trialClassService,
     rentalService,
+    campSeasonService,
     reportService,
     cashCountService,
     expenseService,

@@ -73,6 +73,7 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   rental_tenant: 'Inquilinos',
   rental_agreement: 'Convenios de alquiler',
   rental: 'Alquileres',
+  camp_season: 'Temporada de colonia',
 };
 
 /** Every entity type in the order the filter offers them. */
@@ -116,6 +117,13 @@ const fieldLabels: Record<string, string> = {
   contact: 'Contacto',
   taxId: 'CUIT o DNI',
   monthlyAmount: 'Importe mensual',
+  startDate: 'Inicio de temporada',
+  endDate: 'Fin de temporada',
+  fortnightPrice: 'Precio de la quincena',
+  monthPrice: 'Precio del mes completo',
+  memberDiscountAmount: 'Descuento para socios',
+  agreementDiscountPercent: 'Descuento por convenio',
+  cashDiscountAmount: 'Descuento en efectivo',
 };
 
 /** The names of the changed fields in Spanish; a dash when the operation changes none. */

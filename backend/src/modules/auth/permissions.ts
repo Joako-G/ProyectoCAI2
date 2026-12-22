@@ -37,6 +37,9 @@ export const permissions = {
   'standings:refresh': ['head_secretary'],
   // Rentals (RF-16): the head secretary manages the spaces, tenants and agreements. Charging uses payments:collect, annulling payments:annul.
   'rentals:manage': ['head_secretary'],
+  // Summer camp (colonia): both secretary roles run it. Reading the medical record will need its own capability.
+  'camp:read': ['secretary', 'head_secretary'],
+  'camp:manage': ['secretary', 'head_secretary'],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof permissions;

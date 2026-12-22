@@ -17,6 +17,12 @@ describe('permission policy', () => {
     }
   });
 
+  it('lets both secretary roles read and manage the summer camp', () => {
+    for (const capability of ['camp:read', 'camp:manage'] as const) {
+      expect(allowed(capability)).toEqual(['head_secretary', 'secretary']);
+    }
+  });
+
   it('derives the capabilities of a role from the policy and gives unknown roles none', () => {
     expect(capabilitiesFor('head_secretary')).toEqual(Object.keys(permissions).filter((capability) => capability !== 'roster:read'));
     expect(capabilitiesFor('secretary')).toContain('members:write');

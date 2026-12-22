@@ -50,6 +50,13 @@ describe('sectionsFor', () => {
     expect(SECTIONS.find(({ id }) => id === 'rentals')).toMatchObject({ label: 'Alquileres', path: '/alquileres', capability: 'payments:read' });
   });
 
+  it('gives the camp section to camp:read holders, after rentals, and never to a teacher', () => {
+    expect(sectionsFor(userWith(['payments:read', 'camp:read', 'notices:read']))).toEqual(['payments', 'rentals', 'camp', 'notices', 'debtors']);
+    expect(sectionsFor(userWith(['camp:manage']))).toEqual([]);
+    expect(sectionsFor(userWith(['roster:read']))).not.toContain('camp');
+    expect(SECTIONS.find(({ id }) => id === 'camp')).toMatchObject({ label: 'Colonia', path: '/colonia', capability: 'camp:read' });
+  });
+
   it('gives the notices section to notices:read holders, after payments, and never to a teacher', () => {
     expect(sectionsFor(userWith(['members:read', 'notices:read']))).toEqual(['members', 'padron', 'notices', 'debtors']);
     expect(sectionsFor(userWith(['payments:read', 'notices:read', 'members:read']))).toEqual(['members', 'padron', 'payments', 'rentals', 'notices', 'debtors']);
