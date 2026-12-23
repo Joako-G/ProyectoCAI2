@@ -112,5 +112,8 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - Limitation: database backups made before a purge still contain the medical records; they follow the backup retention (noted in `docs/backup-restore.md`). Backup code is unchanged.
   - To confirm with the owners: if the season dates are replaced by the next season's before the purge ran, the old records are not selected by it; a "mes completo" started late in February runs past the season end, so its record is deleted while the child still attends; after an early manual purge the detail still says the record was deleted "al terminar la temporada".
 
+- 2026-12-23: browser check of T6 (parent): the dev backend restart applied migration 212 only; "Temporada" shows "Fichas médicas" with the warning and "Confirmar borrado"; confirming reported "Se borró 1 ficha médica." (the local test record); the enrollment detail shows "La ficha médica se borró al terminar la temporada (23/12/2026)." with no load button; the audit lists "Borrado de fichas médicas de colonia (temporada desde el 14/12/2026): 1 ficha" with no name, DNI or health data. Parent spot check: backend `tests/camp` 12 files / 108 tests.
+  - Seen: after an early manual purge the detail still says "al terminar la temporada" (already listed as an open point).
+
 ## Next step
 Feature complete on `manu`; push and PR are the user's decision.
