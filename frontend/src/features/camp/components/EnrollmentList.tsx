@@ -14,11 +14,12 @@ interface EnrollmentListProps {
   canManage: boolean;
   onFilter: (filters: CampEnrollmentFilters) => void;
   onNew: () => void;
+  onPrint: () => void;
   onOpen: (id: string) => void;
 }
 
 /** The enrolled children with their filters. One request of the charges says who is charged. */
-export function EnrollmentList({ filters, today, canManage, onFilter, onNew, onOpen }: EnrollmentListProps) {
+export function EnrollmentList({ filters, today, canManage, onFilter, onNew, onPrint, onOpen }: EnrollmentListProps) {
   const [dni, setDni] = useState(filters.dni);
   const { turno, modality, date, dni: appliedDni } = filters;
   const read = useCallback(
@@ -42,11 +43,10 @@ export function EnrollmentList({ filters, today, canManage, onFilter, onNew, onO
   return (
     <section className="card payments-section" aria-label="Inscriptos">
       <h2 className="payments-section__title">Inscriptos</h2>
-      {canManage ? (
-        <div className="member-form__actions">
-          <button type="button" className="button button--primary" onClick={onNew}>Nueva inscripción</button>
-        </div>
-      ) : null}
+      <div className="member-form__actions">
+        {canManage ? <button type="button" className="button button--primary" onClick={onNew}>Nueva inscripción</button> : null}
+        <button type="button" className="button button--secondary" onClick={onPrint}>Imprimir listado</button>
+      </div>
       <form className="members-toolbar__search camp-filters" onSubmit={handleSearch}>
         <label className="members-toolbar__search-field">
           <span className="members-toolbar__search-label table-head">Turno</span>

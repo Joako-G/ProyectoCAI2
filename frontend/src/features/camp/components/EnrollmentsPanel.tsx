@@ -5,6 +5,7 @@ import type { CampEnrollment, CampEnrollmentFilters } from '../types/enrollment'
 import { EnrollmentDetailScreen } from './EnrollmentDetailScreen';
 import { EnrollmentFormScreen } from './EnrollmentFormScreen';
 import { EnrollmentList } from './EnrollmentList';
+import { TurnoListScreen } from './TurnoListScreen';
 
 export interface EnrollmentsPanelProps {
   /** `camp:manage`: create and edit enrollments (and the season). */
@@ -15,18 +16,21 @@ export interface EnrollmentsPanelProps {
   canCollect: boolean;
   /** `payments:annul`. */
   canAnnul: boolean;
+  /** Who prints a list, for its letterhead. */
+  issuedBy?: string;
 }
 
 type Screen =
   | { kind: 'list' }
   | { kind: 'new' }
+  | { kind: 'print' }
   | { kind: 'detail'; id: string }
   | { kind: 'edit'; enrollment: CampEnrollment; charged: boolean };
 
 const NO_FILTERS: CampEnrollmentFilters = { turno: '', modality: '', date: '', dni: '' };
 
 /** Container of "Inscriptos": moves between the list, the form and the detail; the filters survive the trip. */
-export function EnrollmentsPanel({ canManage, canReadMedical, canCollect, canAnnul }: EnrollmentsPanelProps) {
+export function EnrollmentsPanel({ canManage, canReadMedical, canCollect, canAnnul, issuedBy }: EnrollmentsPanelProps) {
   const [screen, setScreen] = useState<Screen>({ kind: 'list' });
   const [filters, setFilters] = useState(NO_FILTERS);
   // The season prices the charge and bounds the start date.
@@ -45,6 +49,10 @@ export function EnrollmentsPanel({ canManage, canReadMedical, canCollect, canAnn
         onCancel={() => setScreen(editing ? { kind: 'detail', id: editing.enrollment.id } : { kind: 'list' })}
       />
     );
+  }
+
+  if (screen.kind === 'print') {
+    return <TurnoListScreen initialTurno={filters.turno || 'morning'} today={today} issuedBy={issuedBy} onBack={() => setScreen({ kind: 'list' })} />;
   }
 
   if (screen.kind === 'detail') {
@@ -70,6 +78,7 @@ export function EnrollmentsPanel({ canManage, canReadMedical, canCollect, canAnn
       canManage={canManage}
       onFilter={setFilters}
       onNew={() => setScreen({ kind: 'new' })}
+      onPrint={() => setScreen({ kind: 'print' })}
       onOpen={(id) => setScreen({ kind: 'detail', id })}
     />
   );

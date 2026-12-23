@@ -47,7 +47,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 - [x] T2 — Enrollment (backend): child data, turno, modality, start date (end computed), optional member link by DNI, authorized pick-up persons, guardian consent; medical record in its own table behind a separate read capability; audit without personal data.
 - [x] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
 - [x] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
-- [ ] T5 — Printable list per turno with the authorized pick-up persons.
+- [x] T5 — Printable list per turno with the authorized pick-up persons.
 - [ ] T6 — Medical record purge when the season ends (scheduled) plus a manual action; audited without personal data.
 
 ## Progress
@@ -95,6 +95,11 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 - 2026-12-23: both findings fixed (route: inline, parent; one component and one stylesheet). Pressing the open tab remounts its panel, so "Inscriptos" goes back to the list (filters reset). The list filters wrap (`camp-filters`), the selects can shrink, and the "Activos hoy" checkbox undoes app.css's 49px `form input`.
   - RED observed: new `CampView` test "goes back to the list when Inscriptos is pressed while a form is open" failed. GREEN: `src/features/camp` 8 files / 44 tests; frontend `typecheck` passed. Whole frontend suite not rerun (one component and CSS changed).
   - Browser: filters render in one row at 1280 px and wrap at about 726 px with no overlap; the tab returns from the new-enrollment form to the list.
+- 2026-12-23: T5 done (route: delegated direct writer). Frontend only: "Imprimir listado" in "Inscriptos" opens the list of one turno on one date (default today in the club, turno from the list filter or mañana), from the existing `GET /api/camp/enrollments?turno=&date=`, which already selects the active enrollments and orders them by last and first name.
+  - Technique: browser print (`window.print()`) with the report sheet of the padron (letterhead, print stamp, page numbers, `report-print.css`), the closest list precedent; the server PDF library is only used for receipts.
+  - Columns: apellido y nombre, DNI, phones, authorized persons ("Solo los padres" when none) and Firma, as the padron. No medical data, address or birth date.
+  - RED observed: the 6 new screen tests failed (no "Imprimir listado" button) and the utils test failed to resolve its module. GREEN observed: frontend `test` 135 files / 1435 tests and `typecheck` passed. Backend untouched, its suite not run.
+  - Not done: no check in a running application (browser or print preview).
 
 ## Next step
-T5.
+T6.
