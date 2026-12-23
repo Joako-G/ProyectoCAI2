@@ -35,6 +35,7 @@ beforeEach(async () => {
       received = { member, payment, actorId };
       return answer();
     },
+    uncollectedMembers: async () => [MEMBER],
   } as never;
   server = await listenOnFetchSafePort(createApp({ ...users.app, enrollmentService }));
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -89,6 +90,14 @@ describe('enrollment API', () => {
     const response = await send('secretary');
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: 'conflict', message: 'A member with this DNI already exists' });
+  });
+
+  // Reading the escapes needs only members:read, so it is not behind the collect capability.
+  it('lists the members who were never collected', async () => {
+    const response = await fetch(`${baseUrl}/api/enrollment/uncollected`, { headers: { cookie: cookies.secretary } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([{ ...MEMBER, consent: null }]);
+    expect((await fetch(`${baseUrl}/api/enrollment/uncollected`)).status).toBe(401);
   });
 
   it('refuses a body without a payment', async () => {

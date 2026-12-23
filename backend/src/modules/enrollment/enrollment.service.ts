@@ -13,6 +13,7 @@ export interface Enrollment {
 
 export interface EnrollmentServiceDeps {
   members: {
+    list(): Promise<Member[]>;
     create(raw: MemberCreateInput, actorId: string): Promise<Member>;
     removeNewlyCreated(member: Member, actorId: string): Promise<boolean>;
   };
@@ -20,6 +21,7 @@ export interface EnrollmentServiceDeps {
     removeForMember(memberId: string): Promise<void>;
   };
   payments: {
+    list(): Promise<Payment[]>;
     register(memberId: string, input: RegisterPaymentInput, actorId: string): Promise<Payment>;
     listForMember(memberId: string): Promise<Payment[]>;
   };
@@ -75,6 +77,19 @@ export function createEnrollmentService({ members, memberships, payments }: Enro
         await undoMember(member, actorId);
         throw new EnrollmentCollectionError(error);
       }
+    },
+
+    /**
+     * The active members who have never been collected: no payment at all, annulled ones aside, since an annulled
+     * payment settles nothing. Registering through this service cannot leave one, so a member here was either
+     * stored before it existed, imported, written straight into the database, or left by the one failure the
+     * compensation does not cover — the process dying between the two writes. Whichever it is, the club should
+     * collect them: it is the state in which an enrollment can still quietly be lost.
+     */
+    async uncollectedMembers(): Promise<Member[]> {
+      const [stored, paid] = await Promise.all([members.list(), payments.list()]);
+      const collected = new Set(paid.filter((payment) => !payment.annulment).map((payment) => payment.memberId));
+      return stored.filter((member) => member.status === 'active' && !collected.has(member.id));
     },
   };
 }

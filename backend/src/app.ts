@@ -179,11 +179,11 @@ if (options.paymentService) {
   app.use('/api/payments', requireCapability(authenticate, 'payments:read'), createPaymentRouter(options.paymentService, authenticate, options.receiptPdfService));
 }
 if (options.enrollmentService) {
-  // One act, so both capabilities: whoever registers a member here also collects their enrollment.
+  // Reading the uncollected members needs members:read; registering adds payments:collect in the router itself,
+  // because whoever takes on a member here also collects their enrollment.
   app.use(
     '/api/enrollment',
-    requireCapability(authenticate, 'members:write'),
-    requireCapability(authenticate, 'payments:collect'),
+    requireCapabilityByMethod(authenticate, { read: 'members:read', write: 'members:write' }),
     createEnrollmentRouter(options.enrollmentService, authenticate),
   );
 }

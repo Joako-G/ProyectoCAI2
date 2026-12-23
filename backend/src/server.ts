@@ -186,6 +186,7 @@ const enrollmentService = createEnrollmentService({
   members: memberService,
   memberships: membershipService,
   payments: {
+    list: () => paymentRepository.list(),
     register: (memberId, input, actorId) => paymentService.register(memberId, input, actorId),
     listForMember: async (memberId) => (await paymentRepository.list()).filter((payment) => payment.memberId === memberId),
   },

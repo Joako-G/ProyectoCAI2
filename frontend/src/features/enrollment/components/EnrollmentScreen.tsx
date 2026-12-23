@@ -4,10 +4,10 @@ import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/ho
 import { MemberForm } from '../../members/components/MemberForm';
 import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type ConsentDraft } from '../../members/consent/consent-draft';
 import { describeError } from '../../members/hooks/useMemberDetail';
-import { ApiError, createMember, fetchMembers } from '../../members/services/members-api';
+import { registerEnrollment } from '../services/enrollment-api';
+import { ApiError, fetchMembers } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
 import { emptyMemberForm, validateMemberForm, type FieldErrors, type MemberFormValues } from '../../members/utils/member-validation';
-import { registerPayment } from '../../payments/services/payments-api';
 import type { Charge, ChargeConcept, Payment, PaymentMethod } from '../../payments/types/payment';
 import { describePaymentError, newRequestId } from '../../payments/utils/payment-format';
 import { EnrollmentDone } from './EnrollmentDone';
@@ -63,7 +63,6 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
   const [dataFailure, setDataFailure] = useState<DataFailure>();
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<Member>();
   // Set once the enrollment was collected: the receipt and the welcome are offered before leaving.
   const [done, setDone] = useState<{ member: Member; payment: Payment }>();
   const [paymentError, setPaymentError] = useState<string>();
@@ -148,31 +147,24 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
     }
     setSaving(true);
     setPaymentError(undefined);
-    let member = saved;
-    if (!member) {
-      try {
-        member = await createMember({ ...input, consent: consentInput });
-        setSaved(member);
-      } catch (error) {
-        setSaving(false);
-        if (error instanceof ApiError && error.status === 409) {
-          setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
-          setStep('data');
-        } else if (error instanceof ApiError && error.code === 'validation_error') {
-          setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
-          setStep('data');
-        } else {
-          setPaymentError(describeError(error));
-        }
-        return;
-      }
-    }
     try {
-      const payment = await registerPayment({ memberId: member.id, concepts: conceptsFrom(charge), registration: {}, method, requestId: requestId.current });
-      setDone({ member, payment });
+      // One request: the server stores the member and the collection together, and keeps neither when either fails.
+      setDone(await registerEnrollment({ ...input, consent: consentInput }, { concepts: conceptsFrom(charge), method, requestId: requestId.current }));
     } catch (error) {
-      setPaymentError(describePaymentError(error));
       setSaving(false);
+      // The server marks the step that failed, because a refused charge and a duplicate DNI are both 409 and the
+      // screen must not tell them apart by reading the message.
+      if (error instanceof ApiError && error.stage === 'collection') {
+        setPaymentError(describePaymentError(error));
+      } else if (error instanceof ApiError && error.status === 409) {
+        setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
+        setStep('data');
+      } else if (error instanceof ApiError && error.code === 'validation_error') {
+        setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
+        setStep('data');
+      } else {
+        setPaymentError(describeError(error));
+      }
     }
   }
 
@@ -232,12 +224,10 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
           disciplines={disciplines}
           memberName={`${draft.firstName.trim()} ${draft.lastName.trim()}`}
           saving={saving}
-          savedMember={saved}
           error={paymentError}
           onBack={() => setStep('disciplines')}
           onCancel={onCancel}
           onConfirm={confirm}
-          onSkip={() => saved && onSaved(saved)}
         />
       ) : null}
     </section>

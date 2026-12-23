@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireCapability } from '../../middlewares/require-role.js';
 import { ValidationError } from '../../shared/errors.js';
 import type { Authenticator } from '../auth/auth.session.js';
 import type { Member, MemberCreateInput } from '../members/member.types.js';
@@ -36,8 +37,15 @@ function parsePayment(body: Record<string, unknown>) {
  */
 export function createEnrollmentRouter(service: EnrollmentService, authenticate: Authenticator): Router {
   const router = Router();
+  // Mounted behind members:read / members:write by method; registering also collects, so it adds that capability.
+  const collect = requireCapability(authenticate, 'payments:collect');
 
-  router.post('/', async (request, response) => {
+  // The members who were never collected, so an enrollment that escaped is visible instead of silent.
+  router.get('/uncollected', async (_request, response) => {
+    response.json((await service.uncollectedMembers()).map(toApi));
+  });
+
+  router.post('/', collect, async (request, response) => {
     const body = asRecord(request.body);
     // Handed over as it arrived, like `POST /api/members`: the member service owns every field rule.
     const enrolled = await service.registerNewMember(body.member as MemberCreateInput, parsePayment(body), authenticate(request)!.id);

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
-import type { Member } from '../../members/types/member';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { previewEnrollment } from '../../payments/services/payments-api';
 import type { Charge, PaymentMethod } from '../../payments/types/payment';
@@ -11,14 +10,10 @@ interface EnrollmentPaymentStepProps {
   disciplines: Discipline[];
   memberName: string;
   saving: boolean;
-  /** Set once the member exists but its collection failed: the member can no longer be edited from here. */
-  savedMember?: Member;
   error?: string;
   onBack: () => void;
   onCancel: () => void;
   onConfirm: (method: PaymentMethod, charge: Charge) => void;
-  /** Leaves the member as saved and uncollected; the collection can be done later from Cobros. */
-  onSkip: () => void;
 }
 
 /** Last step: what the secretary must collect, the payment method and the button that creates the member. */
@@ -27,12 +22,10 @@ export function EnrollmentPaymentStep({
   disciplines,
   memberName,
   saving,
-  savedMember,
   error,
   onBack,
   onCancel,
   onConfirm,
-  onSkip,
 }: EnrollmentPaymentStepProps) {
   const [charge, setCharge] = useState<Charge>();
   const [previewError, setPreviewError] = useState<string>();
@@ -54,17 +47,12 @@ export function EnrollmentPaymentStep({
   return (
     <div className="member-form member-form--desk">
       <p className="member-form__hint">
-        Cobrá {memberName} lo que se detalla y recién después presioná {savedMember ? 'Reintentar cobro' : 'Crear socio'}.
+        Cobrá {memberName} lo que se detalla y recién después presioná Crear socio.
       </p>
 
-      {savedMember ? (
-        <p className="form-alert" role="alert">
-          El socio se guardó (N° {savedMember.memberNumber}), pero el cobro no se pudo registrar. Reintentá el cobro o cobralo después desde la sección Cobros.
-          {error ? ` ${error}` : ''}
-        </p>
-      ) : error ? (
-        <p className="form-alert" role="alert">{error}</p>
-      ) : null}
+      {/* A failure stores nothing, member included, so there is never a half-saved alta to pick up: pressing again
+          starts clean. The idempotency key of the collection is what keeps a retry from charging twice. */}
+      {error ? <p className="form-alert" role="alert">{error}</p> : null}
       {previewError ? <p className="form-alert" role="alert">{previewError}</p> : null}
       {!charge && !previewError ? <p className="members-page__notice" role="status">Calculando el total…</p> : null}
 
@@ -107,16 +95,11 @@ export function EnrollmentPaymentStep({
         <button type="button" className="button button--secondary member-form__cancel" disabled={saving} onClick={onCancel}>
           Cancelar
         </button>
-        <button type="button" className="button button--secondary" disabled={saving || savedMember !== undefined} onClick={onBack}>
+        <button type="button" className="button button--secondary" disabled={saving} onClick={onBack}>
           Volver
         </button>
-        {savedMember ? (
-          <button type="button" className="button button--secondary" disabled={saving} onClick={onSkip}>
-            Ir al socio
-          </button>
-        ) : null}
         <button type="button" className="button button--primary" disabled={!charge || !method || saving} onClick={() => charge && method && onConfirm(method, charge)}>
-          {saving ? 'Guardando…' : savedMember ? 'Reintentar cobro' : 'Crear socio'}
+          {saving ? 'Guardando…' : 'Crear socio'}
         </button>
       </div>
     </div>

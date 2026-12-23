@@ -27,9 +27,9 @@ function setup(options: {
     listForMember: vi.fn(options.listForMember ?? (async () => [] as Payment[])),
   };
   const service = createEnrollmentService({
-    members: { create: calls.create, removeNewlyCreated: calls.removeNewlyCreated },
+    members: { list: async () => [], create: calls.create, removeNewlyCreated: calls.removeNewlyCreated },
     memberships: { removeForMember: calls.removeForMember },
-    payments: { register: calls.register, listForMember: calls.listForMember },
+    payments: { list: async () => [], register: calls.register, listForMember: calls.listForMember },
   });
   return { service, calls };
 }
@@ -90,11 +90,42 @@ describe('registering a new member and collecting are one act', () => {
   it('reports a creation failure untouched, with nothing to compensate', async () => {
     const duplicate = new ConflictError('DNI already registered');
     const service = createEnrollmentService({
-      members: { create: async () => { throw duplicate; }, removeNewlyCreated: async () => true },
+      members: { list: async () => [], create: async () => { throw duplicate; }, removeNewlyCreated: async () => true },
       memberships: { removeForMember: async () => undefined },
-      payments: { register: async () => PAYMENT, listForMember: async () => [] },
+      payments: { list: async () => [], register: async () => PAYMENT, listForMember: async () => [] },
     });
 
     await expect(service.registerNewMember(INPUT, PAYMENT_INPUT, ACTOR)).rejects.toBe(duplicate);
+  });
+});
+
+describe('the members who were never collected', () => {
+  const member = (id: string, status = 'active') => ({ id, status } as unknown as Member);
+  const paymentOf = (memberId: string, annulled = false) =>
+    ({ id: `payment-${memberId}`, memberId, ...(annulled ? { annulment: { reason: 'test' } } : {}) } as unknown as Payment);
+
+  function uncollected(stored: Member[], paid: Payment[]) {
+    return createEnrollmentService({
+      members: { list: async () => stored, create: async () => MEMBER, removeNewlyCreated: async () => true },
+      memberships: { removeForMember: async () => undefined },
+      payments: { list: async () => paid, register: async () => PAYMENT, listForMember: async () => [] },
+    }).uncollectedMembers();
+  }
+
+  it('finds an active member with no payment at all', async () => {
+    expect(await uncollected([member('orphan')], [])).toEqual([member('orphan')]);
+  });
+
+  it('leaves out a member who has a live payment', async () => {
+    expect(await uncollected([member('paid')], [paymentOf('paid')])).toEqual([]);
+  });
+
+  // An annulled payment settles nothing, so the member is as uncollected as one who never paid.
+  it('still finds a member whose only payment was annulled', async () => {
+    expect(await uncollected([member('annulled')], [paymentOf('annulled', true)])).toEqual([member('annulled')]);
+  });
+
+  it('leaves out a member who is no longer active', async () => {
+    expect(await uncollected([member('gone', 'inactive')], [])).toEqual([]);
   });
 });
