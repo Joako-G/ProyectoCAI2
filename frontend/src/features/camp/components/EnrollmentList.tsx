@@ -47,7 +47,7 @@ export function EnrollmentList({ filters, today, canManage, onFilter, onNew, onO
           <button type="button" className="button button--primary" onClick={onNew}>Nueva inscripción</button>
         </div>
       ) : null}
-      <form className="members-toolbar__search" onSubmit={handleSearch}>
+      <form className="members-toolbar__search camp-filters" onSubmit={handleSearch}>
         <label className="members-toolbar__search-field">
           <span className="members-toolbar__search-label table-head">Turno</span>
           <select value={turno} onChange={(event) => onFilter({ ...filters, turno: event.target.value as CampEnrollmentFilters['turno'] })}>

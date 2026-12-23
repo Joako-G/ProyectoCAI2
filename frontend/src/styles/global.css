@@ -1321,6 +1321,34 @@ legend.discipline-form__step-title {
   font-size: 13px;
 }
 
+/* The camp list has four filters in one row: let them wrap instead of squeezing the DNI search to nothing. */
+.members-toolbar__search.camp-filters {
+  flex-wrap: wrap;
+}
+
+.camp-filters .members-toolbar__search-field {
+  flex: 1 1 11rem;
+}
+
+.camp-filters .members-toolbar__search-field select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The camp list filter "Activos hoy" sits inside a form: undo app.css's full-width, 49px `form input`. */
+.members-toolbar__search .payments-check {
+  flex: none;
+  white-space: nowrap;
+}
+
+.members-toolbar__search .payments-check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+}
+
 .payments-pauses {
   margin: 12px 0 0;
   padding: 0;

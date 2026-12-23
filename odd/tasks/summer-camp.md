@@ -88,6 +88,13 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - RED observed: 7 of the 8 camp test files failed (missing modules, no tabs). GREEN observed: frontend `test` 133 files / 1425 tests, `typecheck` and `build` passed (the build keeps a chunk size warning). Backend untouched, its suite not run.
   - About 2,200 changed lines, over the heuristic: four screens with their validation, most of the rest tests.
   - Not done: no check in a running application (browser).
+  - Commit `e71ca77`.
+- 2026-12-23: browser check of T1–T4 (parent, local dev database, head secretary account): migrations 209–211 applied on start; enrollment created with a pick-up person (end date 04/01 → 18/01 shown and stored); medical record validation (allergy detail required) and save; charge preview for agreement (−$24.000, total $96.000) and cash (−$5.000, total $115.000); confirmation, receipt N.º 1, PDF served (200, `application/pdf`); modality and start date disabled with a live charge; annulment with a reason, annulled history shown, fields unlocked; list shows the enrollee. Test data left in the local database: enrollment "Tomás Prueba" (DNI 50123456) and annulled receipt N.º 1.
+  - Found: in the list filters the "Activos hoy" checkbox renders as a large box overlapping the modality select (narrow pane, about 726 px). Clicking the active "Inscriptos" tab while editing does not return to the list.
+  - Not checked: secretary and teacher roles, member discount with a real member, mobile layout.
+- 2026-12-23: both findings fixed (route: inline, parent; one component and one stylesheet). Pressing the open tab remounts its panel, so "Inscriptos" goes back to the list (filters reset). The list filters wrap (`camp-filters`), the selects can shrink, and the "Activos hoy" checkbox undoes app.css's 49px `form input`.
+  - RED observed: new `CampView` test "goes back to the list when Inscriptos is pressed while a form is open" failed. GREEN: `src/features/camp` 8 files / 44 tests; frontend `typecheck` passed. Whole frontend suite not rerun (one component and CSS changed).
+  - Browser: filters render in one row at 1280 px and wrap at about 726 px with no overlap; the tab returns from the new-enrollment form to the list.
 
 ## Next step
 T5.

@@ -10,6 +10,13 @@ const TABS = [
 /** Container of the summer camp section: the enrolled children, and the season with its tariffs. */
 export function CampView(props: EnrollmentsPanelProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('enrollments');
+  // Pressing the tab that is already open starts it over (back to the list from a form or a detail).
+  const [restart, setRestart] = useState(0);
+
+  function open(id: (typeof TABS)[number]['id']) {
+    if (id === tab) setRestart((count) => count + 1);
+    setTab(id);
+  }
 
   return (
     <div className="pricing-view">
@@ -23,14 +30,14 @@ export function CampView(props: EnrollmentsPanelProps) {
             aria-selected={tab === id}
             aria-controls="camp-tabpanel"
             className={`button ${tab === id ? 'button--primary' : 'button--secondary'}`}
-            onClick={() => setTab(id)}
+            onClick={() => open(id)}
           >
             {label}
           </button>
         ))}
       </div>
       <div id="camp-tabpanel" role="tabpanel" aria-labelledby={`camp-tab-${tab}`} className="pricing-view">
-        {tab === 'enrollments' ? <EnrollmentsPanel {...props} /> : <SeasonPanel canManage={props.canManage} />}
+        {tab === 'enrollments' ? <EnrollmentsPanel key={restart} {...props} /> : <SeasonPanel key={restart} canManage={props.canManage} />}
       </div>
     </div>
   );

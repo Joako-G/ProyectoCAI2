@@ -24,4 +24,22 @@ describe('CampView', () => {
     expect(screen.getByRole('tab', { name: 'Temporada' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByLabelText('Quincena')).toHaveValue('120000');
   });
+
+  it('goes back to the list when "Inscriptos" is pressed while a form is open', async () => {
+    stubCampApi({
+      'GET /api/camp/season': () => jsonResponse(buildCampSeason()),
+      'GET /api/camp/enrollments': () => jsonResponse([]),
+      'GET /api/camp/charges': () => jsonResponse([]),
+    });
+    const user = userEvent.setup();
+    render(<CampView canManage canReadMedical canCollect canAnnul />);
+    await screen.findByText('No hay inscripciones para mostrar.');
+
+    await user.click(screen.getByRole('button', { name: 'Nueva inscripción' }));
+    expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Inscriptos' }));
+    expect(await screen.findByText('No hay inscripciones para mostrar.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
+  });
 });
