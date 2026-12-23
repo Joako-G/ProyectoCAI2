@@ -101,5 +101,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - RED observed: the 6 new screen tests failed (no "Imprimir listado" button) and the utils test failed to resolve its module. GREEN observed: frontend `test` 135 files / 1435 tests and `typecheck` passed. Backend untouched, its suite not run.
   - Not done: no check in a running application (browser or print preview).
 
+- 2026-12-23: browser check of T5 (parent): "Imprimir listado" opens the list; turno mañana on 05/01/2027 shows "Prueba, Tomás", DNI, the mother's phone, the pick-up person and the signature column, with the title "Colonia de vacaciones — Turno mañana (8:30 a 12:30)" and the count; turno tarde shows "No hay inscriptos en ese turno para esa fecha.". No medical data shown. The print dialog itself (A4 fit, no blank page) was not opened.
+
 ## Next step
 T6.
