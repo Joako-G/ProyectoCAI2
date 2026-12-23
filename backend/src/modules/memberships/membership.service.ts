@@ -74,6 +74,18 @@ export function createMembershipService({ repository, now = () => new Date() }: 
   return {
     syncMember,
 
+    /**
+     * Drops every membership of a member, for the enrollment compensation ONLY: the member row it belonged to was
+     * just removed, and nothing points back from `memberships` to `members` to clean them up. Not a way to end a
+     * membership — that is `syncMember`, which keeps the history. No route reaches this.
+     */
+    async removeForMember(memberId: string): Promise<void> {
+      await repository.mutate((memberships) => ({
+        memberships: memberships.filter((membership) => membership.memberId !== memberId),
+        result: undefined,
+      }));
+    },
+
     // Aligns the history with the members' current disciplines (used at startup, because the members
     // and memberships files cannot be written atomically together). A member with no history yet is
     // backfilled from their memberSince date; everyone else is synced as of the date their disciplines last

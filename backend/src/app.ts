@@ -37,6 +37,7 @@ import type { MembershipService } from './modules/memberships/membership.service
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
 import { createStandingRouter, type StandingApi } from './modules/standings/standing.routes.js';
+import { createEnrollmentRouter } from './modules/enrollment/enrollment.routes.js';
 import { createPaymentRouter } from './modules/payments/payment.routes.js';
 import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
@@ -45,6 +46,7 @@ import { createRentalReceiptService } from './modules/rentals/rental.receipt.js'
 import { createRentalRouter } from './modules/rentals/rental.routes.js';
 import type { RentalService } from './modules/rentals/rental.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
+import type { EnrollmentService } from './modules/enrollment/enrollment.service.js';
 import type { PaymentService } from './modules/payments/payment.service.js';
 import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
 import type { PricingConfigService } from './modules/payments/pricing-config.service.js';
@@ -72,6 +74,7 @@ export interface AppDependencies {
   membershipService?: MembershipService;
   pricingConfigService?: PricingConfigService;
   paymentService?: PaymentService;
+  enrollmentService?: EnrollmentService;
   // Trial classes charged by DNI, served under /api/payments/trial-classes.
   trialClassService?: TrialClassService;
   // Rentals of club spaces (RF-16), served under /api/rentals.
@@ -174,6 +177,15 @@ if (options.rentalService) {
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
   app.use('/api/payments', requireCapability(authenticate, 'payments:read'), createPaymentRouter(options.paymentService, authenticate, options.receiptPdfService));
+}
+if (options.enrollmentService) {
+  // One act, so both capabilities: whoever registers a member here also collects their enrollment.
+  app.use(
+    '/api/enrollment',
+    requireCapability(authenticate, 'members:write'),
+    requireCapability(authenticate, 'payments:collect'),
+    createEnrollmentRouter(options.enrollmentService, authenticate),
+  );
 }
 if (options.reportService) {
   // Read-only: reports:read for every request, and the router has no write route.
