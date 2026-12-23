@@ -59,8 +59,11 @@ export interface MemberAccount {
   enrollmentAvailable: boolean;
   /** The current month's fees, offered with the enrollment to a deregistered member whose old debt is all paid. */
   reregistration?: OwedPeriod;
-  /** The current month's marks of months without activity: those disciplines owe no activity fee this month. */
-  activityPauses: Array<{ disciplineId: string; period: Period }>;
+  /**
+   * The marks of months without activity, every month's: those disciplines owe no activity fee in that month.
+   * `markedOn` is the club day the mark was made, which is what decides the same-day undo of a settled month.
+   */
+  activityPauses: Array<{ disciplineId: string; period: Period; markedOn: ClubDate }>;
   /** The next month's fees, offered only to an up-to-date member while that month costs the same. */
   advance?: OwedPeriod;
 }

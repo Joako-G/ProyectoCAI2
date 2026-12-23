@@ -81,6 +81,8 @@ export interface MemberAccount {
 export interface ActivityPauseMark {
   disciplineId: string;
   period: Period;
+  /** The club day the mark was made: a settled month can still be undone on that day, so a mis-click is fixable. */
+  markedOn: string;
 }
 
 /** What `POST /api/payments/members/:id/activity-pauses` stores and answers. */

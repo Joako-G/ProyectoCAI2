@@ -31,14 +31,18 @@ export function registerPayment(body: RegisterRequest): Promise<Payment> {
   return request<Payment>(BASE, sendJson('POST', body));
 }
 
-/** Marks the current month as without activity for one discipline: that month then owes the social fee only. */
-export function markActivityPause(memberId: string, disciplineId: string): Promise<ActivityPause> {
-  return request<ActivityPause>(`${memberUrl(memberId)}/activity-pauses`, sendJson('POST', { disciplineId }));
+/**
+ * Marks a month as without activity for one discipline: that month then owes the social fee only.
+ * `period` is any month the fee is still owed in; left out, the server marks the current one.
+ */
+export function markActivityPause(memberId: string, disciplineId: string, period?: string): Promise<ActivityPause> {
+  return request<ActivityPause>(`${memberUrl(memberId)}/activity-pauses`, sendJson('POST', { disciplineId, ...(period === undefined ? {} : { period }) }));
 }
 
-/** Undoes the current month's mark of a discipline. */
-export function undoActivityPause(memberId: string, disciplineId: string): Promise<void> {
-  return request<void>(`${memberUrl(memberId)}/activity-pauses/${encodeURIComponent(disciplineId)}`, { method: 'DELETE' });
+/** Undoes a discipline's mark; without `period` the server undoes the current month's. */
+export function undoActivityPause(memberId: string, disciplineId: string, period?: string): Promise<void> {
+  const query = period === undefined ? '' : `?period=${encodeURIComponent(period)}`;
+  return request<void>(`${memberUrl(memberId)}/activity-pauses/${encodeURIComponent(disciplineId)}${query}`, { method: 'DELETE' });
 }
 
 /** Where the browser downloads the receipt PDF of a payment; the session cookie authorizes the request. */

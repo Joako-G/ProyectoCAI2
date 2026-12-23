@@ -6,7 +6,7 @@ import { annulPayment, markActivityPause, previewCharge, registerPayment, undoAc
 import type { Payment, PreviewRequest, RegisterDraft } from '../types/payment';
 import { conceptKey, describePaymentError, isAmbiguousWriteFailure, newRequestId } from '../utils/payment-format';
 import { AccountSummary } from './AccountSummary';
-import { ActivityPauses, markableDisciplineIds } from './ActivityPauses';
+import { ActivityPauses, markableFees, undoableMarks } from './ActivityPauses';
 import { PaymentForm } from './PaymentForm';
 import { PaymentHistory } from './PaymentHistory';
 import { ReceiptView } from './ReceiptView';
@@ -86,11 +86,12 @@ export function MemberPayments({ member, canCollect, canAnnul }: MemberPaymentsP
     }
   }
 
-  // Marks or undoes the current month without activity of one discipline; the account is re-read either way.
-  async function handlePause(disciplineId: string, write: (memberId: string, disciplineId: string) => Promise<unknown>) {
+  // Marks or undoes a month without activity of one discipline; the account is re-read either way. The month is
+  // always named, so a past owed one goes to the server as itself and never as today's.
+  async function handlePause(disciplineId: string, period: string, write: (memberId: string, disciplineId: string, period: string) => Promise<unknown>) {
     setPauseError(undefined);
     try {
-      await writeAndRefresh(write(member.id, disciplineId));
+      await writeAndRefresh(write(member.id, disciplineId, period));
     } catch (error) {
       setPauseError(describePaymentError(error));
     }
@@ -126,14 +127,15 @@ export function MemberPayments({ member, canCollect, canAnnul }: MemberPaymentsP
         <p className="form-alert" role="status">Este socio está dado de baja: no puede registrar pagos.</p>
       ) : null}
       {receipt ? <ReceiptView payment={receipt} member={member} disciplines={disciplines} onClose={() => setReceipt(undefined)} /> : null}
-      {/* Only the current month, only for a member who still pays: a deregistered one has a frozen debt. */}
-      {canPay && account.standing !== 'deregistered' && (markableDisciplineIds(account).length > 0 || account.activityPauses.length > 0) ? (
+      {/* Any owed month, only for a member who still pays: a deregistered one has a frozen debt. A month the member
+          has settled offers nothing, so the section goes once there is neither a fee to waive nor a mark to take back. */}
+      {canPay && account.standing !== 'deregistered' && (markableFees(account).length > 0 || undoableMarks(account).length > 0) ? (
         <ActivityPauses
           account={account}
           disciplines={disciplines}
           error={pauseError}
-          onMark={(disciplineId) => handlePause(disciplineId, markActivityPause)}
-          onUndo={(disciplineId) => handlePause(disciplineId, undoActivityPause)}
+          onMark={(disciplineId, period) => handlePause(disciplineId, period, markActivityPause)}
+          onUndo={(disciplineId, period) => handlePause(disciplineId, period, undoActivityPause)}
         />
       ) : null}
       {canPay ? (
