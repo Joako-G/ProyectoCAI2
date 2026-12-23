@@ -37,7 +37,7 @@ export function CampView(props: EnrollmentsPanelProps) {
         ))}
       </div>
       <div id="camp-tabpanel" role="tabpanel" aria-labelledby={`camp-tab-${tab}`} className="pricing-view">
-        {tab === 'enrollments' ? <EnrollmentsPanel key={restart} {...props} /> : <SeasonPanel key={restart} canManage={props.canManage} />}
+        {tab === 'enrollments' ? <EnrollmentsPanel key={restart} {...props} /> : <SeasonPanel key={restart} canManage={props.canManage} canReadMedical={props.canReadMedical} />}
       </div>
     </div>
   );

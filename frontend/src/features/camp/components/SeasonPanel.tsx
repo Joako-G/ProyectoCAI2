@@ -1,8 +1,9 @@
 import { useCampSeason } from '../hooks/useCampSeason';
+import { MedicalPurgeSection } from './MedicalPurgeSection';
 import { SeasonForm } from './SeasonForm';
 
-/** Container of the season and its tariffs. */
-export function SeasonPanel({ canManage }: { canManage: boolean }) {
+/** Container of the season and its tariffs, with the deletion of its medical records for who may do it. */
+export function SeasonPanel({ canManage, canReadMedical = false }: { canManage: boolean; canReadMedical?: boolean }) {
   const { state, save, reload, submit } = useCampSeason();
 
   if (state.phase === 'loading') {
@@ -21,9 +22,12 @@ export function SeasonPanel({ canManage }: { canManage: boolean }) {
   }
 
   return (
-    <section className="card pricing-section" aria-labelledby="camp-season-title">
-      <h2 id="camp-season-title" className="pricing-section__title">Temporada y aranceles</h2>
-      <SeasonForm season={state.season} canManage={canManage} save={save} onSubmit={(season) => void submit(season)} />
-    </section>
+    <>
+      <section className="card pricing-section" aria-labelledby="camp-season-title">
+        <h2 id="camp-season-title" className="pricing-section__title">Temporada y aranceles</h2>
+        <SeasonForm season={state.season} canManage={canManage} save={save} onSubmit={(season) => void submit(season)} />
+      </section>
+      {canManage && canReadMedical ? <MedicalPurgeSection /> : null}
+    </>
   );
 }

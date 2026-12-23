@@ -20,6 +20,7 @@ import { createCampChargeRouter } from './modules/camp/camp-charge.routes.js';
 import type { CampChargeService } from './modules/camp/camp-charge.service.js';
 import { createCampEnrollmentRouter } from './modules/camp/camp-enrollment.routes.js';
 import type { CampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
+import { createCampMedicalPurgeRouter } from './modules/camp/camp-medical.routes.js';
 import type { CampMedicalService } from './modules/camp/camp-medical.service.js';
 import { createCampSeasonRouter } from './modules/camp/camp-season.routes.js';
 import type { CampSeasonService } from './modules/camp/camp-season.service.js';
@@ -179,6 +180,10 @@ if (options.rentalService) {
 if (options.campEnrollmentService && options.campMedicalService) {
   // Mounted before the season router, which would ask for camp:manage on every write. The router adds its own capabilities.
   app.use('/api/camp/enrollments', requireCapability(authenticate, 'camp:read'), createCampEnrollmentRouter(options.campEnrollmentService, options.campMedicalService, authenticate));
+}
+if (options.campMedicalService) {
+  // Before the season router. Deleting the health data of a whole season asks for both capabilities.
+  app.use('/api/camp/season/medical-purge', requireCapability(authenticate, 'camp:manage'), requireCapability(authenticate, 'camp:medical'), createCampMedicalPurgeRouter(options.campMedicalService, authenticate));
 }
 if (options.campChargeService) {
   // Before the season router, like the enrollments. Charging adds payments:collect and annulling payments:annul.

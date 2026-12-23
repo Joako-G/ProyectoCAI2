@@ -23,9 +23,13 @@ export const AUDIT_ENTITY_TYPES = [
   'camp_season',
   'camp_enrollment',
   'camp_medical_record',
+  'camp_medical_purge',
   'camp_charge',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
+
+/** The actor id of what the server does by itself, such as a scheduled deletion. No user has it. */
+export const SYSTEM_ACTOR_ID = 'system';
 
 /** Who did it, as they were when they did it: a user's name can change later. */
 export interface AuditActor {

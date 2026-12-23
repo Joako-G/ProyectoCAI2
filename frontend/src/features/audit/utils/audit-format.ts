@@ -76,6 +76,7 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   camp_season: 'Temporada de colonia',
   camp_enrollment: 'Inscripciones de colonia',
   camp_medical_record: 'Fichas médicas de colonia',
+  camp_medical_purge: 'Borrado de fichas médicas de colonia',
   camp_charge: 'Cobros de colonia',
 };
 

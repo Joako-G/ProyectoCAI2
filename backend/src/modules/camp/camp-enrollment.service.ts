@@ -98,6 +98,7 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
           ...withEndDate(input),
           ...(memberId !== undefined && { memberId }),
           consent: current.consent,
+          ...(current.medicalPurgedAt !== undefined && { medicalPurgedAt: current.medicalPurgedAt }),
           createdBy: current.createdBy,
           createdAt: current.createdAt,
         };

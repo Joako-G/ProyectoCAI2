@@ -57,3 +57,9 @@ describe('user-format', () => {
     expect(toUserPayload({ ...form, role: 'secretary' }, false)).not.toHaveProperty('disciplineIds');
   });
 });
+
+describe('roleLabel', () => {
+  it('names the actor of what the system does by itself, as the audit log shows it', () => {
+    expect(roleLabel('system')).toBe('Automático');
+  });
+});

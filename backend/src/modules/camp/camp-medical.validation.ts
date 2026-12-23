@@ -50,3 +50,10 @@ export function parseMedicalRecord(body: unknown): CampMedicalInput {
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   return { ...(answers as unknown as CampMedicalInput), bloodType, healthRecommendations, signedBy };
 }
+
+/** The purge cannot be undone, so the request has to say so. */
+export function assertPurgeConfirmed(raw: unknown): void {
+  if ((raw as { confirm?: unknown } | null | undefined)?.confirm !== true) {
+    throw new ValidationError({ confirm: 'Must be true to delete the medical records' });
+  }
+}

@@ -53,15 +53,19 @@ export async function createEnrollmentContext(members: Array<{ id: string; dni: 
   const recorded: AuditRecordInput[] = [];
   const audit: AuditRecorder = { record: async (input) => { recorded.push(input); } };
   const repository = createPgCampEnrollmentRepository(pool);
+  // Tests may move the clock and the season under the medical record service.
+  const clock = { now: NOW };
+  const season: CampSeason = { ...DEFAULT_CAMP_SEASON };
+  const seasons = { get: async () => ({ ...season }) };
   const service = createCampEnrollmentService({
     repository,
-    seasons: { get: async () => ({ ...DEFAULT_CAMP_SEASON }) },
+    seasons,
     members: { list: async () => members },
     audit,
     now: () => NOW,
   });
-  const medical = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: repository, audit, now: () => NOW });
-  return { pool, service, medical, recorded };
+  const medical = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: repository, seasons, audit, now: () => clock.now });
+  return { pool, service, medical, recorded, clock, season };
 }
 
 export interface ChargeMember {
@@ -73,9 +77,8 @@ export interface ChargeMember {
 /** The enrollment context plus the charge service over the same tables, with a season and members the test may change. */
 export async function createChargeContext(members: ChargeMember[] = []) {
   const context = await createEnrollmentContext(members);
-  const { pool, recorded } = context;
+  const { pool, recorded, season } = context;
   await pool.query('UPDATE receipt_counter SET last_number = 0');
-  const season: CampSeason = { ...DEFAULT_CAMP_SEASON };
   const repository = createPgCampChargeRepository(pool);
   const charges = createCampChargeService({
     repository,
@@ -85,7 +88,7 @@ export async function createChargeContext(members: ChargeMember[] = []) {
     audit: { record: async (input) => { recorded.push(input); } },
     now: () => NOW,
   });
-  return { ...context, charges, chargeRepository: repository, season, members };
+  return { ...context, charges, chargeRepository: repository, members };
 }
 
 export function chargeBody(enrollmentId: string, overrides: Record<string, unknown> = {}) {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { clubDay, formatDay } from '../../audit/utils/audit-format';
 import { useRead } from '../hooks/useRead';
 import { fetchCampMedicalRecord, saveCampMedicalRecord } from '../services/camp-enrollment-api';
 import type { CampMedicalInput, CampMedicalRecord } from '../types/medical';
@@ -23,6 +24,16 @@ function MedicalFacts({ record }: { record: CampMedicalRecord }) {
         <div className="detail-fact" key={label}><dt>{label}</dt><dd>{value}</dd></div>
       ))}
     </dl>
+  );
+}
+
+/** "Ficha médica" of an enrollment whose record was deleted: nothing to read, load or edit. */
+export function PurgedMedicalSection({ purgedAt }: { purgedAt: string }) {
+  return (
+    <section className="card payments-section" aria-label="Ficha médica">
+      <h2 className="payments-section__title">Ficha médica</h2>
+      <p className="payments-meta">{`La ficha médica se borró al terminar la temporada (${formatDay(clubDay(new Date(purgedAt)))}).`}</p>
+    </section>
   );
 }
 

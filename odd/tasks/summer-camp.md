@@ -48,7 +48,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 - [x] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
 - [x] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
 - [x] T5 — Printable list per turno with the authorized pick-up persons.
-- [ ] T6 — Medical record purge when the season ends (scheduled) plus a manual action; audited without personal data.
+- [x] T6 — Medical record purge when the season ends (scheduled) plus a manual action; audited without personal data.
 
 ## Progress
 - 2026-12-22: owners' answers collected; exploration done (requirements, members, trial classes, payments, reports). Feature document created.
@@ -102,6 +102,15 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - Not done: no check in a running application (browser or print preview).
 
 - 2026-12-23: browser check of T5 (parent): "Imprimir listado" opens the list; turno mañana on 05/01/2027 shows "Prueba, Tomás", DNI, the mother's phone, the pick-up person and the signature column, with the title "Colonia de vacaciones — Turno mañana (8:30 a 12:30)" and the count; turno tarde shows "No hay inscriptos en ese turno para esa fecha.". No medical data shown. The print dialog itself (A4 fit, no blank page) was not opened.
+- 2026-12-23: T6 done (route: delegated direct writer). Migration `212_add_camp_medical_purge.sql` (`camp_enrollments.medical_purged_at`), `POST /api/camp/season/medical-purge` (`{ "confirm": true }`, answers `{ count }`), a daily scheduler, audit entity `camp_medical_purge`, "Fichas médicas" in the "Temporada" tab and a notice in the enrollment detail.
+  - Scope: enrollments whose start date is within the saved season. Only those that had a record are deleted and marked; a marked enrollment refuses a new record (409). Enrollments and charges are untouched (D1).
+  - Scheduling: as the deregistration checks, at server start and then every 24 hours; it purges only when the club's today is after the season's end date, so it can lag the end by up to a day, and a server that was off purges at its next start.
+  - The manual action is allowed at any time, with the confirmation. It needs both `camp:manage` and `camp:medical` (both secretary roles hold them).
+  - Audit: only a purge that deleted something leaves an entry (action `delete`); its id is `<season start>_<count>`. The scheduler's actor is the new fixed `system` ("Sistema", "Automático"). No names, DNIs or health data.
+  - RED observed: 13 backend tests failed and the scheduler suite failed to resolve its module; 9 frontend tests failed. GREEN observed: backend `test` 185 files / 2870 tests and `tests/database` 5 files / 24 tests; frontend `test` 136 files / 1445 tests; both typechecks passed (plain `pnpm`).
+  - Not done: no check in a running application (browser); a dev backend must be restarted to apply migration 212.
+  - Limitation: database backups made before a purge still contain the medical records; they follow the backup retention (noted in `docs/backup-restore.md`). Backup code is unchanged.
+  - To confirm with the owners: if the season dates are replaced by the next season's before the purge ran, the old records are not selected by it; a "mes completo" started late in February runs past the season end, so its record is deleted while the child still attends; after an early manual purge the detail still says the record was deleted "al terminar la temporada".
 
 ## Next step
-T6.
+Feature complete on `manu`; push and PR are the user's decision.

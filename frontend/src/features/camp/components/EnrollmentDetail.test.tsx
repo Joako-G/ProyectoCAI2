@@ -63,6 +63,16 @@ describe('enrollment detail', () => {
 });
 
 describe('medical record', () => {
+  it('says the record was deleted when the season ended, without fetching it or offering to load one', async () => {
+    const fetchMock = stubApi({}, buildEnrollment({ medicalPurgedAt: '2027-03-01T02:00:00.000Z' }));
+    await openDetail();
+
+    // 23:00 of 28 February in the club.
+    expect(region('Ficha médica').getByText('La ficha médica se borró al terminar la temporada (28/02/2027).')).toBeInTheDocument();
+    expect(region('Ficha médica').queryByRole('button')).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, `GET ${MEDICAL}`)).toHaveLength(0);
+  });
+
   it('shows the stored answers', async () => {
     stubApi();
     await openDetail();

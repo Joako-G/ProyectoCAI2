@@ -53,6 +53,8 @@ export interface CampEnrollment extends CampEnrollmentInput {
   /** The member that had the same DNI when the enrollment was recorded. */
   memberId?: string;
   consent: CampConsent;
+  /** ISO instant the medical record was deleted by the season purge; no record can be stored after it. */
+  medicalPurgedAt?: string;
   createdBy: string;
   /** ISO instant. */
   createdAt: string;

@@ -433,6 +433,15 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'create', entityType: 'camp_medical_record', entityId: id, changedFields: [] }),
     };
   },
+  'POST /api/camp/season/medical-purge': async (api) => {
+    const id = await createEnrollment(api);
+    await api.call('PUT', `/api/camp/enrollments/${id}/medical`, medicalBody());
+    return {
+      send: () => api.call('POST', '/api/camp/season/medical-purge', { confirm: true }),
+      // Only the season and how many records: never whose they were.
+      expected: () => ({ action: 'delete', entityType: 'camp_medical_purge', entityId: expect.stringMatching(/^2026-12-14_\d+$/), changedFields: [] }),
+    };
+  },
   'POST /api/camp/charges': async (api) => {
     const enrollmentId = await createEnrollment(api);
     return {
@@ -524,7 +533,7 @@ async function startApp(failingAudit = false) {
   const campSeasonService = createCampSeasonService({ repository: createPgCampSeasonRepository(db.pool), audit: auditService });
   const campEnrollmentRepository = createPgCampEnrollmentRepository(db.pool);
   const campEnrollmentService = createCampEnrollmentService({ repository: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService, now });
-  const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(db.pool), enrollments: campEnrollmentRepository, audit: auditService, now });
+  const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(db.pool), enrollments: campEnrollmentRepository, seasons: campSeasonService, audit: auditService, now });
   const campChargeService = createCampChargeService({ repository: createPgCampChargeRepository(db.pool), enrollments: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService, now });
   const paymentRepository = createPgPaymentRepository(db.pool);
   const trialClassRepository = createPgTrialClassRepository(db.pool);

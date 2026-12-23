@@ -25,6 +25,7 @@ interface CampEnrollmentRow {
   consentGivenOn: string;
   consentRecordedBy: string;
   consentRecordedAt: Date;
+  medicalPurgedAt: Date | null;
   createdBy: string;
   createdAt: Date;
 }
@@ -34,12 +35,12 @@ const SELECT = `SELECT id, first_name AS "firstName", last_name AS "lastName", d
     own_phone AS "ownPhone", father_phone AS "fatherPhone", mother_phone AS "motherPhone", email, turno, modality,
     starts_on::text AS "startsOn", ends_on::text AS "endsOn", member_id AS "memberId", pickup_persons AS "pickupPersons",
     guardian_name AS "guardianName", consent_given_on::text AS "consentGivenOn", consent_recorded_by AS "consentRecordedBy",
-    consent_recorded_at AS "consentRecordedAt", created_by AS "createdBy", created_at AS "createdAt"
+    consent_recorded_at AS "consentRecordedAt", medical_purged_at AS "medicalPurgedAt", created_by AS "createdBy", created_at AS "createdAt"
   FROM camp_enrollments`;
 
 // Absent optional values are left out (not null), so a record reads back exactly as the service built it.
 function toEnrollment(row: CampEnrollmentRow): CampEnrollment {
-  const { ownPhone, fatherPhone, motherPhone, email, memberId, pickupPersons, guardianName, consentGivenOn, consentRecordedBy, consentRecordedAt, createdAt, ...rest } = row;
+  const { ownPhone, fatherPhone, motherPhone, email, memberId, pickupPersons, guardianName, consentGivenOn, consentRecordedBy, consentRecordedAt, medicalPurgedAt, createdAt, ...rest } = row;
   return {
     ...rest,
     ...(ownPhone !== null && { ownPhone }),
@@ -50,6 +51,7 @@ function toEnrollment(row: CampEnrollmentRow): CampEnrollment {
     // jsonb does not keep the order of the keys, and the audit compares the stored list with the new one.
     pickupPersons: pickupPersons.map(({ fullName, dni, relationship }) => ({ fullName, dni, relationship })),
     consent: { guardianName, givenOn: consentGivenOn, recordedBy: consentRecordedBy, recordedAt: consentRecordedAt.toISOString() },
+    ...(medicalPurgedAt !== null && { medicalPurgedAt: medicalPurgedAt.toISOString() }),
     createdAt: createdAt.toISOString(),
   };
 }

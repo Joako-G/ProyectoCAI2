@@ -23,6 +23,7 @@ describe('CampView', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Temporada' }));
     expect(screen.getByRole('tab', { name: 'Temporada' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByLabelText('Quincena')).toHaveValue('120000');
+    expect(screen.getByRole('button', { name: 'Borrar las fichas médicas de la temporada' })).toBeInTheDocument();
   });
 
   it('goes back to the list when "Inscriptos" is pressed while a form is open', async () => {

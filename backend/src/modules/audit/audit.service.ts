@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
 import { resolveEntityLabels, type AuditLabelSources } from './audit.labels.js';
 import type { AuditRepository } from './audit.repository.js';
-import type { AuditActor, AuditEntry, AuditQuery, AuditRecordInput } from './audit.types.js';
+import { SYSTEM_ACTOR_ID, type AuditActor, type AuditEntry, type AuditQuery, type AuditRecordInput } from './audit.types.js';
 
 /** The port the other modules write through. It never rejects: a failed audit write must not undo a change. */
 export interface AuditRecorder {
@@ -11,6 +11,8 @@ export interface AuditRecorder {
 
 /** For callers that make changes outside the audited flow (seeding) and in tests that ignore the log. */
 export const discardAudit: AuditRecorder = { record: () => Promise.resolve() };
+
+const SYSTEM_ACTOR: AuditActor = { id: SYSTEM_ACTOR_ID, name: 'Sistema', role: 'system' };
 
 /** Looks an actor up by id to snapshot their name and role. */
 export interface AuditActorDirectory {
@@ -113,7 +115,7 @@ export function createAuditService({ repository, actors, labels, now = () => new
           };
           return repository.append(entry).catch(fail);
         };
-        const found = actors.find(input.actorId);
+        const found = input.actorId === SYSTEM_ACTOR_ID ? SYSTEM_ACTOR : actors.find(input.actorId);
         return found instanceof Promise ? found.then(append).catch(fail) : append(found);
       } catch (error) {
         fail(error);

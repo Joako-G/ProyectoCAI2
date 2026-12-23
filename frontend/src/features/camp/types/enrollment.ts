@@ -38,6 +38,8 @@ export interface CampEnrollment extends CampEnrollmentInput {
   /** Present when the child is a member. */
   memberId?: string;
   consent: { guardianName: string; givenOn: string; recordedBy: string; recordedAt: string };
+  /** ISO instant the medical record was deleted at the end of the season. */
+  medicalPurgedAt?: string;
   createdBy: string;
   createdAt: string;
 }

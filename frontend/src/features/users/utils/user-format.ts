@@ -7,7 +7,8 @@ export const roleOptions: ReadonlyArray<{ value: UserRole; label: string }> = [
   { value: 'teacher', label: 'Docente' },
 ];
 
-const roleLabels: Record<string, string> = Object.fromEntries(roleOptions.map(({ value, label }) => [value, label]));
+// 'system' is no user role: the audit log uses it for what the server does by itself.
+const roleLabels: Record<string, string> = { ...Object.fromEntries(roleOptions.map(({ value, label }) => [value, label])), system: 'Automático' };
 
 export const emptyUserForm: UserFormValues = { name: '', email: '', role: 'secretary', password: '', active: true, disciplineIds: [] };
 

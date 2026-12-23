@@ -59,6 +59,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   // No lookup: a child is never named in the log, only the start of the record's id.
   camp_enrollment: 'Inscripción de colonia',
   camp_medical_record: 'Ficha médica de colonia',
+  camp_medical_purge: 'Borrado de fichas médicas de colonia',
   camp_charge: 'Cobro de colonia',
 };
 
@@ -144,6 +145,11 @@ export async function resolveEntityLabels(entries: readonly AuditEntry[], source
       // The id is the copy's folder name, which carries its date.
       const madeAt = copyFolderInstant(entityId);
       if (madeAt) return `${kindLabels.backup} del ${dayMonthYear(toIsoDate(madeAt))}`;
+    }
+    if (entityType === 'camp_medical_purge') {
+      // The id carries the season's first day and how many records were deleted.
+      const [, startDate, count] = /^(\d{4}-\d{2}-\d{2})_(\d+)$/.exec(entityId) ?? [];
+      if (startDate && count) return `${kindLabels[entityType]} (temporada desde el ${dayMonthYear(startDate)}): ${count} ${count === '1' ? 'ficha' : 'fichas'}`;
     }
     if (isLookup(entityType)) {
       const value = names.get(entityType)?.get(entityId);

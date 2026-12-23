@@ -30,6 +30,7 @@ import { createPgCampSeasonRepository } from './modules/camp/pg-camp-season.repo
 import { createCampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
 import { createPgCampEnrollmentRepository } from './modules/camp/pg-camp-enrollment.repository.js';
 import { createCampMedicalService } from './modules/camp/camp-medical.service.js';
+import { startCampMedicalPurgeScheduler } from './modules/camp/camp-medical.scheduler.js';
 import { createPgCampMedicalRepository } from './modules/camp/pg-camp-medical.repository.js';
 import { createCampSeasonService } from './modules/camp/camp-season.service.js';
 import { createPgDumper } from './modules/backup/backup.dump.js';
@@ -150,7 +151,7 @@ const campSeasonService = createCampSeasonService({ repository: createPgCampSeas
 // Camp enrollments, linked by DNI to a member when there is one; their medical records are stored apart.
 const campEnrollmentRepository = createPgCampEnrollmentRepository(pool);
 const campEnrollmentService = createCampEnrollmentService({ repository: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService });
-const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: campEnrollmentRepository, audit: auditService });
+const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: campEnrollmentRepository, seasons: campSeasonService, audit: auditService });
 // One payment per enrollment, with a receipt from the shared series.
 const campChargeRepository = createPgCampChargeRepository(pool);
 const campChargeService = createCampChargeService({ repository: campChargeRepository, enrollments: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService });
@@ -320,6 +321,8 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
         startBackupScheduler({ service: backupService });
         // Records the members who reached deregistration and then stores every standing, now and then once a day, so their debt stays frozen and Morosos is current.
         startDeregistrationScheduler({ service: deregistrationService, standings: standingService });
+        // Deletes the camp medical records once the season has ended, now and then once a day.
+        startCampMedicalPurgeScheduler({ service: campMedicalService });
       });
     },
     log: (message, error) => console.error(message, error),

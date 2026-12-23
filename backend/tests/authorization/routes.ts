@@ -72,6 +72,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['POST', '/api/rentals/charges/missing/annul', headOnly],
   ['GET', '/api/camp/season', both],
   ['PUT', '/api/camp/season', both],
+  ['POST', '/api/camp/season/medical-purge', both],
   ['GET', '/api/camp/enrollments', both],
   ['GET', '/api/camp/enrollments/missing', both],
   ['POST', '/api/camp/enrollments', both],

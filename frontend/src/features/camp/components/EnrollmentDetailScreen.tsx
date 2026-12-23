@@ -7,7 +7,7 @@ import { getCampEnrollment } from '../services/camp-enrollment-api';
 import type { CampEnrollment } from '../types/enrollment';
 import { formatCampPeriod, MODALITY_LABEL, TURNO_LABEL } from '../utils/camp-labels';
 import { ChargeSection } from './ChargeSection';
-import { MedicalSection } from './MedicalSection';
+import { MedicalSection, PurgedMedicalSection } from './MedicalSection';
 import { ReadNotice } from './ReadNotice';
 
 interface EnrollmentDetailScreenProps {
@@ -103,7 +103,11 @@ export function EnrollmentDetailScreen(props: EnrollmentDetailScreenProps) {
         <Heading>{`${enrollment.firstName} ${enrollment.lastName}`}</Heading>
         <EnrollmentFacts enrollment={enrollment} />
       </section>
-      {canReadMedical ? <MedicalSection enrollmentId={enrollment.id} /> : null}
+      {!canReadMedical ? null : enrollment.medicalPurgedAt ? (
+        <PurgedMedicalSection purgedAt={enrollment.medicalPurgedAt} />
+      ) : (
+        <MedicalSection enrollmentId={enrollment.id} />
+      )}
       <ChargeSection
         enrollment={enrollment}
         charges={charges}

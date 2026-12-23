@@ -39,3 +39,8 @@ export async function fetchCampMedicalRecord(id: string, signal?: AbortSignal): 
 export function saveCampMedicalRecord(id: string, input: CampMedicalInput): Promise<CampMedicalRecord> {
   return request<CampMedicalRecord>(`${enrollmentUrl(id)}/medical`, sendJson('PUT', input));
 }
+
+/** Deletes every medical record of the current season; answers how many. It cannot be undone. */
+export function purgeCampMedicalRecords(): Promise<{ count: number }> {
+  return request<{ count: number }>('/api/camp/season/medical-purge', sendJson('POST', { confirm: true }));
+}

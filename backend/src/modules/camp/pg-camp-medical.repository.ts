@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { withTransaction, type Queryable } from '../../database/transaction.js';
-import { NotFoundError } from '../../shared/errors.js';
+import { ConflictError, NotFoundError } from '../../shared/errors.js';
 import { withoutRowData } from './camp-database-error.js';
 import type { CampMedicalRepository } from './camp-medical.repository.js';
 import type { CampMedicalRecord } from './camp-medical.types.js';
@@ -46,8 +46,15 @@ export function createPgCampMedicalRepository(pool: pg.Pool): CampMedicalReposit
       withoutRowData(() =>
         withTransaction(pool, async (client) => {
           // The enrollment's row lock serializes the writes of its record, also the first one.
-          const enrollment = await client.query('SELECT 1 FROM camp_enrollments WHERE id = $1 FOR UPDATE', [record.enrollmentId]);
-          if (!enrollment.rowCount) throw new NotFoundError('Camp enrollment not found');
+          // It also makes a save and a purge wait for each other, so no record slips in behind a purge.
+          const enrollment = await client.query<{ purged: boolean }>(
+            'SELECT medical_purged_at IS NOT NULL AS purged FROM camp_enrollments WHERE id = $1 FOR UPDATE',
+            [record.enrollmentId],
+          );
+          if (!enrollment.rows[0]) throw new NotFoundError('Camp enrollment not found');
+          if (enrollment.rows[0].purged) {
+            throw new ConflictError('The medical record of this enrollment was deleted by the season purge and cannot be recorded again');
+          }
           const previous = await read(client, record.enrollmentId);
           await client.query(
             `INSERT INTO camp_medical_records (${COLUMNS}) VALUES (${FIELDS.map((_, index) => `$${index + 1}`).join(', ')})
@@ -55,6 +62,23 @@ export function createPgCampMedicalRepository(pool: pg.Pool): CampMedicalReposit
             FIELDS.map(([, property]) => record[property]),
           );
           return previous;
+        }),
+      ),
+    purge: (from, to, at) =>
+      withoutRowData(() =>
+        withTransaction(pool, async (client) => {
+          // Locked first, in one order: the delete then sees every record a concurrent save committed.
+          await client.query('SELECT 1 FROM camp_enrollments WHERE starts_on BETWEEN $1 AND $2 ORDER BY id FOR UPDATE', [from, to]);
+          const { rowCount } = await client.query(
+            `WITH deleted AS (
+               DELETE FROM camp_medical_records AS record USING camp_enrollments AS enrollment
+               WHERE enrollment.id = record.enrollment_id AND enrollment.starts_on BETWEEN $1 AND $2
+               RETURNING record.enrollment_id
+             )
+             UPDATE camp_enrollments SET medical_purged_at = $3 WHERE id IN (SELECT enrollment_id FROM deleted)`,
+            [from, to, at],
+          );
+          return rowCount ?? 0;
         }),
       ),
   };

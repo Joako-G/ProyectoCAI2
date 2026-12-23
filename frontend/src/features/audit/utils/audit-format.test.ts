@@ -53,6 +53,10 @@ describe('audit-format', () => {
       .toBe('Afección articular u ósea, Detalle de la afección articular u ósea, Trastorno alimentario, Detalle del trastorno alimentario, Recomendaciones de salud, Toma medicación, Detalle de la medicación, Firmante');
   });
 
+  it('names a purge of camp medical records', () => {
+    expect(entityTypeLabel('camp_medical_purge')).toBe('Borrado de fichas médicas de colonia');
+  });
+
   it('lists changed fields with friendly names, keeps unknown ones as they are and shows a dash for none', () => {
     expect(changedFieldsLabel(['category', 'whatsapp'])).toBe('Categoría, WhatsApp');
     expect(changedFieldsLabel(['password'])).toBe('Contraseña');

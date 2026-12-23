@@ -11,6 +11,8 @@ Each copy folder holds `manifest.json` (the time, the list of files and the `dat
 
 Copies contain personal data. `database.dump` also holds the biometric face descriptors and the entrance log, so it is as sensitive as the database itself. Keep the drive in a safe place and protect it (see "Protect the external drive").
 
+The summer camp's medical records (health data of children) are deleted from the database when the season ends, but copies made before that still contain them until the retention above removes them. Old copies are not rewritten, and because the newest good copy and the 5 most recent ones are always kept, a copy can last longer than 30 days if no newer ones are made. Restoring such a copy brings the records back; the server deletes them again at its next start if the season has already ended and the restored settings still hold that season.
+
 ## The database dump
 
 Because `DATABASE_URL` is required, each copy also runs `pg_dump` in custom format (`-Fc`: compressed, restored with `pg_restore`) and saves it as `database.dump` in the same dated folder, so one folder is one complete, restorable copy. It covers every table, with no list to maintain.

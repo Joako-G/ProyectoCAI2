@@ -99,6 +99,32 @@ describe('PostgreSQL camp enrollment repositories', () => {
     log.mockRestore();
   });
 
+  it('purges the records of the enrollments that start in the range and marks only those', async () => {
+    const at = '2027-03-01T03:00:00.000Z';
+    await insert(ENROLLMENT);
+    await insert({ ...ENROLLMENT, id: 'camp-2', dni: '50111223' });
+    await insert({ ...ENROLLMENT, id: 'camp-3', dni: '50111224', startsOn: '2028-01-04', endsOn: '2028-01-18' });
+    await medical().save(RECORD);
+    await medical().save({ ...RECORD, enrollmentId: 'camp-3' });
+
+    expect(await medical().purge('2026-12-14', '2027-02-28', at)).toBe(1);
+
+    expect(await medical().find('camp-1')).toBeUndefined();
+    expect(await medical().find('camp-3')).toBeDefined();
+    expect((await enrollments().find('camp-1'))?.medicalPurgedAt).toBe(at);
+    expect(await enrollments().find('camp-2')).not.toHaveProperty('medicalPurgedAt');
+    expect(await enrollments().find('camp-3')).not.toHaveProperty('medicalPurgedAt');
+    expect(await medical().purge('2026-12-14', '2027-02-28', '2027-03-02T03:00:00.000Z')).toBe(0);
+    expect((await enrollments().find('camp-1'))?.medicalPurgedAt).toBe(at);
+
+    const error = await rejection(medical().save(RECORD));
+    expect(error?.name).toBe('ConflictError');
+    expect(error?.message).not.toContain('Penicilina');
+    // An edit of the enrollment never clears the mark.
+    await enrollments().inTransaction((tx) => tx.update({ ...ENROLLMENT, turno: 'afternoon' }));
+    expect((await enrollments().find('camp-1'))?.medicalPurgedAt).toBe(at);
+  });
+
   it('deletes the record with its enrollment, and deleting the record alone leaves the enrollment', async () => {
     await insert(ENROLLMENT);
     await medical().save(RECORD);
