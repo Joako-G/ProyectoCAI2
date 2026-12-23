@@ -7,6 +7,8 @@ export interface CampEnrollmentTransaction {
   listByDni(dni: string): Promise<CampEnrollment[]>;
   /** Locks the enrollment for a change; undefined when there is no such enrollment. */
   lockById(id: string): Promise<CampEnrollment | undefined>;
+  /** Whether the locked enrollment has a charge that was not annulled. */
+  hasLiveCharge(enrollmentId: string): Promise<boolean>;
   insert(enrollment: CampEnrollment): Promise<void>;
   /** Stores the data of an existing enrollment. The consent and the creation are never rewritten. */
   update(enrollment: CampEnrollment): Promise<void>;

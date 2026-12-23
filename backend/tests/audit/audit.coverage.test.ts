@@ -13,6 +13,8 @@ import { createPgAuditRepository } from '../../src/modules/audit/pg-audit.reposi
 import { createCampSeasonService } from '../../src/modules/camp/camp-season.service.js';
 import { createCampEnrollmentService } from '../../src/modules/camp/camp-enrollment.service.js';
 import { createCampMedicalService } from '../../src/modules/camp/camp-medical.service.js';
+import { createCampChargeService } from '../../src/modules/camp/camp-charge.service.js';
+import { createPgCampChargeRepository } from '../../src/modules/camp/pg-camp-charge.repository.js';
 import { createPgCampEnrollmentRepository } from '../../src/modules/camp/pg-camp-enrollment.repository.js';
 import { createPgCampMedicalRepository } from '../../src/modules/camp/pg-camp-medical.repository.js';
 import { createPgCampSeasonRepository } from '../../src/modules/camp/pg-camp-season.repository.js';
@@ -178,6 +180,9 @@ async function createEnrollment(api: Api): Promise<string> {
   expect(response.status).toBe(201);
   return response.body.id!;
 }
+
+const chargeCamp = (api: Api, enrollmentId: string) =>
+  api.call('POST', '/api/camp/charges', { enrollmentId, discount: 'none', method: 'cash', requestId: `request-${next()}` });
 
 const TARIFF = { enrollment: 1, socialFee: 2, activityFee: 3, carnetReplacement: 4 };
 
@@ -428,6 +433,20 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'create', entityType: 'camp_medical_record', entityId: id, changedFields: [] }),
     };
   },
+  'POST /api/camp/charges': async (api) => {
+    const enrollmentId = await createEnrollment(api);
+    return {
+      send: () => chargeCamp(api, enrollmentId),
+      expected: (response) => ({ action: 'create', entityType: 'camp_charge', entityId: response.body.id!, changedFields: [] }),
+    };
+  },
+  'POST /api/camp/charges/missing/annul': async (api) => {
+    const id = (await chargeCamp(api, await createEnrollment(api))).body.id!;
+    return {
+      send: () => api.call('POST', `/api/camp/charges/${id}/annul`, { reason: 'Cobro duplicado' }),
+      expected: () => ({ action: 'annul', entityType: 'camp_charge', entityId: id, changedFields: [] }),
+    };
+  },
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -506,6 +525,7 @@ async function startApp(failingAudit = false) {
   const campEnrollmentRepository = createPgCampEnrollmentRepository(db.pool);
   const campEnrollmentService = createCampEnrollmentService({ repository: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService, now });
   const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(db.pool), enrollments: campEnrollmentRepository, audit: auditService, now });
+  const campChargeService = createCampChargeService({ repository: createPgCampChargeRepository(db.pool), enrollments: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService, now });
   const paymentRepository = createPgPaymentRepository(db.pool);
   const trialClassRepository = createPgTrialClassRepository(db.pool);
   const rentalRepository = createPgRentalRepository(db.pool);
@@ -547,6 +567,7 @@ async function startApp(failingAudit = false) {
     campSeasonService,
     campEnrollmentService,
     campMedicalService,
+    campChargeService,
     reportService,
     cashCountService,
     expenseService,

@@ -37,6 +37,11 @@ describe('audit-format', () => {
     expect(changedFieldsLabel(['contact', 'taxId', 'monthlyAmount'])).toBe('Contacto, CUIT o DNI, Importe mensual');
   });
 
+  it('names a camp charge in the filter, and takes no member number from its label', () => {
+    expect(entityTypeLabel('camp_charge')).toBe('Cobros de colonia');
+    expect(memberNumberOf({ entityType: 'camp_charge', entityLabel: 'Cobro de colonia N.º 12' })).toBeUndefined();
+  });
+
   it('names the camp enrollment and medical records and their changed fields', () => {
     expect(entityTypeLabel('camp_enrollment')).toBe('Inscripciones de colonia');
     expect(entityTypeLabel('camp_medical_record')).toBe('Fichas médicas de colonia');

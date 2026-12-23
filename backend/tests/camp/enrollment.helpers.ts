@@ -2,7 +2,9 @@ import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import type { AuditRecordInput } from '../../src/modules/audit/audit.types.js';
 import { createCampEnrollmentService } from '../../src/modules/camp/camp-enrollment.service.js';
 import { createCampMedicalService } from '../../src/modules/camp/camp-medical.service.js';
-import { DEFAULT_CAMP_SEASON } from '../../src/modules/camp/camp-season.types.js';
+import { createCampChargeService } from '../../src/modules/camp/camp-charge.service.js';
+import { createPgCampChargeRepository } from '../../src/modules/camp/pg-camp-charge.repository.js';
+import { DEFAULT_CAMP_SEASON, type CampSeason } from '../../src/modules/camp/camp-season.types.js';
 import { createPgCampEnrollmentRepository } from '../../src/modules/camp/pg-camp-enrollment.repository.js';
 import { createPgCampMedicalRepository } from '../../src/modules/camp/pg-camp-medical.repository.js';
 import { resetTables, sharedPool } from '../helpers/postgres.js';
@@ -60,4 +62,32 @@ export async function createEnrollmentContext(members: Array<{ id: string; dni: 
   });
   const medical = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: repository, audit, now: () => NOW });
   return { pool, service, medical, recorded };
+}
+
+export interface ChargeMember {
+  id: string;
+  dni: string;
+  status: 'active' | 'inactive';
+}
+
+/** The enrollment context plus the charge service over the same tables, with a season and members the test may change. */
+export async function createChargeContext(members: ChargeMember[] = []) {
+  const context = await createEnrollmentContext(members);
+  const { pool, recorded } = context;
+  await pool.query('UPDATE receipt_counter SET last_number = 0');
+  const season: CampSeason = { ...DEFAULT_CAMP_SEASON };
+  const repository = createPgCampChargeRepository(pool);
+  const charges = createCampChargeService({
+    repository,
+    enrollments: createPgCampEnrollmentRepository(pool),
+    seasons: { get: async () => ({ ...season }) },
+    members: { list: async () => members },
+    audit: { record: async (input) => { recorded.push(input); } },
+    now: () => NOW,
+  });
+  return { ...context, charges, chargeRepository: repository, season, members };
+}
+
+export function chargeBody(enrollmentId: string, overrides: Record<string, unknown> = {}) {
+  return { enrollmentId, discount: 'none', method: 'transfer', requestId: 'camp-request-1', ...overrides };
 }

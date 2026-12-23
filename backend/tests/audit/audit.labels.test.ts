@@ -119,6 +119,11 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'camp_medical_record', 'camp-0000-1111')).toBe('Ficha médica de colonia camp-000…');
   });
 
+  it('names a camp charge by its receipt number, never by the child', async () => {
+    const { service } = await setup({ ...sources(), campCharges: async () => [{ id: 'charge-1', receiptNumber: 12 }] });
+    expect(await labelOf(service, 'camp_charge', 'charge-1')).toBe('Cobro de colonia N.º 12');
+  });
+
   it('names a backup by the day it was made, read from its folder name without any source', async () => {
     const { service } = await setup(sources());
     expect(await labelOf(service, 'backup', 'backup-20261104T150000Z')).toBe('Respaldo del 04/11/2026');

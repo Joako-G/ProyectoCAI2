@@ -1,3 +1,4 @@
+import type { CampChargeSource } from '../camp/camp-charge.types.js';
 import type { PaymentRepository } from '../payments/payment.repository.js';
 import type { RentalSource } from '../rentals/rental.types.js';
 import type { TrialClassSource } from '../trialclasses/trial-class.types.js';
@@ -63,6 +64,28 @@ export function createRentalIncomeSource(rentals: RentalSource): IncomeSource {
         amount: charge.amount,
         annulled: charge.annulment !== undefined,
         payer: { fullName: charge.tenantName },
+      }));
+    },
+  };
+}
+
+/**
+ * Income entries from the summer camp: one per charge, on the day it was recorded, for the month the camp starts,
+ * flagged when annulled. The payer is the child's name; the DNI is never copied into a report. A camp charge belongs
+ * to no discipline, so no teacher settlement reads it.
+ */
+export function createCampIncomeSource(charges: CampChargeSource): IncomeSource {
+  return {
+    async list() {
+      return (await charges.list()).map((charge) => ({
+        receiptNumber: charge.receiptNumber,
+        date: charge.date,
+        method: charge.method,
+        concept: 'camp' as const,
+        period: charge.startsOn.slice(0, 7),
+        amount: charge.amount,
+        annulled: charge.annulment !== undefined,
+        payer: { fullName: charge.childName },
       }));
     },
   };

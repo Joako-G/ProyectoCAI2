@@ -15,6 +15,9 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
+import { createCampChargeReceiptService } from './modules/camp/camp-charge.receipt.js';
+import { createCampChargeRouter } from './modules/camp/camp-charge.routes.js';
+import type { CampChargeService } from './modules/camp/camp-charge.service.js';
 import { createCampEnrollmentRouter } from './modules/camp/camp-enrollment.routes.js';
 import type { CampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
 import type { CampMedicalService } from './modules/camp/camp-medical.service.js';
@@ -81,6 +84,8 @@ export interface AppDependencies {
   // Summer camp enrollments and their medical records, served together under /api/camp/enrollments.
   campEnrollmentService?: CampEnrollmentService;
   campMedicalService?: CampMedicalService;
+  // Summer camp charges and their receipts, served under /api/camp/charges.
+  campChargeService?: CampChargeService;
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
@@ -174,6 +179,10 @@ if (options.rentalService) {
 if (options.campEnrollmentService && options.campMedicalService) {
   // Mounted before the season router, which would ask for camp:manage on every write. The router adds its own capabilities.
   app.use('/api/camp/enrollments', requireCapability(authenticate, 'camp:read'), createCampEnrollmentRouter(options.campEnrollmentService, options.campMedicalService, authenticate));
+}
+if (options.campChargeService) {
+  // Before the season router, like the enrollments. Charging adds payments:collect and annulling payments:annul.
+  app.use('/api/camp/charges', requireCapability(authenticate, 'camp:read'), createCampChargeRouter(options.campChargeService, authenticate, createCampChargeReceiptService({ charges: options.campChargeService, users: repository })));
 }
 if (options.campSeasonService) {
   app.use('/api/camp', requireCapabilityByMethod(authenticate, { read: 'camp:read', write: 'camp:manage' }), createCampSeasonRouter(options.campSeasonService, authenticate));

@@ -16,6 +16,8 @@ export interface AuditLabelSources {
   cashCounts(): Promise<ReadonlyArray<{ id: string; businessDate: string }>>;
   /** Only the receipt number is read: a trial class is named by it, never by the person's name or DNI. Optional: without it the short fallback is shown. */
   trialClasses?(): Promise<ReadonlyArray<{ id: string; receiptNumber: number }>>;
+  /** Only the receipt number is read: a camp charge is named by it, never by the child. Optional: without it the short fallback is shown. */
+  campCharges?(): Promise<ReadonlyArray<{ id: string; receiptNumber: number }>>;
   /**
    * The rental catalog and charges. Only names and the receipt number are read: a tax id, a contact, an amount or a bank
    * reference never reaches a label. Optional: without it the short fallback is shown.
@@ -31,7 +33,7 @@ export interface AuditLabelSources {
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental' | 'expense';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental' | 'expense' | 'camp_charge';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -57,6 +59,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   // No lookup: a child is never named in the log, only the start of the record's id.
   camp_enrollment: 'Inscripción de colonia',
   camp_medical_record: 'Ficha médica de colonia',
+  camp_charge: 'Cobro de colonia',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
@@ -84,6 +87,7 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   // A month without activity is keyed by its member's id, so it is named by the member number, never by a name.
   activity_pause: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Sin actividad del socio ${value}` },
   trial_class: { read: async (s) => ((await s.trialClasses?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Clase de prueba N.º ${value}` },
+  camp_charge: { read: async (s) => ((await s.campCharges?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Cobro de colonia N.º ${value}` },
   rental_space: { read: async (s) => ((await s.rentals?.())?.spaces ?? []).map((row) => [row.id, row.name]), text: (value) => `Espacio ${value}` },
   rental_tenant: { read: async (s) => ((await s.rentals?.())?.tenants ?? []).map((row) => [row.id, row.name]), text: (value) => `Inquilino ${value}` },
   rental_agreement: {

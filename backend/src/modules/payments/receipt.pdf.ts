@@ -162,6 +162,60 @@ export function renderRentalReceiptPdf(receipt: RentalReceiptDocument, options: 
   );
 }
 
+/** Everything the summer camp receipt prints. No medical or family data belongs here. */
+export interface CampReceiptDocument {
+  receiptNumber: number;
+  /** Club-local date, `YYYY-MM-DD`. */
+  date: string;
+  childName: string;
+  dni: string;
+  modality: 'fortnight' | 'month';
+  turno: 'morning' | 'afternoon';
+  /** `YYYY-MM-DD`, both days included. */
+  startsOn: string;
+  endsOn: string;
+  listPrice: number;
+  discount: 'none' | 'member' | 'agreement' | 'cash';
+  discountAmount: number;
+  amount: number;
+  method: PaymentMethod;
+  /** Name of the user who charged it; the line is left out when unknown. */
+  chargedBy?: string;
+  annulment?: { reason: string };
+}
+
+const CAMP_MODALITY_LABEL = { fortnight: 'Quincena', month: 'Mes completo' } as const;
+const CAMP_TURNO_LABEL = { morning: 'Mañana', afternoon: 'Tarde' } as const;
+const CAMP_DISCOUNT_LABEL = { member: 'Socio', agreement: 'Convenio Colegio de Arquitectos', cash: 'Pago en efectivo' } as const;
+
+/** Renders the receipt of a summer camp charge with the same layout as a payment receipt. */
+export function renderCampReceiptPdf(receipt: CampReceiptDocument, options: RenderOptions = {}): Promise<Buffer> {
+  const modality = CAMP_MODALITY_LABEL[receipt.modality];
+  return renderLayout(
+    {
+      kind: 'Comprobante de colonia de vacaciones',
+      receiptNumber: receipt.receiptNumber,
+      meta: [
+        ['Fecha', formatClubDate(receipt.date)],
+        ['Nombre', receipt.childName],
+        ['DNI', receipt.dni],
+        ['Modalidad', modality],
+        ['Turno', CAMP_TURNO_LABEL[receipt.turno]],
+        ['Período', `${formatClubDate(receipt.startsOn)} al ${formatClubDate(receipt.endsOn)}`],
+        ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
+        ...(receipt.chargedBy ? [['Cobrado por', receipt.chargedBy] as [string, string]] : []),
+      ],
+      lines: [
+        { label: `Colonia de vacaciones · ${modality}`, amount: receipt.listPrice },
+        ...(receipt.discount === 'none' ? [] : [{ label: `Descuento: ${CAMP_DISCOUNT_LABEL[receipt.discount]}`, amount: -receipt.discountAmount }]),
+      ],
+      total: receipt.amount,
+      ...(receipt.annulment ? { annulment: receipt.annulment } : {}),
+    },
+    options,
+  );
+}
+
 function renderLayout(receipt: ReceiptLayout, { compress = true }: RenderOptions): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const number = formatReceiptNumber(receipt.receiptNumber);
@@ -218,7 +272,8 @@ function renderLayout(receipt: ReceiptLayout, { compress = true }: RenderOptions
     for (const line of receipt.lines) {
       document.fillColor(INK).font('Helvetica').fontSize(11).text(line.label, left, y, { width: width - amountWidth - 12 });
       const bottom = document.y;
-      document.text(formatPesos(line.amount), right - amountWidth, y, { width: amountWidth, align: 'right' });
+      // A discount line reads "- $ 20.000".
+      document.text(line.amount < 0 ? `- ${formatPesos(-line.amount)}` : formatPesos(line.amount), right - amountWidth, y, { width: amountWidth, align: 'right' });
       y = Math.max(bottom, document.y) + 6;
     }
     document.moveTo(left, y).lineTo(right, y).lineWidth(0.75).strokeColor(RULE).stroke();

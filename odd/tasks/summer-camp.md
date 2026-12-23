@@ -30,6 +30,8 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 - D3 — "Mes completo" covers 30 days from the start date; "quincena" covers 15 days. The secretary types the start date.
 - D4 — Medical data is personal data of minors and health data (sensitive under Ley 25.326): a separate capability to read it, the guardian's consent recorded on the enrollment, never in audit entries, logs or receipts.
 - D5 — DNI uses the members rule (7–8 digits, dots and spaces stripped) and is required, as on the paper form.
+- D6 — The member discount applies only when the linked member is active at the time of the charge (accepted by the user, 2026-12-23).
+- D7 — Once an enrollment has a live (not annulled) charge, its modality and dates can no longer be changed; annulling the charge unlocks them (accepted by the user, 2026-12-23).
 
 ## Scope
 - In: backend module `modules/camp`, frontend feature `features/camp`, migrations, capabilities, receipt PDF, income source, printable list per turno, medical record purge.
@@ -43,7 +45,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 ## Tasks
 - [x] T1 — Season and tariffs: a camp season (start, end, quincena price, month price, member discount amount, agreement discount percent, cash discount amount) stored and editable through the API and a settings screen; capability to manage the camp.
 - [x] T2 — Enrollment (backend): child data, turno, modality, start date (end computed), optional member link by DNI, authorized pick-up persons, guardian consent; medical record in its own table behind a separate read capability; audit without personal data.
-- [ ] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
+- [x] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
 - [ ] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
 - [ ] T5 — Printable list per turno with the authorized pick-up persons.
 - [ ] T6 — Medical record purge when the season ends (scheduled) plus a manual action; audited without personal data.
@@ -67,6 +69,17 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - GREEN observed: backend `test` 177 files / 2786 tests and `tests/database` 5 files / 24 tests; frontend `test` 127 files / 1390 tests; both typechecks passed (plain `pnpm`).
   - Not done: no manual check in a running application.
   - To confirm with the owners: mes completo started late in February runs past the season; a mistaken enrollment can be corrected but not cancelled.
+- 2026-12-23: T3 done (route: delegated direct writer). Migration `211_create_camp_charges.sql`, API under `/api/camp/charges` (list with `enrollmentId`, `dni`, `from`, `to`; get; create; `POST /:id/annul`; `GET /:id/receipt.pdf`), income concept `camp` ("Colonia") in the revenue report and the cash count, audit entity `camp_charge` named by receipt number. No charge screen (T4).
+  - Route shape: its own collection like the trial classes, since a charge has its own id, receipt and annulment. "By enrollment" is `?enrollmentId=`.
+  - Capabilities: `camp:read` to read, plus `payments:collect` to charge (both secretary roles) and `payments:annul` to annul (head secretary), the same as the other charges. No new capability.
+  - The request names the discount (`none`, `member`, `agreement`, `cash`); price, discount amount and date are decided by the service. The agreement percentage is rounded half up (`floor((price * percent + 50) / 100)`), like the proration rule. A discount that leaves less than $1 is refused.
+  - D6: the member discount needs the enrollment's `memberId` and that member `active` at charge time. A child who became a member after enrolling has no link until the enrollment's DNI is corrected.
+  - D7: `PUT` on an enrollment answers 409 when modality or start date change while a live charge exists; the charge and the update lock the same enrollment row. Turno, DNI, name and the other fields stay editable, and the receipt keeps the values it was charged with.
+  - The income entry's month is the month the camp starts; its date is the day it was charged. A receipt discount line prints as "- $ 20.000".
+  - RED observed: the new charge suites, the route matrix and the audit coverage failed to load (missing modules); the camp income tests, the audit label test and three frontend label tests failed.
+  - GREEN observed: backend `test` 182 files / 2850 tests and `tests/database` 5 files / 24 tests; frontend `test` 127 files / 1393 tests; both typechecks passed (plain `pnpm`).
+  - Over the 400-line heuristic: a new table with its module, receipt and income source, most of it tests.
+  - Not done: no manual check in a running application; no preview endpoint for the amount (T4 can compute it from the season).
 
 ## Next step
-T3.
+T4.

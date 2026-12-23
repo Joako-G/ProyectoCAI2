@@ -22,9 +22,11 @@ function TotalRow({ cells, span = 1, labels = [] }: { cells: React.ReactNode[]; 
   );
 }
 
-// A receipt without a member is paid by a person for a trial class or by a tenant for a rental.
+// A receipt without a member is paid by a person for a trial class, by a tenant for a rental or for a camp child.
+const payerKind = (concepts: RevenueReport['receipts'][number]['concepts']) =>
+  concepts.includes('rental') ? 'alquiler' : concepts.includes('camp') ? 'colonia' : 'clase de prueba';
 const receiptPerson = ({ member, payer, concepts }: RevenueReport['receipts'][number]) =>
-  member ? `${member.fullName} (N° ${member.memberNumber})` : payer ? `${payer.fullName} (${concepts.includes('rental') ? 'alquiler' : 'clase de prueba'})` : '—';
+  member ? `${member.fullName} (N° ${member.memberNumber})` : payer ? `${payer.fullName} (${payerKind(concepts)})` : '—';
 
 /** Presentational: the revenue of one period with the figures that add up to its total, ready to print and sign. */
 export function RevenueResult({ report, issuedBy, cashCount }: { report: RevenueReport; issuedBy?: string; cashCount?: CashCount }) {

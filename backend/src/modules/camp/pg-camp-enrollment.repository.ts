@@ -71,6 +71,11 @@ async function select(client: Queryable, clause: string, values: unknown[] = [])
   return rows.map(toEnrollment);
 }
 
+/** Locks the enrollment until the caller's transaction ends; a charge and a change of the enrollment wait for each other. */
+export async function lockCampEnrollment(client: Queryable, id: string): Promise<CampEnrollment | undefined> {
+  return (await select(client, 'WHERE id = $1 FOR UPDATE', [id]))[0];
+}
+
 function transactionOn(client: pg.PoolClient): CampEnrollmentTransaction {
   return {
     async lockDni(dni) {
@@ -78,7 +83,11 @@ function transactionOn(client: pg.PoolClient): CampEnrollmentTransaction {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`camp:dni:${dni}`]);
     },
     listByDni: (dni) => select(client, 'WHERE dni = $1 ORDER BY starts_on', [dni]),
-    lockById: async (id) => (await select(client, 'WHERE id = $1 FOR UPDATE', [id]))[0],
+    lockById: (id) => lockCampEnrollment(client, id),
+    async hasLiveCharge(enrollmentId) {
+      const { rowCount } = await client.query('SELECT 1 FROM camp_charges WHERE enrollment_id = $1 AND annulment IS NULL', [enrollmentId]);
+      return (rowCount ?? 0) > 0;
+    },
     async insert(e) {
       const values = [e.id, ...dataValues(e), e.consent.guardianName, e.consent.givenOn, e.consent.recordedBy, e.consent.recordedAt, e.createdBy, e.createdAt];
       await client.query(

@@ -107,6 +107,27 @@ describe('ReportsView: revenue', () => {
     expect(within(receipts).getAllByRole('row').map((row) => row.textContent)).toContain('305/10/2026Buffet Sol (alquiler)AlquileresTransferencia$ 50.000,00');
   });
 
+  it('shows the camp as the Colonia concept and names the child of its receipt as such', async () => {
+    stubApi({
+      revenue: buildRevenue({
+        total: 120000,
+        byConcept: [{ concept: 'camp', total: 120000 }],
+        operationsByConcept: [{ concept: 'camp', count: 1 }],
+        byMethod: [{ method: 'cash', total: 120000 }],
+        receipts: [{ receiptNumber: 4, date: '2026-10-05', method: 'cash', total: 120000, concepts: ['camp'], payer: { fullName: 'Mora Paz' } }],
+        issued: { first: 4, last: 4, count: 1 },
+      }),
+    });
+    const user = userEvent.setup();
+    render(<ReportsView />);
+
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-10-05' } });
+    await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
+
+    const receipts = await screen.findByRole('table', { name: 'Comprobantes del período' });
+    expect(within(receipts).getAllByRole('row').map((row) => row.textContent)).toContain('405/10/2026Mora Paz (colonia)ColoniaEfectivo$ 120.000,00');
+  });
+
   it('requests the period chosen and shows the range the server worked out', async () => {
     const fetchMock = stubApi({ revenue: buildRevenue({ granularity: 'weekly', from: '2026-10-05', to: '2026-10-11' }) });
     const user = userEvent.setup();

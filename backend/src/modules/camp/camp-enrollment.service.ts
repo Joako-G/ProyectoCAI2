@@ -101,6 +101,11 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
           createdBy: current.createdBy,
           createdAt: current.createdAt,
         };
+        // The charge was made for this modality and these dates; annulling it unlocks them.
+        const periodChanged = next.modality !== current.modality || next.startsOn !== current.startsOn;
+        if (periodChanged && (await tx.hasLiveCharge(id))) {
+          throw new ConflictError('The modality and dates cannot change while the enrollment has a live charge; annul the charge first');
+        }
         await assertNoOverlap(tx, next);
         await tx.update(next);
         return { before: current, after: next };
