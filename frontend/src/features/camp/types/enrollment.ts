@@ -1,0 +1,51 @@
+/** Mirrors backend/src/modules/camp/camp-enrollment.types.ts. Dates are `YYYY-MM-DD`. */
+export type CampTurno = 'morning' | 'afternoon';
+export type CampModality = 'fortnight' | 'month';
+
+/** A person other than the parents who may pick the child up. */
+export interface PickupPerson {
+  fullName: string;
+  dni: string;
+  relationship: string;
+}
+
+/** The body of an edit. */
+export interface CampEnrollmentInput {
+  firstName: string;
+  lastName: string;
+  dni: string;
+  birthDate: string;
+  address: string;
+  ownPhone?: string;
+  fatherPhone?: string;
+  motherPhone?: string;
+  email?: string;
+  turno: CampTurno;
+  modality: CampModality;
+  startsOn: string;
+  pickupPersons: PickupPerson[];
+}
+
+/** A new enrollment also carries the consent of the signed paper form. */
+export interface NewCampEnrollmentInput extends CampEnrollmentInput {
+  consent: { guardianName: string; givenOn: string };
+}
+
+export interface CampEnrollment extends CampEnrollmentInput {
+  id: string;
+  /** Inclusive. */
+  endsOn: string;
+  /** Present when the child is a member. */
+  memberId?: string;
+  consent: { guardianName: string; givenOn: string; recordedBy: string; recordedAt: string };
+  createdBy: string;
+  createdAt: string;
+}
+
+/** The list filters; an empty value means no filter. */
+export interface CampEnrollmentFilters {
+  turno: CampTurno | '';
+  modality: CampModality | '';
+  date: string;
+  dni: string;
+}

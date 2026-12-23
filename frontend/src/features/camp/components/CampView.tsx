@@ -1,31 +1,37 @@
-import { useCampSeason } from '../hooks/useCampSeason';
-import { SeasonForm } from './SeasonForm';
+import { useState } from 'react';
+import { EnrollmentsPanel, type EnrollmentsPanelProps } from './EnrollmentsPanel';
+import { SeasonPanel } from './SeasonPanel';
 
-/** Container of the summer camp section: the season and its tariffs. */
-export function CampView({ canManage }: { canManage: boolean }) {
-  const { state, save, reload, submit } = useCampSeason();
+const TABS = [
+  { id: 'enrollments', label: 'Inscriptos' },
+  { id: 'season', label: 'Temporada' },
+] as const;
 
-  if (state.phase === 'loading') {
-    return <section className="card members-page" aria-label="Colonia"><p className="members-page__notice" role="status">Cargando temporada…</p></section>;
-  }
-
-  if (state.phase === 'error') {
-    return (
-      <section className="card members-page" aria-label="Colonia">
-        <div className="members-page__notice members-page__notice--error" role="alert">
-          <p><strong>No se pudo cargar la temporada.</strong> {state.message}</p>
-          <button type="button" className="button button--secondary" onClick={reload}>Reintentar</button>
-        </div>
-      </section>
-    );
-  }
+/** Container of the summer camp section: the enrolled children, and the season with its tariffs. */
+export function CampView(props: EnrollmentsPanelProps) {
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('enrollments');
 
   return (
     <div className="pricing-view">
-      <section className="card pricing-section" aria-labelledby="camp-season-title">
-        <h2 id="camp-season-title" className="pricing-section__title">Temporada y aranceles</h2>
-        <SeasonForm season={state.season} canManage={canManage} save={save} onSubmit={(season) => void submit(season)} />
-      </section>
+      <div className="member-form__actions" role="tablist" aria-label="Secciones de la colonia">
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`camp-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls="camp-tabpanel"
+            className={`button ${tab === id ? 'button--primary' : 'button--secondary'}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div id="camp-tabpanel" role="tabpanel" aria-labelledby={`camp-tab-${tab}`} className="pricing-view">
+        {tab === 'enrollments' ? <EnrollmentsPanel {...props} /> : <SeasonPanel canManage={props.canManage} />}
+      </div>
     </div>
   );
 }

@@ -24,7 +24,8 @@ export type Capability =
   | 'standings:refresh'
   | 'rentals:manage'
   | 'camp:read'
-  | 'camp:manage';
+  | 'camp:manage'
+  | 'camp:medical';
 
 /** The signed-in account as returned by `POST /auth/login`, with the capabilities of its role. */
 export interface AuthUser {

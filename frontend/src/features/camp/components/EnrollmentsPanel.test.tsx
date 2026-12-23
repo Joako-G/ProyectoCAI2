@@ -1,0 +1,156 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { jsonResponse } from '../../members/test/fixtures';
+import { todayInClub } from '../../members/utils/member-format';
+import { buildCampSeason, buildCharge, buildEnrollment } from '../test/fixtures';
+import { bodyOf, callsTo, stubCampApi, type Handler } from '../test/stub-api';
+import { EnrollmentsPanel } from './EnrollmentsPanel';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const LIST = 'GET /api/camp/enrollments';
+const CREATE = 'POST /api/camp/enrollments';
+
+const mora = buildEnrollment();
+const teo = buildEnrollment({ id: 'enr-2', firstName: 'Teo', lastName: 'Sosa', dni: '51222333', turno: 'afternoon', modality: 'month', endsOn: '2027-01-12', memberId: 'm-1' });
+const annulment = { reason: 'x', by: 'u', at: '2026-12-11T00:00:00.000Z' };
+
+function stubApi(overrides: Record<string, Handler> = {}) {
+  return stubCampApi({
+    'GET /api/camp/season': () => jsonResponse(buildCampSeason()),
+    [LIST]: () => jsonResponse([mora, teo]),
+    'GET /api/camp/charges': () => jsonResponse([buildCharge(), buildCharge({ id: 'charge-2', enrollmentId: 'enr-2', annulment })]),
+    ...overrides,
+  });
+}
+
+const all = { canManage: true, canReadMedical: true, canCollect: true, canAnnul: true };
+const rowOf = async (name: string) => (await screen.findByRole('button', { name })).closest('tr')!;
+
+async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Nombre'), 'Lia');
+  await user.type(screen.getByLabelText('Apellido'), 'Ruiz');
+  await user.type(screen.getByLabelText('DNI'), '52.333.444');
+  await user.type(screen.getByLabelText('Fecha de nacimiento'), '2017-05-06');
+  await user.type(screen.getByLabelText('Domicilio'), 'Laprida 20');
+  await user.type(screen.getByLabelText('Teléfono de la mamá'), '3815551111');
+  await user.selectOptions(screen.getByLabelText('Turno'), 'Tarde');
+  await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
+  await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-04');
+  await user.type(screen.getByLabelText('Nombre del padre, madre o tutor que firmó'), 'Ana Ruiz');
+}
+
+describe('EnrollmentsPanel list', () => {
+  it('lists each child with the membership and whether it has a live charge', async () => {
+    const fetchMock = stubApi();
+    render(<EnrollmentsPanel {...all} />);
+
+    const first = within(await rowOf('Mora Paz'));
+    ['50111222', 'Mañana', 'Quincena', '14/12/2026 al 28/12/2026'].forEach((text) => expect(first.getByText(text)).toBeInTheDocument());
+    expect(first.getByTestId('member')).toHaveTextContent('No');
+    expect(first.getByTestId('charged')).toHaveTextContent('Sí');
+    const second = within(await rowOf('Teo Sosa'));
+    expect(second.getByTestId('member')).toHaveTextContent('Sí');
+    expect(second.getByTestId('charged')).toHaveTextContent('No');
+    expect(callsTo(fetchMock, 'GET /api/camp/charges')).toHaveLength(1);
+  });
+
+  it('asks the server for the chosen filters', async () => {
+    const today = todayInClub();
+    const filtered = `${LIST}?turno=afternoon&modality=month&date=${today}&dni=512`;
+    const fetchMock = stubApi({
+      [`${LIST}?turno=afternoon`]: () => jsonResponse([teo]),
+      [`${LIST}?turno=afternoon&modality=month`]: () => jsonResponse([teo]),
+      [`${LIST}?turno=afternoon&modality=month&date=${today}`]: () => jsonResponse([teo]),
+      [filtered]: () => jsonResponse([]),
+    });
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await rowOf('Mora Paz');
+
+    await user.selectOptions(screen.getByLabelText('Turno'), 'Tarde');
+    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
+    await user.click(screen.getByLabelText('Activos hoy'));
+    await user.type(screen.getByLabelText('Buscar por DNI'), '512');
+    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+
+    expect(await screen.findByText('No hay inscripciones para mostrar.')).toBeInTheDocument();
+    expect(callsTo(fetchMock, filtered)).toHaveLength(1);
+  });
+
+  it('offers to retry when the list cannot be loaded', async () => {
+    let failed = false;
+    stubApi({ [LIST]: () => (failed ? jsonResponse([mora]) : ((failed = true), new Response('', { status: 500 }))) });
+    render(<EnrollmentsPanel {...all} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('button', { name: 'Mora Paz' })).toBeInTheDocument();
+  });
+
+  it('hides the new enrollment button without camp:manage', async () => {
+    stubApi();
+    render(<EnrollmentsPanel {...all} canManage={false} />);
+    await rowOf('Mora Paz');
+    expect(screen.queryByRole('button', { name: 'Nueva inscripción' })).not.toBeInTheDocument();
+  });
+});
+
+describe('EnrollmentsPanel new enrollment', () => {
+  it('sends the paper form and opens the new detail', async () => {
+    const created = buildEnrollment({ id: 'enr-3', firstName: 'Lia', lastName: 'Ruiz' });
+    const fetchMock = stubApi({
+      [CREATE]: () => jsonResponse(created, 201),
+      'GET /api/camp/enrollments/enr-3': () => jsonResponse(created),
+      'GET /api/camp/charges?enrollmentId=enr-3': () => jsonResponse([]),
+    });
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} canReadMedical={false} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+
+    await fillForm(user);
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('02/02/2027');
+    expect(screen.getByText('Los padres no necesitan figurar.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Agregar persona' }));
+    await user.click(screen.getByRole('button', { name: 'Agregar persona' }));
+    await user.click(screen.getByRole('button', { name: 'Quitar persona 2' }));
+    await user.type(screen.getByLabelText('Nombre y apellido (persona 1)'), 'Rosa Gil');
+    await user.type(screen.getByLabelText('DNI (persona 1)'), '20111222');
+    await user.type(screen.getByLabelText('Parentesco (persona 1)'), 'Tía');
+    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+
+    expect(await screen.findByRole('heading', { name: 'Lia Ruiz' })).toBeInTheDocument();
+    expect(bodyOf(fetchMock, CREATE)).toEqual({
+      firstName: 'Lia', lastName: 'Ruiz', dni: '52333444', birthDate: '2017-05-06', address: 'Laprida 20', motherPhone: '3815551111',
+      turno: 'afternoon', modality: 'month', startsOn: '2027-01-04',
+      pickupPersons: [{ fullName: 'Rosa Gil', dni: '20111222', relationship: 'Tía' }],
+      consent: { guardianName: 'Ana Ruiz', givenOn: todayInClub() },
+    });
+  });
+
+  it('does not send an incomplete form', async () => {
+    const fetchMock = stubApi();
+    render(<EnrollmentsPanel {...all} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+
+    expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Ingrese el teléfono del papá o de la mamá.')).toBeInTheDocument();
+    expect(callsTo(fetchMock, CREATE)).toHaveLength(0);
+  });
+
+  it.each([
+    [{ error: 'conflict', message: 'This DNI is already enrolled in an overlapping period' }, 409, 'Este DNI ya está inscripto en un período que se superpone.'],
+    [{ error: 'validation_error', message: 'Validation failed', fieldErrors: { dni: 'DNI must have 7 or 8 digits' } }, 400, 'Revise los datos ingresados.'],
+  ])('explains a refusal in Spanish (%#)', async (body, status, message) => {
+    stubApi({ [CREATE]: () => jsonResponse(body, status) });
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    if (status === 400) expect(screen.getByLabelText('DNI')).toHaveAttribute('aria-invalid', 'true');
+  });
+});

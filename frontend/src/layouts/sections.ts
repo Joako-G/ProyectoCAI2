@@ -13,7 +13,7 @@ export const SECTIONS: ReadonlyArray<{ id: Section; label: string; subtitle: str
   { id: 'disciplines', label: 'Disciplinas', subtitle: 'Catálogo de disciplinas y sus profesores', path: '/disciplinas', capability: 'disciplines:read' },
   { id: 'payments', label: 'Cobros', subtitle: 'Cobro de cuotas por DNI, comprobantes y anulaciones', path: '/cobros', capability: 'payments:read' },
   { id: 'rentals', label: 'Alquileres', subtitle: 'Cobro de alquileres de espacios, inquilinos y convenios', path: '/alquileres', capability: 'payments:read' },
-  { id: 'camp', label: 'Colonia', subtitle: 'Colonia de vacaciones: temporada y aranceles', path: '/colonia', capability: 'camp:read' },
+  { id: 'camp', label: 'Colonia', subtitle: 'Colonia de vacaciones: inscripciones, cobros y temporada', path: '/colonia', capability: 'camp:read' },
   { id: 'notices', label: 'Avisos', subtitle: 'Avisos de deuda por WhatsApp, uno por socio', path: '/avisos', capability: 'notices:read' },
   { id: 'debtors', label: 'Morosos', subtitle: 'Socios morosos y dados de baja, desde cuándo y cuánto deben', path: '/morosos', capability: 'notices:read' },
   { id: 'access', label: 'Ingreso', subtitle: 'Control de ingreso por DNI: verde, amarillo o rojo', path: '/ingreso', capability: 'access:check' },

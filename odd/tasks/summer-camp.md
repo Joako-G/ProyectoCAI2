@@ -46,7 +46,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 - [x] T1 — Season and tariffs: a camp season (start, end, quincena price, month price, member discount amount, agreement discount percent, cash discount amount) stored and editable through the API and a settings screen; capability to manage the camp.
 - [x] T2 — Enrollment (backend): child data, turno, modality, start date (end computed), optional member link by DNI, authorized pick-up persons, guardian consent; medical record in its own table behind a separate read capability; audit without personal data.
 - [x] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
-- [ ] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
+- [x] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
 - [ ] T5 — Printable list per turno with the authorized pick-up persons.
 - [ ] T6 — Medical record purge when the season ends (scheduled) plus a manual action; audited without personal data.
 
@@ -80,6 +80,14 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - GREEN observed: backend `test` 182 files / 2850 tests and `tests/database` 5 files / 24 tests; frontend `test` 127 files / 1393 tests; both typechecks passed (plain `pnpm`).
   - Over the 400-line heuristic: a new table with its module, receipt and income source, most of it tests.
   - Not done: no manual check in a running application; no preview endpoint for the amount (T4 can compute it from the season).
+- 2026-12-23: T4 done (route: delegated direct writer). Frontend only: `/colonia` has the tabs "Inscriptos" (default) and "Temporada"; list with turno, modality, DNI and "Activos hoy" filters; new and edit form mirroring the paper form; detail with the medical record and the charge (discount, method, breakdown, confirmation, receipt PDF, annulment, annulled history).
+  - Navigation stays inside the section (component state), like Socios; no new URLs.
+  - "Cobrado" comes from one unfiltered `GET /api/camp/charges` mapped by enrollment. It is not limited to the season range, because `from`/`to` select by charge date and a charge can precede the season.
+  - The amount and end date are computed in the client with the backend rules; the server still decides the charge. The member discount is offered whenever there is a `memberId`; the server rejects an inactive member.
+  - `camp:medical` added to the frontend capabilities; without it the medical record is not mounted or fetched. Each yes/no of the medical record starts unanswered and must be answered.
+  - RED observed: 7 of the 8 camp test files failed (missing modules, no tabs). GREEN observed: frontend `test` 133 files / 1425 tests, `typecheck` and `build` passed (the build keeps a chunk size warning). Backend untouched, its suite not run.
+  - About 2,200 changed lines, over the heuristic: four screens with their validation, most of the rest tests.
+  - Not done: no check in a running application (browser).
 
 ## Next step
-T4.
+T5.
