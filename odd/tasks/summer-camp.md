@@ -42,7 +42,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 
 ## Tasks
 - [x] T1 — Season and tariffs: a camp season (start, end, quincena price, month price, member discount amount, agreement discount percent, cash discount amount) stored and editable through the API and a settings screen; capability to manage the camp.
-- [ ] T2 — Enrollment (backend): child data, turno, modality, start date (end computed), optional member link by DNI, authorized pick-up persons, guardian consent; medical record in its own table behind a separate read capability; audit without personal data.
+- [x] T2 — Enrollment (backend): child data, turno, modality, start date (end computed), optional member link by DNI, authorized pick-up persons, guardian consent; medical record in its own table behind a separate read capability; audit without personal data.
 - [ ] T3 — Charge and receipt: one discount at most, price snapshot, shared receipt series, idempotent request id, annulment with a reason, receipt PDF, "Colonia" income in the revenue report and the cash count.
 - [ ] T4 — Screens: enrollment form mirroring the paper form, list of enrollees, detail (medical record only with the capability), charge from the detail.
 - [ ] T5 — Printable list per turno with the authorized pick-up persons.
@@ -54,6 +54,19 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - RED observed: backend camp suites failed to load (no module), the `camp:read` permission and `camp_season` audit label tests failed; frontend camp suites failed to resolve their imports and the `camp` section test failed.
   - GREEN observed: backend `test` 173 files / 2704 tests and `tests/database` 5 files / 24 tests passed; frontend `test` 127 files / 1389 tests passed; both typechecks passed. `corepack pnpm` refuses this repository (ERR_PNPM_BAD_PM_VERSION), so plain `pnpm` was used.
   - Not done: no manual check in a running application. `camp:medical` is left to T2.
+  - Commit `2098a16` `feat(camp): set the summer camp season and its tariffs` (40 files, +964/−6; over the heuristic because of tests and this document). Parent spot check: backend `tests/camp` 22/22.
+  - Review: assessed high risk (`permissions.ts`); the user did not take the review and moved on to T2 (2026-12-23). No review record.
+  - Note: both secretary roles get `camp:manage`, so either can change the camp tariffs, unlike pricing (`config:manage`, head secretary only). Confirm with the owners if tariffs should be head-secretary only.
+- 2026-12-23: T2 done (route: delegated direct writer). Migration `210_create_camp_enrollments.sql` (`camp_enrollments`, `camp_medical_records` with cascade delete), API under `/api/camp/enrollments` (list with `turno`, `modality`, `date`, `from`, `to`, `dni` filters; create; get; update; `GET`/`PUT /:id/medical`), audit entities `camp_enrollment` and `camp_medical_record` with their backend and frontend labels. No UI.
+  - End date: inclusive, the start day is day one (quincena = start + 14 days, mes = start + 29). Only the start date must be within the season, so an enrollment near the end of February ends after it.
+  - Capability `camp:medical` (read and write the medical record) for both secretary roles, like `camp:read`.
+  - One enrollment per DNI per overlapping period, whatever the turno, checked under a per-DNI advisory lock. No cancel or delete was added (optional in the task).
+  - The guardian consent (signed paper form: name and date, plus who recorded it) is required on creation and never overwritten. `memberId` is a snapshot without a foreign key; it matches a member of any status and follows a corrected DNI.
+  - Medical data: never in audit values, lists or errors; responses are `no-store`; the camp repositories strip the database driver's row detail before an error can be logged.
+  - RED observed: the camp and pg suites failed to load (missing modules), the `camp:medical` permission test and the frontend audit label test failed. The backend audit label test failed only because the database was down then, so its RED was not observed on its own.
+  - GREEN observed: backend `test` 177 files / 2786 tests and `tests/database` 5 files / 24 tests; frontend `test` 127 files / 1390 tests; both typechecks passed (plain `pnpm`).
+  - Not done: no manual check in a running application.
+  - To confirm with the owners: mes completo started late in February runs past the season; a mistaken enrollment can be corrected but not cancelled.
 
 ## Next step
-T2.
+T3.

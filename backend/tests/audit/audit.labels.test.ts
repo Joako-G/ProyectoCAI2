@@ -113,6 +113,12 @@ describe('audit labels', () => {
     for (const source of Object.values(all)) expect(source).not.toHaveBeenCalled();
   });
 
+  it('names a camp enrollment and its medical record by kind and id only, never by the child', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'camp_enrollment', 'camp-0000-1111')).toBe('Inscripción de colonia camp-000…');
+    expect(await labelOf(service, 'camp_medical_record', 'camp-0000-1111')).toBe('Ficha médica de colonia camp-000…');
+  });
+
   it('names a backup by the day it was made, read from its folder name without any source', async () => {
     const { service } = await setup(sources());
     expect(await labelOf(service, 'backup', 'backup-20261104T150000Z')).toBe('Respaldo del 04/11/2026');

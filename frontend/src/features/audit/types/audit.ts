@@ -19,7 +19,9 @@ export type AuditEntityType =
   | 'rental_tenant'
   | 'rental_agreement'
   | 'rental'
-  | 'camp_season';
+  | 'camp_season'
+  | 'camp_enrollment'
+  | 'camp_medical_record';
 
 /** Audit writes that failed since the server last started; it resets on restart. */
 export interface AuditFailedWrites {

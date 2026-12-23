@@ -15,6 +15,9 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
+import { createCampEnrollmentRouter } from './modules/camp/camp-enrollment.routes.js';
+import type { CampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
+import type { CampMedicalService } from './modules/camp/camp-medical.service.js';
 import { createCampSeasonRouter } from './modules/camp/camp-season.routes.js';
 import type { CampSeasonService } from './modules/camp/camp-season.service.js';
 import { createCashCountRouter } from './modules/cashcount/cashcount.routes.js';
@@ -75,6 +78,9 @@ export interface AppDependencies {
   rentalService?: RentalService;
   // The summer camp season and its tariffs, served under /api/camp.
   campSeasonService?: CampSeasonService;
+  // Summer camp enrollments and their medical records, served together under /api/camp/enrollments.
+  campEnrollmentService?: CampEnrollmentService;
+  campMedicalService?: CampMedicalService;
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
@@ -164,6 +170,10 @@ if (options.trialClassService) {
 if (options.rentalService) {
   // Reading needs payments:read; the catalog writes add rentals:manage, a charge payments:collect and an annulment payments:annul themselves.
   app.use('/api/rentals', requireCapability(authenticate, 'payments:read'), createRentalRouter(options.rentalService, authenticate, createRentalReceiptService({ charges: options.rentalService.charges, tenants: options.rentalService.catalog, users: repository })));
+}
+if (options.campEnrollmentService && options.campMedicalService) {
+  // Mounted before the season router, which would ask for camp:manage on every write. The router adds its own capabilities.
+  app.use('/api/camp/enrollments', requireCapability(authenticate, 'camp:read'), createCampEnrollmentRouter(options.campEnrollmentService, options.campMedicalService, authenticate));
 }
 if (options.campSeasonService) {
   app.use('/api/camp', requireCapabilityByMethod(authenticate, { read: 'camp:read', write: 'camp:manage' }), createCampSeasonRouter(options.campSeasonService, authenticate));

@@ -21,6 +21,8 @@ export const AUDIT_ENTITY_TYPES = [
   'rental_agreement',
   'rental',
   'camp_season',
+  'camp_enrollment',
+  'camp_medical_record',
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 

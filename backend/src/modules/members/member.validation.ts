@@ -30,7 +30,7 @@ function text(value: unknown): string | undefined {
 
 // Argentine national format: area code + number, exactly ten digits, with no trunk 0, no 15 and no +54.
 // Spaces, dashes and parentheses are only separators and are dropped; the stored value is the compact ten digits.
-function phone(value: string): string | undefined {
+export function normalizePhone(value: string): string | undefined {
   const compact = value.replace(/[\s\-()]/g, '');
   return /^\d{10}$/.test(compact) ? compact : undefined;
 }
@@ -57,7 +57,7 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   if (!dni) errors.dni = 'DNI must have 7 or 8 digits';
 
   const whatsappRaw = text(input.whatsapp) ?? '';
-  const whatsapp = phone(whatsappRaw);
+  const whatsapp = normalizePhone(whatsappRaw);
   if (!whatsapp) errors.whatsapp = 'WhatsApp must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 
   const category = input.category as MemberCategory;
@@ -151,7 +151,7 @@ function validateGuardian(raw: unknown, required: boolean, errors: Record<string
 
   if (!name) errors['guardian.name'] = 'Guardian name is required';
   else if (name.length > MAX_NAME_LENGTH) errors['guardian.name'] = `Guardian name must be at most ${MAX_NAME_LENGTH} characters`;
-  const contact = phone(contactRaw);
+  const contact = normalizePhone(contactRaw);
   if (!contact) errors['guardian.contact'] = 'Guardian contact must have exactly 10 digits (area code + number, without 0, 15 or +54)';
   return name && name.length <= MAX_NAME_LENGTH && contact ? { name, contact } : undefined;
 }

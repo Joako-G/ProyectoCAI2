@@ -25,6 +25,10 @@ import type { AuditLabelSources } from './modules/audit/audit.labels.js';
 import { createAuditService } from './modules/audit/audit.service.js';
 import { startBackupScheduler } from './modules/backup/backup.scheduler.js';
 import { createPgCampSeasonRepository } from './modules/camp/pg-camp-season.repository.js';
+import { createCampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
+import { createPgCampEnrollmentRepository } from './modules/camp/pg-camp-enrollment.repository.js';
+import { createCampMedicalService } from './modules/camp/camp-medical.service.js';
+import { createPgCampMedicalRepository } from './modules/camp/pg-camp-medical.repository.js';
 import { createCampSeasonService } from './modules/camp/camp-season.service.js';
 import { createPgDumper } from './modules/backup/backup.dump.js';
 import { createBackupService } from './modules/backup/backup.service.js';
@@ -140,6 +144,10 @@ const pricingConfigService = createPricingConfigService({
 });
 // The summer camp's season and tariffs: one row in PostgreSQL; an absent row means the default season.
 const campSeasonService = createCampSeasonService({ repository: createPgCampSeasonRepository(pool), audit: auditService });
+// Camp enrollments, linked by DNI to a member when there is one; their medical records are stored apart.
+const campEnrollmentRepository = createPgCampEnrollmentRepository(pool);
+const campEnrollmentService = createCampEnrollmentService({ repository: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService });
+const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: campEnrollmentRepository, audit: auditService });
 // Payments are append-only receipts in PostgreSQL, served under /api/payments; their receipt numbers come from the shared counter.
 const paymentRepository = createPgPaymentRepository(pool);
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
@@ -294,7 +302,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, campSeasonService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, campSeasonService, campEnrollmentService, campMedicalService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
   return bootstrap({
     memberService,
     membershipService,

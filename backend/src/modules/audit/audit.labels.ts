@@ -54,6 +54,9 @@ const kindLabels: Record<AuditEntityType, string> = {
   rental_agreement: 'Convenio de alquiler',
   rental: 'Alquiler',
   camp_season: 'Temporada de colonia',
+  // No lookup: a child is never named in the log, only the start of the record's id.
+  camp_enrollment: 'Inscripción de colonia',
+  camp_medical_record: 'Ficha médica de colonia',
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.

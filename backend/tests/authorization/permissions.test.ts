@@ -17,8 +17,8 @@ describe('permission policy', () => {
     }
   });
 
-  it('lets both secretary roles read and manage the summer camp', () => {
-    for (const capability of ['camp:read', 'camp:manage'] as const) {
+  it('lets both secretary roles read and manage the summer camp and its medical records', () => {
+    for (const capability of ['camp:read', 'camp:manage', 'camp:medical'] as const) {
       expect(allowed(capability)).toEqual(['head_secretary', 'secretary']);
     }
   });

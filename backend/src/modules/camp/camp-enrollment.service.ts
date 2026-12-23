@@ -1,0 +1,114 @@
+import { randomUUID } from 'node:crypto';
+import { toIsoDate } from '../../shared/date.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
+import { changedFields } from '../audit/audit.fields.js';
+import type { AuditRecorder } from '../audit/audit.service.js';
+import type { CampEnrollmentRepository, CampEnrollmentTransaction } from './camp-enrollment.repository.js';
+import type { CampEnrollment, CampEnrollmentInput, CampEnrollmentQuery } from './camp-enrollment.types.js';
+import { campEndDate, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from './camp-enrollment.validation.js';
+import type { CampSeason } from './camp-season.types.js';
+
+/** What the module reads from the season and the members; their services satisfy these ports. */
+export interface CampEnrollmentServiceDeps {
+  repository: CampEnrollmentRepository;
+  seasons: { get(): Promise<CampSeason> };
+  members: { list(): Promise<ReadonlyArray<{ id: string; dni: string }>> };
+  audit: AuditRecorder;
+  now?: () => Date;
+}
+
+export function createCampEnrollmentService({ repository, seasons, members, audit, now = () => new Date() }: CampEnrollmentServiceDeps) {
+  const memberIdOf = async (dni: string) => (await members.list()).find((member) => member.dni === dni)?.id;
+
+  async function assertStartInSeason(startsOn: string): Promise<void> {
+    const season = await seasons.get();
+    if (startsOn < season.startDate || startsOn > season.endDate) {
+      throw new ValidationError({ startsOn: `Must be within the camp season, ${season.startDate} to ${season.endDate}` });
+    }
+  }
+
+  // Both ends are inclusive. No child attends twice on a day, whatever the turno.
+  async function assertNoOverlap(tx: CampEnrollmentTransaction, enrollment: CampEnrollment): Promise<void> {
+    const overlapping = (await tx.listByDni(enrollment.dni)).some(
+      (other) => other.id !== enrollment.id && other.startsOn <= enrollment.endsOn && enrollment.startsOn <= other.endsOn,
+    );
+    if (overlapping) throw new ConflictError('This DNI is already enrolled in an overlapping period');
+  }
+
+  const withEndDate = (input: CampEnrollmentInput) => ({ ...input, endsOn: campEndDate(input.startsOn, input.modality) });
+
+  return {
+    /** Ordered by last and first name. */
+    async list(query: CampEnrollmentQuery | Record<string, unknown> = {}): Promise<CampEnrollment[]> {
+      const { turno, modality, date, from, to, dni } = parseEnrollmentQuery(query);
+      return (await repository.list())
+        .filter(
+          (row) =>
+            (turno === undefined || row.turno === turno) &&
+            (modality === undefined || row.modality === modality) &&
+            (date === undefined || (row.startsOn <= date && date <= row.endsOn)) &&
+            (from === undefined || row.endsOn >= from) &&
+            (to === undefined || row.startsOn <= to) &&
+            (dni === undefined || row.dni.includes(dni)),
+        )
+        .sort((a, b) => a.lastName.localeCompare(b.lastName, 'es') || a.firstName.localeCompare(b.firstName, 'es') || a.startsOn.localeCompare(b.startsOn));
+    },
+
+    async getById(id: string): Promise<CampEnrollment> {
+      const found = await repository.find(id);
+      if (!found) throw new NotFoundError('Camp enrollment not found');
+      return found;
+    },
+
+    async create(raw: unknown, actorId: string): Promise<CampEnrollment> {
+      const instant = now();
+      const { consent, ...input } = parseNewEnrollment(raw, toIsoDate(instant));
+      await assertStartInSeason(input.startsOn);
+      const memberId = await memberIdOf(input.dni);
+      const enrollment: CampEnrollment = {
+        id: randomUUID(),
+        ...withEndDate(input),
+        ...(memberId !== undefined && { memberId }),
+        consent: { ...consent, recordedBy: actorId, recordedAt: instant.toISOString() },
+        createdBy: actorId,
+        createdAt: instant.toISOString(),
+      };
+      await repository.inTransaction(async (tx) => {
+        await tx.lockDni(enrollment.dni);
+        await assertNoOverlap(tx, enrollment);
+        await tx.insert(enrollment);
+      });
+      await audit.record({ actorId, action: 'create', entityType: 'camp_enrollment', entityId: enrollment.id });
+      return enrollment;
+    },
+
+    /** Replaces the data and the pick-up list. The consent stays; the member link follows a corrected DNI. */
+    async update(id: string, raw: unknown, actorId: string): Promise<CampEnrollment> {
+      const input = parseEnrollment(raw, toIsoDate(now()));
+      const linked = await memberIdOf(input.dni);
+      const { before, after } = await repository.inTransaction(async (tx) => {
+        await tx.lockDni(input.dni);
+        const current = await tx.lockById(id);
+        if (!current) throw new NotFoundError('Camp enrollment not found');
+        // A season changed afterwards must not block the correction of a phone.
+        if (input.startsOn !== current.startsOn) await assertStartInSeason(input.startsOn);
+        const memberId = input.dni === current.dni ? current.memberId : linked;
+        const next: CampEnrollment = {
+          id,
+          ...withEndDate(input),
+          ...(memberId !== undefined && { memberId }),
+          consent: current.consent,
+          createdBy: current.createdBy,
+          createdAt: current.createdAt,
+        };
+        await assertNoOverlap(tx, next);
+        await tx.update(next);
+        return { before: current, after: next };
+      });
+      await audit.record({ actorId, action: 'update', entityType: 'camp_enrollment', entityId: id, changedFields: changedFields({ ...before }, { ...after }) });
+      return after;
+    },
+  };
+}
+
+export type CampEnrollmentService = ReturnType<typeof createCampEnrollmentService>;

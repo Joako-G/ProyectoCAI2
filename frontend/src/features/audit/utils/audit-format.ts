@@ -74,6 +74,8 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   rental_agreement: 'Convenios de alquiler',
   rental: 'Alquileres',
   camp_season: 'Temporada de colonia',
+  camp_enrollment: 'Inscripciones de colonia',
+  camp_medical_record: 'Fichas médicas de colonia',
 };
 
 /** Every entity type in the order the filter offers them. */
@@ -124,6 +126,31 @@ const fieldLabels: Record<string, string> = {
   memberDiscountAmount: 'Descuento para socios',
   agreementDiscountPercent: 'Descuento por convenio',
   cashDiscountAmount: 'Descuento en efectivo',
+  address: 'Domicilio',
+  ownPhone: 'Teléfono propio',
+  fatherPhone: 'Teléfono del padre',
+  motherPhone: 'Teléfono de la madre',
+  turno: 'Turno',
+  modality: 'Modalidad',
+  startsOn: 'Fecha de inicio',
+  endsOn: 'Fecha de finalización',
+  pickupPersons: 'Personas autorizadas a retirar',
+  memberId: 'Socio vinculado',
+  bloodType: 'Grupo y factor sanguíneo',
+  allergic: 'Alergia',
+  allergyDetail: 'Detalle de la alergia',
+  asthmatic: 'Asma',
+  epileptic: 'Epilepsia',
+  heartCondition: 'Afección cardíaca',
+  heartConditionDetail: 'Detalle de la afección cardíaca',
+  jointBoneCondition: 'Afección articular u ósea',
+  jointBoneConditionDetail: 'Detalle de la afección articular u ósea',
+  eatingDisorder: 'Trastorno alimentario',
+  eatingDisorderDetail: 'Detalle del trastorno alimentario',
+  healthRecommendations: 'Recomendaciones de salud',
+  takesMedication: 'Toma medicación',
+  medicationDetail: 'Detalle de la medicación',
+  signedBy: 'Firmante',
 };
 
 /** The names of the changed fields in Spanish; a dash when the operation changes none. */

@@ -11,6 +11,10 @@ import type { AuditEntry } from '../../src/modules/audit/audit.types.js';
 import { createBackupService } from '../../src/modules/backup/backup.service.js';
 import { createPgAuditRepository } from '../../src/modules/audit/pg-audit.repository.js';
 import { createCampSeasonService } from '../../src/modules/camp/camp-season.service.js';
+import { createCampEnrollmentService } from '../../src/modules/camp/camp-enrollment.service.js';
+import { createCampMedicalService } from '../../src/modules/camp/camp-medical.service.js';
+import { createPgCampEnrollmentRepository } from '../../src/modules/camp/pg-camp-enrollment.repository.js';
+import { createPgCampMedicalRepository } from '../../src/modules/camp/pg-camp-medical.repository.js';
 import { createPgCampSeasonRepository } from '../../src/modules/camp/pg-camp-season.repository.js';
 import { createCashCountService } from '../../src/modules/cashcount/cashcount.service.js';
 import { createExpenseService } from '../../src/modules/expenses/expense.service.js';
@@ -38,6 +42,7 @@ import { createPricingConfigService } from '../../src/modules/payments/pricing-c
 import { createPaymentIncomeSource } from '../../src/modules/reports/income.source.js';
 import { createReportService } from '../../src/modules/reports/report.service.js';
 import { createAccountStandingSource } from '../../src/modules/reports/standing.source.js';
+import { enrollmentBody, medicalBody } from '../camp/enrollment.helpers.js';
 import { createFakeFaceRepository, descriptor } from '../faces/helpers.js';
 import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
@@ -71,7 +76,7 @@ const WRITES_NOTHING = [
 const SELF_LOGGING = ['POST /api/access/check', 'POST /api/faces/recognize'];
 
 // Free text and personal data the scenarios send. None of it may reach the audit file.
-const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'Tenant Secreto', '20999888777', '351 000 0000', 'REF-SECRETA-7', 'passwordHash', '3000000', '0.4242424242'];
+const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'Tenant Secreto', '20999888777', '351 000 0000', 'REF-SECRETA-7', 'passwordHash', '3000000', '0.4242424242', 'Sintética', 'Calle Falsa', 'Tutora Inventada', 'Penicilina', '3825550001', 'protector solar'];
 
 interface ApiResponse {
   status: number;
@@ -161,6 +166,15 @@ function chargeRental(api: Api, ids: { tenantId: string; spaceId: string }) {
 
 async function createUser(api: Api): Promise<string> {
   const response = await api.call('POST', '/users', { name: 'Nora Díaz', email: `nora${next()}@club.test`, role: 'secretary', password: 'Passw0rd-Long-1' });
+  expect(response.status).toBe(201);
+  return response.body.id!;
+}
+
+// A camp enrollment carries a child's personal data, and its medical record health data; none may reach the log.
+const campBody = () => enrollmentBody({ dni: String(50_000_000 + next()), consent: { guardianName: 'Tutora Inventada', givenOn: '2026-10-01' } });
+
+async function createEnrollment(api: Api): Promise<string> {
+  const response = await api.call('POST', '/api/camp/enrollments', campBody());
   expect(response.status).toBe(201);
   return response.body.id!;
 }
@@ -395,6 +409,25 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     send: () => api.call('PUT', '/api/camp/season', { startDate: '2026-12-14', endDate: '2027-02-28', fortnightPrice: 125000, monthPrice: 220000, memberDiscountAmount: 20000, agreementDiscountPercent: 20, cashDiscountAmount: 5000 }),
     expected: () => ({ action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['fortnightPrice'] }),
   }),
+  'POST /api/camp/enrollments': async (api) => ({
+    send: () => api.call('POST', '/api/camp/enrollments', campBody()),
+    expected: (response) => ({ action: 'create', entityType: 'camp_enrollment', entityId: response.body.id!, changedFields: [] }),
+  }),
+  'PUT /api/camp/enrollments/missing': async (api) => {
+    const body = campBody();
+    const id = (await api.call('POST', '/api/camp/enrollments', body)).body.id!;
+    return {
+      send: () => api.call('PUT', `/api/camp/enrollments/${id}`, { ...body, turno: 'afternoon' }),
+      expected: () => ({ action: 'update', entityType: 'camp_enrollment', entityId: id, changedFields: ['turno'] }),
+    };
+  },
+  'PUT /api/camp/enrollments/missing/medical': async (api) => {
+    const id = await createEnrollment(api);
+    return {
+      send: () => api.call('PUT', `/api/camp/enrollments/${id}/medical`, medicalBody()),
+      expected: () => ({ action: 'create', entityType: 'camp_medical_record', entityId: id, changedFields: [] }),
+    };
+  },
   'POST /api/payments/missing/annul': async (api) => {
     const id = await createPayment(api);
     return {
@@ -470,6 +503,9 @@ async function startApp(failingAudit = false) {
   });
   const pricingConfigService = createPricingConfigService({ repository: createPgPricingConfigRepository(db.pool), audit: auditService, now });
   const campSeasonService = createCampSeasonService({ repository: createPgCampSeasonRepository(db.pool), audit: auditService });
+  const campEnrollmentRepository = createPgCampEnrollmentRepository(db.pool);
+  const campEnrollmentService = createCampEnrollmentService({ repository: campEnrollmentRepository, seasons: campSeasonService, members: memberService, audit: auditService, now });
+  const campMedicalService = createCampMedicalService({ repository: createPgCampMedicalRepository(db.pool), enrollments: campEnrollmentRepository, audit: auditService, now });
   const paymentRepository = createPgPaymentRepository(db.pool);
   const trialClassRepository = createPgTrialClassRepository(db.pool);
   const rentalRepository = createPgRentalRepository(db.pool);
@@ -509,6 +545,8 @@ async function startApp(failingAudit = false) {
     trialClassService,
     rentalService,
     campSeasonService,
+    campEnrollmentService,
+    campMedicalService,
     reportService,
     cashCountService,
     expenseService,

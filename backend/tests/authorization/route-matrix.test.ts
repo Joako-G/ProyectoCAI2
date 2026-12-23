@@ -12,6 +12,7 @@ import { createTestContext as createPayments } from '../payments/payment.helpers
 import { createTestContext as createTrialClasses } from '../trialclasses/helpers.js';
 import { createTestContext as createRentals } from '../rentals/helpers.js';
 import { createTestContext as createCamp } from '../camp/helpers.js';
+import { createEnrollmentContext } from '../camp/enrollment.helpers.js';
 import { createFaceEnrollmentService } from '../../src/modules/faces/face-enrollment.service.js';
 import { createGreetingBus } from '../../src/modules/access/greeting.bus.js';
 import { createMemberSummaryService } from '../../src/modules/members/member-summary.service.js';
@@ -41,6 +42,7 @@ beforeAll(async () => {
   const expenses = await createExpenses();
   const trialClasses = await createTrialClasses();
   const rentals = await createRentals();
+  const enrollments = await createEnrollmentContext();
   cleanups.push(rentals.cleanup, trialClasses.cleanup, expenses.cleanup, audit.cleanup, users.cleanup, members.cleanup, disciplines.cleanup, memberships.cleanup, pricing.cleanup, payments.cleanup, cashCount.cleanup);
   server = await listenOnFetchSafePort(createApp({
     ...users.app,
@@ -53,6 +55,8 @@ beforeAll(async () => {
     trialClassService: trialClasses.service,
     rentalService: rentals.service,
     campSeasonService: createCamp().service,
+    campEnrollmentService: enrollments.service,
+    campMedicalService: enrollments.medical,
     receiptPdfService: { render: async () => { throw new NotFoundError('Payment not found'); } },
     reportService: cashCount.reports,
     cashCountService: cashCount.cashCount,
