@@ -119,14 +119,27 @@ describe('EnrollmentsPanel new enrollment', () => {
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
 
     await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
-    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-30');
-    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('28/02/2027');
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-29');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('27/02/2027');
     expect(screen.queryByText(/La colonia termina/)).not.toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Fecha de inicio'));
     await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-15');
     expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('28/02/2027');
     expect(screen.getByText('La colonia termina el 28/02/2027: son 14 días en lugar de 30, al precio completo de la modalidad.')).toBeInTheDocument();
+
+    // A Saturday is refused at once: the next control is a button, so leaving the field would not show it.
+    const weekend = 'La colonia es de lunes a viernes: elija un día de semana.';
+    await user.clear(screen.getByLabelText('Fecha de inicio'));
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-27');
+    expect(screen.getByText(weekend)).toBeInTheDocument();
+    expect(screen.queryByText(/La colonia termina/)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Semana');
+    await user.clear(screen.getByLabelText('Fecha de inicio'));
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-24');
+    expect(screen.getByText('La colonia termina el 28/02/2027: son 5 días en lugar de 7, al precio completo de la modalidad.')).toBeInTheDocument();
+    expect(screen.queryByText(weekend)).not.toBeInTheDocument();
   });
 
   it('sends the paper form and opens the new detail', async () => {

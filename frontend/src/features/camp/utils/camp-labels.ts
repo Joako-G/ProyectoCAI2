@@ -5,7 +5,7 @@ import type { CampDiscount } from '../types/charge';
 import type { CampModality, CampTurno } from '../types/enrollment';
 
 export const TURNO_LABEL: Record<CampTurno, string> = { morning: 'Mañana', afternoon: 'Tarde' };
-export const MODALITY_LABEL: Record<CampModality, string> = { fortnight: 'Quincena', month: 'Mes completo' };
+export const MODALITY_LABEL: Record<CampModality, string> = { week: 'Semana', fortnight: 'Quincena', month: 'Mes completo' };
 export const DISCOUNT_LABEL: Record<CampDiscount, string> = {
   none: 'Sin descuento',
   member: 'Socio',

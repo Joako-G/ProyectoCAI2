@@ -25,8 +25,14 @@ const DNI_MESSAGE = 'DNI must have 7 or 8 digits';
 const PHONE_MESSAGE = 'Phone must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 const DATE_MESSAGE = 'Must be a date as YYYY-MM-DD';
 
-// "Mes completo" covers 30 days and "quincena" 15, counting the start day as the first one.
-const MODALITY_DAYS: Record<CampModality, number> = { fortnight: 15, month: 30 };
+// "Mes completo" covers 30 days, "quincena" 15 and "semana" 7, counting the start day as the first one.
+const MODALITY_DAYS: Record<CampModality, number> = { week: 7, fortnight: 15, month: 30 };
+
+/** The camp runs from Monday to Friday. Takes a date already checked. */
+export function weekdayError(startsOn: string): string | undefined {
+  const day = new Date(`${startsOn}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6 ? 'Must be a day from Monday to Friday' : undefined;
+}
 
 /** The last day of the period, inclusive, and never after the season. Takes a date already checked to be within it. */
 export function campEndDate(startsOn: string, modality: CampModality, seasonEnd: string): string {

@@ -41,6 +41,8 @@ describe('camp charge service', () => {
   });
 
   it.each([
+    ['week', 'none', 'transfer', 70_000, 0],
+    ['week', 'member', 'transfer', 70_000, 20_000],
     ['fortnight', 'member', 'transfer', 120_000, 20_000],
     ['month', 'member', 'transfer', 220_000, 20_000],
     ['month', 'agreement', 'debit', 220_000, 44_000],
@@ -49,6 +51,12 @@ describe('camp charge service', () => {
     const { charges, enrollment } = await enrolled([MEMBER], { modality });
     const charge = await charges.charge(chargeBody(enrollment.id, { discount, method }), ACTOR);
     expect(charge).toMatchObject({ listPrice, discount, discountAmount, amount: listPrice - discountAmount });
+  });
+
+  it('charges the whole week to a child who starts three days before the season ends', async () => {
+    const { charges, enrollment } = await enrolled([], { modality: 'week', startsOn: '2027-02-24' });
+    expect(enrollment.endsOn).toBe('2027-02-28');
+    await expect(charges.charge(chargeBody(enrollment.id, { discount: 'none', method: 'transfer' }), ACTOR)).resolves.toMatchObject({ modality: 'week', endsOn: '2027-02-28', amount: 70_000 });
   });
 
   // The project's percentage rounding: half a peso goes up.

@@ -2,6 +2,7 @@
 export interface CampSeason {
   startDate: string;
   endDate: string;
+  weekPrice: number;
   fortnightPrice: number;
   monthPrice: number;
   memberDiscountAmount: number;

@@ -5,6 +5,7 @@ import { ValidationError } from '../../src/shared/errors.js';
 const VALID = {
   startDate: '2026-12-14',
   endDate: '2027-02-28',
+  weekPrice: 70_000,
   fortnightPrice: 120_000,
   monthPrice: 220_000,
   memberDiscountAmount: 20_000,
@@ -45,16 +46,16 @@ describe('camp season validation', () => {
     expect(fieldsRejected({ ...VALID, endDate: '2026-12-13' })).toEqual(['endDate']);
   });
 
-  it.each(['fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'])('needs %s to be a positive whole number of pesos', (field) => {
+  it.each(['weekPrice', 'fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'])('needs %s to be a positive whole number of pesos', (field) => {
     for (const value of [0, -1, 1.5, '100', 10_000_000_000]) {
       expect(fieldsRejected({ ...VALID, [field]: value })).toContain(field);
     }
   });
 
   it.each(['memberDiscountAmount', 'cashDiscountAmount'])('needs %s to be smaller than each price', (field) => {
-    expect(fieldsRejected({ ...VALID, [field]: VALID.fortnightPrice })).toEqual([field]);
+    expect(fieldsRejected({ ...VALID, [field]: VALID.weekPrice })).toEqual([field]);
     expect(fieldsRejected({ ...VALID, monthPrice: 1_000, [field]: 1_000 })).toContain(field);
-    expect(fieldsRejected({ ...VALID, [field]: VALID.fortnightPrice - 1 })).toEqual([]);
+    expect(fieldsRejected({ ...VALID, [field]: VALID.weekPrice - 1 })).toEqual([]);
   });
 
   it('keeps the agreement discount a whole percentage from 1 to 100', () => {

@@ -445,7 +445,7 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     };
   },
   'PUT /api/camp/season': async (api) => ({
-    send: () => api.call('PUT', '/api/camp/season', { startDate: '2026-12-14', endDate: '2027-02-28', fortnightPrice: 125000, monthPrice: 220000, memberDiscountAmount: 20000, agreementDiscountPercent: 20, cashDiscountAmount: 5000 }),
+    send: () => api.call('PUT', '/api/camp/season', { startDate: '2026-12-14', endDate: '2027-02-28', weekPrice: 70000, fortnightPrice: 125000, monthPrice: 220000, memberDiscountAmount: 20000, agreementDiscountPercent: 20, cashDiscountAmount: 5000 }),
     expected: () => ({ action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['fortnightPrice'] }),
   }),
   'POST /api/camp/enrollments': async (api) => ({

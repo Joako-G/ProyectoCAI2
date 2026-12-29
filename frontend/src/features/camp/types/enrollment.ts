@@ -1,6 +1,6 @@
 /** Mirrors backend/src/modules/camp/camp-enrollment.types.ts. Dates are `YYYY-MM-DD`. */
 export type CampTurno = 'morning' | 'afternoon';
-export type CampModality = 'fortnight' | 'month';
+export type CampModality = 'week' | 'fortnight' | 'month';
 
 /** A person other than the parents who may pick the child up. */
 export interface PickupPerson {

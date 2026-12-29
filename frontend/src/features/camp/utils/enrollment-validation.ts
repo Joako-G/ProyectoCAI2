@@ -31,6 +31,9 @@ const UNDER_MIN_AGE_MESSAGE = `Debe tener ${MIN_CAMP_AGE} años cumplidos.`;
 const NAME_MESSAGE = 'Use solo letras, sin números.';
 const FUTURE_MESSAGE = 'La fecha no puede ser futura.';
 
+const OUT_OF_SEASON_MESSAGE = 'La fecha de inicio debe estar dentro de la temporada.';
+export const WEEKEND_MESSAGE = 'La colonia es de lunes a viernes: elija un día de semana.';
+
 const FIELD_MESSAGE: Record<string, string> = {
   firstName: 'Ingrese el nombre.',
   lastName: 'Ingrese el apellido.',
@@ -44,7 +47,7 @@ const FIELD_MESSAGE: Record<string, string> = {
   email: 'Ingrese un email válido.',
   turno: 'Elija el turno.',
   modality: 'Elija la modalidad.',
-  startsOn: 'La fecha de inicio debe estar dentro de la temporada.',
+  startsOn: 'La fecha de inicio debe ser de lunes a viernes y estar dentro de la temporada.',
   pickupPersons: `Se admiten hasta ${MAX_PICKUP_PERSONS} personas autorizadas.`,
   'consent.guardianName': 'Ingrese el nombre de quien firmó.',
   'consent.givenOn': 'Ingrese una fecha de firma válida.',
@@ -65,6 +68,11 @@ export function translateEnrollmentFieldErrors(fieldErrors: Record<string, strin
       return message ? [[field, message]] : [];
     }),
   );
+}
+
+function isWeekend(date: string): boolean {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
 }
 
 /** The birth date of a child who reaches the minimum age today. */
@@ -149,8 +157,8 @@ export function validateEnrollmentForm(
   if (!values.modality) errors.modality = FIELD_MESSAGE.modality!;
   if (!values.startsOn) errors.startsOn = 'Elija la fecha de inicio.';
   else if (season && values.startsOn !== storedStartsOn && (values.startsOn < season.startDate || values.startsOn > season.endDate)) {
-    errors.startsOn = FIELD_MESSAGE.startsOn!;
-  }
+    errors.startsOn = OUT_OF_SEASON_MESSAGE;
+  } else if (values.startsOn !== storedStartsOn && isWeekend(values.startsOn)) errors.startsOn = WEEKEND_MESSAGE;
 
   const pickupPersons = values.pickupPersons.map((person, index) => {
     const key = (name: string) => `pickupPersons.${index}.${name}`;

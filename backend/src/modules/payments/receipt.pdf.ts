@@ -169,7 +169,7 @@ export interface CampReceiptDocument {
   date: string;
   childName: string;
   dni: string;
-  modality: 'fortnight' | 'month';
+  modality: 'week' | 'fortnight' | 'month';
   turno: 'morning' | 'afternoon';
   /** `YYYY-MM-DD`, both days included. */
   startsOn: string;
@@ -184,7 +184,7 @@ export interface CampReceiptDocument {
   annulment?: { reason: string };
 }
 
-const CAMP_MODALITY_LABEL = { fortnight: 'Quincena', month: 'Mes completo' } as const;
+const CAMP_MODALITY_LABEL = { week: 'Semana', fortnight: 'Quincena', month: 'Mes completo' } as const;
 const CAMP_TURNO_LABEL = { morning: 'Mañana', afternoon: 'Tarde' } as const;
 const CAMP_DISCOUNT_LABEL = { member: 'Socio', agreement: 'Convenio Colegio de Arquitectos', cash: 'Pago en efectivo' } as const;
 

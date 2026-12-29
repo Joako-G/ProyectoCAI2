@@ -78,4 +78,13 @@ describe('validateEnrollmentForm', () => {
     expect(errors).toEqual({});
     expect(input).not.toHaveProperty('consent');
   });
+
+  it('needs a start date from Monday to Friday, unless it was already stored', () => {
+    const message = 'La colonia es de lunes a viernes: elija un día de semana.';
+    for (const startsOn of ['2027-01-09', '2027-01-10']) {
+      expect(validateEnrollmentForm({ ...filled, startsOn }, context).errors).toEqual({ startsOn: message });
+      expect(validateEnrollmentForm({ ...filled, startsOn }, { ...context, storedStartsOn: startsOn }).errors).toEqual({});
+    }
+    expect(validateEnrollmentForm({ ...filled, startsOn: '2027-01-08' }, context).errors).toEqual({});
+  });
 });

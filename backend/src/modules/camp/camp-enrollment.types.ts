@@ -1,7 +1,7 @@
 export const CAMP_TURNOS = ['morning', 'afternoon'] as const;
 export type CampTurno = (typeof CAMP_TURNOS)[number];
 
-export const CAMP_MODALITIES = ['fortnight', 'month'] as const;
+export const CAMP_MODALITIES = ['week', 'fortnight', 'month'] as const;
 export type CampModality = (typeof CAMP_MODALITIES)[number];
 
 /** A person other than the parents who may pick the child up. */

@@ -5,7 +5,7 @@ import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { CampEnrollmentRepository, CampEnrollmentTransaction } from './camp-enrollment.repository.js';
 import type { CampEnrollment, CampEnrollmentInput, CampEnrollmentQuery } from './camp-enrollment.types.js';
-import { campEndDate, minimumAgeError, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from './camp-enrollment.validation.js';
+import { campEndDate, minimumAgeError, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment, weekdayError } from './camp-enrollment.validation.js';
 import type { CampSeason } from './camp-season.types.js';
 
 /** What the module reads from the season and the members; their services satisfy these ports. */
@@ -27,6 +27,11 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
       throw new ValidationError({ startsOn: `Must be within the camp season, ${season.startDate} to ${season.endDate}` });
     }
     return campEndDate(startsOn, modality, season.endDate);
+  }
+
+  function assertWeekday(startsOn: string): void {
+    const error = weekdayError(startsOn);
+    if (error) throw new ValidationError({ startsOn: error });
   }
 
   // Both ends are inclusive. No child attends twice on a day, whatever the turno.
@@ -64,6 +69,7 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
       const instant = now();
       const { consent, ...input } = parseNewEnrollment(raw, toIsoDate(instant));
       const endsOn = await endDateInSeason(input);
+      assertWeekday(input.startsOn);
       const memberId = await memberIdOf(input.dni);
       const enrollment: CampEnrollment = {
         id: randomUUID(),
@@ -95,6 +101,7 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
         // A season changed afterwards must not block the correction of a phone, nor move the dates already agreed.
         const periodChanged = input.modality !== current.modality || input.startsOn !== current.startsOn;
         const endsOn = periodChanged ? await endDateInSeason(input) : current.endsOn;
+        if (input.startsOn !== current.startsOn) assertWeekday(input.startsOn);
         // Nor must the minimum age block the correction of a child enrolled before that rule existed.
         const tooYoung = input.birthDate === current.birthDate ? undefined : minimumAgeError(input.birthDate, today);
         if (tooYoung) throw new ValidationError({ birthDate: tooYoung });

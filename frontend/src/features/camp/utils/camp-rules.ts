@@ -5,7 +5,8 @@ import type { CampModality } from '../types/enrollment';
 // Mirrors campEndDate (camp-enrollment.validation.ts) and the discount rule (camp-charge.service.ts) of the backend,
 // which stays the source of truth: it prices the charge itself.
 
-const MODALITY_DAYS: Record<CampModality, number> = { fortnight: 15, month: 30 };
+const MODALITY_DAYS: Record<CampModality, number> = { week: 7, fortnight: 15, month: 30 };
+const MODALITY_PRICE = { week: 'weekPrice', fortnight: 'fortnightPrice', month: 'monthPrice' } as const satisfies Record<CampModality, keyof CampSeason>;
 
 export interface CampPeriod {
   /** The last day, inclusive. */
@@ -29,7 +30,7 @@ export function campPeriod(startsOn: string, modality: CampModality, seasonEnd?:
 }
 
 export function campChargeAmount(season: CampSeason, modality: CampModality, discount: CampDiscount) {
-  const listPrice = modality === 'fortnight' ? season.fortnightPrice : season.monthPrice;
+  const listPrice = season[MODALITY_PRICE[modality]];
   const amounts: Record<CampDiscount, number> = {
     none: 0,
     member: season.memberDiscountAmount,

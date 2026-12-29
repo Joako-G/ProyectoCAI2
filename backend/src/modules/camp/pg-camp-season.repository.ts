@@ -3,17 +3,18 @@ import { withTransaction, type Queryable } from '../../database/transaction.js';
 import type { CampSeasonRepository } from './camp-season.repository.js';
 import { DEFAULT_CAMP_SEASON, type CampSeason } from './camp-season.types.js';
 
-const COLUMNS = `start_date, end_date, fortnight_price, month_price, member_discount_amount, agreement_discount_percent,
-  cash_discount_amount`;
+const COLUMNS = `start_date, end_date, week_price, fortnight_price, month_price, member_discount_amount,
+  agreement_discount_percent, cash_discount_amount`;
 
 // Dates are read back as text, so no time zone can move them a day.
 const SELECT = `SELECT to_char(start_date, 'YYYY-MM-DD') AS "startDate", to_char(end_date, 'YYYY-MM-DD') AS "endDate",
-    fortnight_price AS "fortnightPrice", month_price AS "monthPrice", member_discount_amount AS "memberDiscountAmount",
+    week_price AS "weekPrice", fortnight_price AS "fortnightPrice", month_price AS "monthPrice", member_discount_amount AS "memberDiscountAmount",
     agreement_discount_percent AS "agreementDiscountPercent", cash_discount_amount AS "cashDiscountAmount"
   FROM camp_season`;
 
-interface CampSeasonRow extends Omit<CampSeason, 'fortnightPrice' | 'monthPrice' | 'memberDiscountAmount' | 'cashDiscountAmount'> {
+interface CampSeasonRow extends Omit<CampSeason, 'weekPrice' | 'fortnightPrice' | 'monthPrice' | 'memberDiscountAmount' | 'cashDiscountAmount'> {
   // bigint columns arrive as text.
+  weekPrice: string;
   fortnightPrice: string;
   monthPrice: string;
   memberDiscountAmount: string;
@@ -22,6 +23,7 @@ interface CampSeasonRow extends Omit<CampSeason, 'fortnightPrice' | 'monthPrice'
 
 const toSeason = (row: CampSeasonRow): CampSeason => ({
   ...row,
+  weekPrice: Number(row.weekPrice),
   fortnightPrice: Number(row.fortnightPrice),
   monthPrice: Number(row.monthPrice),
   memberDiscountAmount: Number(row.memberDiscountAmount),
@@ -31,6 +33,7 @@ const toSeason = (row: CampSeasonRow): CampSeason => ({
 const values = (season: CampSeason) => [
   season.startDate,
   season.endDate,
+  season.weekPrice,
   season.fortnightPrice,
   season.monthPrice,
   season.memberDiscountAmount,
@@ -38,7 +41,7 @@ const values = (season: CampSeason) => [
   season.cashDiscountAmount,
 ];
 
-const PLACEHOLDERS = '$1, $2, $3, $4, $5, $6, $7';
+const PLACEHOLDERS = '$1, $2, $3, $4, $5, $6, $7, $8';
 
 async function lockedRead(client: Queryable): Promise<CampSeason> {
   // Make sure the row exists so FOR UPDATE has something to lock; a failed write rolls the row back too.
@@ -47,7 +50,7 @@ async function lockedRead(client: Queryable): Promise<CampSeason> {
   return toSeason(rows[0]!);
 }
 
-/** The current season lives in PostgreSQL as one row (migration 209); an absent row reads as the default season. */
+/** The current season lives in PostgreSQL as one row (migrations 209 and 213); an absent row reads as the default season. */
 export function createPgCampSeasonRepository(pool: pg.Pool): CampSeasonRepository {
   return {
     async read() {

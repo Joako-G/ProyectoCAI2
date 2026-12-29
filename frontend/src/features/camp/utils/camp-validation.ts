@@ -8,9 +8,9 @@ import type { CampSeason } from '../types/camp';
 export type SeasonFormValues = Record<keyof CampSeason, string>;
 export type SeasonFormErrors = Partial<Record<keyof CampSeason, string>>;
 
-type MoneyField = 'fortnightPrice' | 'monthPrice' | 'memberDiscountAmount' | 'cashDiscountAmount';
+type MoneyField = 'weekPrice' | 'fortnightPrice' | 'monthPrice' | 'memberDiscountAmount' | 'cashDiscountAmount';
 
-const MONEY_FIELDS: readonly MoneyField[] = ['fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'];
+const MONEY_FIELDS: readonly MoneyField[] = ['weekPrice', 'fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'];
 
 export function toFormValues(season: CampSeason): SeasonFormValues {
   return Object.fromEntries(Object.entries(season).map(([name, value]) => [name, String(value)])) as SeasonFormValues;
@@ -32,8 +32,8 @@ export function validateSeasonForm(values: SeasonFormValues): { errors: SeasonFo
     else amounts[name] = amount;
   }
   for (const name of ['memberDiscountAmount', 'cashDiscountAmount'] as const) {
-    if (!errors[name] && (amounts[name] >= amounts.fortnightPrice || amounts[name] >= amounts.monthPrice)) {
-      errors[name] = 'El descuento debe ser menor que los dos precios.';
+    if (!errors[name] && [amounts.weekPrice, amounts.fortnightPrice, amounts.monthPrice].some((price) => amounts[name] >= price)) {
+      errors[name] = 'El descuento debe ser menor que cada precio.';
     }
   }
 

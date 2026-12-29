@@ -19,6 +19,7 @@ function fieldErrors(run: () => unknown): string[] {
 describe('camp end date', () => {
   // The end date is the last day of the period, and the start date is day one.
   it.each([
+    ['week', '2027-01-04', '2027-01-10'],
     ['fortnight', '2027-01-04', '2027-01-18'],
     ['month', '2027-01-04', '2027-02-02'],
     ['fortnight', '2026-12-28', '2027-01-11'],
@@ -76,7 +77,7 @@ describe('camp enrollment validation', () => {
     ['ownPhone', { ownPhone: 'abc' }],
     ['email', { email: 'not-an-email' }],
     ['turno', { turno: 'night' }],
-    ['modality', { modality: 'week' }],
+    ['modality', { modality: 'year' }],
     ['startsOn', { startsOn: '04/01/2027' }],
     ['pickupPersons', { pickupPersons: 'none' }],
   ])('refuses a wrong %s', (field, override) => {

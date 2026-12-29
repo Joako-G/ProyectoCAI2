@@ -123,6 +123,7 @@ const fieldLabels: Record<string, string> = {
   monthlyAmount: 'Importe mensual',
   startDate: 'Inicio de temporada',
   endDate: 'Fin de temporada',
+  weekPrice: 'Precio de la semana',
   fortnightPrice: 'Precio de la quincena',
   monthPrice: 'Precio del mes completo',
   memberDiscountAmount: 'Descuento para socios',

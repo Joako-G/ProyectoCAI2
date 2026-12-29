@@ -11,6 +11,7 @@ const db = usePostgres();
 export const SEASON: CampSeason = {
   startDate: '2026-12-21',
   endDate: '2027-02-26',
+  weekPrice: 75_000,
   fortnightPrice: 130_000,
   monthPrice: 240_000,
   memberDiscountAmount: 25_000,

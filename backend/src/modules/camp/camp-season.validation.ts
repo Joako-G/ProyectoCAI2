@@ -24,11 +24,11 @@ export function parseCampSeason(body: unknown): CampSeason {
     errors.endDate = 'Must be after the start date';
   }
 
-  for (const field of ['fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'] as const) {
+  for (const field of ['weekPrice', 'fortnightPrice', 'monthPrice', 'memberDiscountAmount', 'cashDiscountAmount'] as const) {
     if (!isAmount(record[field])) errors[field] = `Must be a positive whole number of at most ${MAX_AMOUNT}`;
   }
   for (const field of ['memberDiscountAmount', 'cashDiscountAmount'] as const) {
-    const tooLarge = [record.fortnightPrice, record.monthPrice].some((price) => isAmount(price) && (record[field] as number) >= price);
+    const tooLarge = [record.weekPrice, record.fortnightPrice, record.monthPrice].some((price) => isAmount(price) && (record[field] as number) >= price);
     if (!errors[field] && tooLarge) errors[field] = 'Must be smaller than each price';
   }
 
@@ -38,7 +38,7 @@ export function parseCampSeason(body: unknown): CampSeason {
   }
 
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
-  const { startDate, endDate, fortnightPrice, monthPrice, memberDiscountAmount, agreementDiscountPercent, cashDiscountAmount } =
+  const { startDate, endDate, weekPrice, fortnightPrice, monthPrice, memberDiscountAmount, agreementDiscountPercent, cashDiscountAmount } =
     record as unknown as CampSeason;
-  return { startDate, endDate, fortnightPrice, monthPrice, memberDiscountAmount, agreementDiscountPercent, cashDiscountAmount };
+  return { startDate, endDate, weekPrice, fortnightPrice, monthPrice, memberDiscountAmount, agreementDiscountPercent, cashDiscountAmount };
 }

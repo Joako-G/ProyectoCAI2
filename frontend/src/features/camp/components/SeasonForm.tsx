@@ -24,6 +24,7 @@ const GROUPS: ReadonlyArray<{ legend: string; fields: ReadonlyArray<{ name: keyo
   {
     legend: 'Precios',
     fields: [
+      { name: 'weekPrice', label: 'Semana', kind: 'money' },
       { name: 'fortnightPrice', label: 'Quincena', kind: 'money' },
       { name: 'monthPrice', label: 'Mes completo', kind: 'money' },
     ],

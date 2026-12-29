@@ -4,6 +4,7 @@ import { createTestContext, SEASON } from './helpers.js';
 const DEFAULT_SEASON = {
   startDate: '2026-12-14',
   endDate: '2027-02-28',
+  weekPrice: 70_000,
   fortnightPrice: 120_000,
   monthPrice: 220_000,
   memberDiscountAmount: 20_000,

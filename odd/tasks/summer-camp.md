@@ -25,6 +25,8 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 10. The medical record is deleted as soon as the camp season ends.
 11. Minimum age: 5 completed years on the day of the enrollment, no maximum (user's decision, 2026-12-29).
 12. No period goes past the season end: it is cut there and keeps the full price of the modality (user's decision, 2026-12-29).
+13. Modalities: also by the week, 7 days for $70.000, charged in full even when fewer days are left (user's decision, 2026-12-29).
+14. The start date must be a day from Monday to Friday (user's decision, 2026-12-29).
 
 ## Proposed defaults (accepted by the user with the plan, 2026-12-22)
 - D1 — Only the medical record is deleted at season end; the enrollment and its payment stay (payments are append-only and feed the cash count and reports, RNF-08).
@@ -144,3 +146,8 @@ Feature complete on `manu`; push and PR are the user's decision.
   - Server: the end date of a new or changed period is the earlier of the modality's last day and the season end. When neither the modality nor the start date changes, the stored end date stays, even if the season changed afterwards.
   - A changed modality now also needs a start date within the current season; before, only a changed start date did.
   - Form: shows the cut end date and warns how many days are left and that the price is the full one. The charge is unchanged.
+
+- 2026-12-29: modality "semana" and weekday start (route: inline, parent). Migration `213_add_camp_week.sql`: the modality checks accept `week`, and `camp_season` gets `week_price`.
+  - The week price is set in Temporada like the other two, and a fixed discount must be smaller than each of the three prices.
+  - A start date already stored on a weekend does not block correcting other data.
+  - To confirm with the club: whether the days are counted as calendar days (today: 7, 15 and 30 with weekends), camp days or by calendar month; and whether the three discounts also apply to the week (today they do).

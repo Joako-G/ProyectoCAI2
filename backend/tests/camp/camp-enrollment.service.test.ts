@@ -30,20 +30,39 @@ describe('camp enrollment service', () => {
     expect(recorded).toEqual([]);
   });
 
-  it.each(['2026-12-14', '2027-02-28'])('accepts a start date on the edge of the season: %s', async (startsOn) => {
+  it.each(['2026-12-14', '2027-02-26'])('accepts a start date on the edge of the season: %s', async (startsOn) => {
     const { service } = await createEnrollmentContext();
     await expect(service.create(enrollmentBody({ startsOn }), ACTOR)).resolves.toMatchObject({ startsOn });
   });
 
   it.each([
-    ['month', '2027-01-30', '2027-02-28'],
+    ['month', '2027-01-29', '2027-02-27'],
     ['month', '2027-02-15', '2027-02-28'],
-    ['fortnight', '2027-02-14', '2027-02-28'],
+    ['fortnight', '2027-02-12', '2027-02-26'],
     ['fortnight', '2027-02-15', '2027-02-28'],
-    ['month', '2027-02-28', '2027-02-28'],
+    ['week', '2027-02-22', '2027-02-28'],
+    ['week', '2027-02-24', '2027-02-28'],
+    ['month', '2027-02-26', '2027-02-28'],
   ])('ends a %s from %s with the season at the latest', async (modality, startsOn, endsOn) => {
     const { service } = await createEnrollmentContext();
     await expect(service.create(enrollmentBody({ modality, startsOn }), ACTOR)).resolves.toMatchObject({ endsOn });
+  });
+
+  it.each(['2027-01-09', '2027-01-10', '2027-02-28'])('refuses to start on a weekend: %s', async (startsOn) => {
+    const { service, recorded } = await createEnrollmentContext();
+    await expect(service.create(enrollmentBody({ startsOn }), ACTOR)).rejects.toMatchObject({ fieldErrors: { startsOn: expect.stringContaining('Monday to Friday') } });
+    expect(recorded).toEqual([]);
+  });
+
+  it('checks the weekday on an update only when the start date changes', async () => {
+    const { service, pool } = await createEnrollmentContext();
+    const created = await service.create(enrollmentBody(), ACTOR);
+    await expect(service.update(created.id, enrollmentBody({ startsOn: '2027-01-09' }), ACTOR)).rejects.toBeInstanceOf(ValidationError);
+
+    // Enrolled before the rule existed: a phone can still be corrected.
+    await pool.query("UPDATE camp_enrollments SET starts_on = '2027-01-09' WHERE id = $1", [created.id]);
+    const updated = await service.update(created.id, enrollmentBody({ startsOn: '2027-01-09', motherPhone: '3825550009' }), ACTOR);
+    expect(updated.motherPhone).toBe('3825550009');
   });
 
   it('cuts a changed period at the season end, and keeps the stored end when only other data changes', async () => {
@@ -101,7 +120,7 @@ describe('camp enrollment service', () => {
     const { service } = await createEnrollmentContext();
     await service.create(enrollmentBody(), ACTOR);
     const second = await service.create(enrollmentBody({ startsOn: '2027-02-01' }), ACTOR);
-    await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-01-10' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-01-11' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
     await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-03-05' }), ACTOR)).rejects.toBeInstanceOf(ValidationError);
     await expect(service.update('missing', enrollmentBody(), ACTOR)).rejects.toBeInstanceOf(NotFoundError);
     expect(await service.getById(second.id)).toEqual(second);

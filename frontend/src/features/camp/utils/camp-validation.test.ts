@@ -25,8 +25,8 @@ describe('validateSeasonForm', () => {
   });
 
   it('keeps the fixed discounts below each price', () => {
-    const message = 'El descuento debe ser menor que los dos precios.';
-    expect(validateSeasonForm(values({ memberDiscountAmount: '120000' })).errors).toEqual({ memberDiscountAmount: message });
+    const message = 'El descuento debe ser menor que cada precio.';
+    expect(validateSeasonForm(values({ memberDiscountAmount: '70000' })).errors).toEqual({ memberDiscountAmount: message });
     expect(validateSeasonForm(values({ cashDiscountAmount: '5000', monthPrice: '5000' })).errors.cashDiscountAmount).toBe(message);
   });
 

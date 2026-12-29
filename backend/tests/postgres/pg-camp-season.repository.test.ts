@@ -3,7 +3,7 @@ import { createPgCampSeasonRepository } from '../../src/modules/camp/pg-camp-sea
 import { DEFAULT_CAMP_SEASON } from '../../src/modules/camp/camp-season.types.js';
 import { usePostgres } from '../helpers/postgres.js';
 
-const SEASON = { ...DEFAULT_CAMP_SEASON, startDate: '2026-12-21', monthPrice: 240_000 };
+const SEASON = { ...DEFAULT_CAMP_SEASON, startDate: '2026-12-21', weekPrice: 80_000, monthPrice: 240_000 };
 
 describe('PostgreSQL camp season repository', () => {
   const db = usePostgres();
@@ -25,7 +25,7 @@ describe('PostgreSQL camp season repository', () => {
   it.each([
     ['an end that is not after the start', { endDate: SEASON.startDate }],
     ['a price of zero', { monthPrice: 0 }],
-    ['a discount as large as a price', { memberDiscountAmount: SEASON.fortnightPrice }],
+    ['a discount as large as a price', { memberDiscountAmount: SEASON.weekPrice }],
     ['a percentage above 100', { agreementDiscountPercent: 101 }],
   ])('refuses %s even without the validation', async (_label, override) => {
     await expect(repository().replace({ ...SEASON, ...override })).rejects.toThrow();

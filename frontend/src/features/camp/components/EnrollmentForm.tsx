@@ -10,6 +10,7 @@ import { campPeriod } from '../utils/camp-rules';
 import {
   MAX_ADDRESS_LENGTH,
   MAX_PICKUP_PERSONS,
+  WEEKEND_MESSAGE,
   latestBirthDate,
   validateEnrollmentForm,
   type EnrollmentFormErrors,
@@ -78,7 +79,9 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
   const { formRef, focusFirstError } = useFocusFirstError();
   const endDateId = useId();
   const validation = validateEnrollmentForm(values, { today, season, isNew, storedStartsOn, storedBirthDate });
-  const errors: EnrollmentFormErrors = { ...refused, ...Object.fromEntries(Object.entries(validation.errors).filter(([key]) => checked.has(key))) };
+  // A weekend is a complete date, so its error does not wait for the field to be left.
+  const isShown = ([key, message]: [string, string]) => checked.has(key) || message === WEEKEND_MESSAGE;
+  const errors: EnrollmentFormErrors = { ...refused, ...Object.fromEntries(Object.entries(validation.errors).filter(isShown)) };
   const periodKept = storedEndsOn !== undefined && values.startsOn === initialValues.startsOn && values.modality === initialValues.modality;
   const period = values.modality && !periodKept ? campPeriod(values.startsOn, values.modality, season?.endDate) : undefined;
   const endsOn = periodKept ? storedEndsOn : period?.endsOn;
@@ -155,7 +158,7 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
             <output id={endDateId}>{endsOn ? formatIsoDate(endsOn) : '—'}</output>
           </div>
         </div>
-        {period && period.days < period.fullDays ? (
+        {period && period.days < period.fullDays && !validation.errors.startsOn ? (
           <p className="member-form__hint" role="status">
             {`La colonia termina el ${formatIsoDate(period.endsOn)}: ${period.days === 1 ? 'es 1 día' : `son ${period.days} días`} en lugar de ${period.fullDays}, al precio completo de la modalidad.`}
           </p>

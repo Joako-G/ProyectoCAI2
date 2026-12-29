@@ -7,7 +7,7 @@ import type { CampChargeRepository } from './camp-charge.repository.js';
 import type { CampCharge, CampChargeQuery, ChargeCampInput } from './camp-charge.types.js';
 import { parseCampCharge, parseCampChargeQuery } from './camp-charge.validation.js';
 import type { CampEnrollment } from './camp-enrollment.types.js';
-import type { CampSeason } from './camp-season.types.js';
+import { MODALITY_PRICE, type CampSeason } from './camp-season.types.js';
 
 /** What the module reads from the enrollments, the season and the members; their repository and services satisfy these ports. */
 export interface CampChargeServiceDeps {
@@ -84,7 +84,7 @@ export function createCampChargeService({ repository, enrollments, seasons, memb
         if (input.discount === 'member' && (activeMemberId === undefined || enrollment.memberId !== activeMemberId)) {
           throw new ConflictError('The member discount needs an enrollment linked to an active member');
         }
-        const listPrice = enrollment.modality === 'fortnight' ? season.fortnightPrice : season.monthPrice;
+        const listPrice = season[MODALITY_PRICE[enrollment.modality]];
         const discountAmount = discountOf(input, season, listPrice);
         const amount = listPrice - discountAmount;
         if (amount < 1) throw new ConflictError('The discount leaves nothing to charge');

@@ -7,6 +7,7 @@ export function buildCampSeason(overrides: Partial<CampSeason> = {}): CampSeason
   return {
     startDate: '2026-12-14',
     endDate: '2027-02-28',
+    weekPrice: 70000,
     fortnightPrice: 120000,
     monthPrice: 220000,
     memberDiscountAmount: 20000,
