@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCampSeason, buildEnrollment } from '../test/fixtures';
-import { countCampList, filterCampList, NO_LIST_FILTERS, seasonMark, stayBar, stayStatus } from './camp-list';
+import { countCampList, filterCampList, modalityOptions, NO_LIST_FILTERS, seasonMark, stayBar, stayStatus } from './camp-list';
 
 const today = '2026-12-20';
 const mora = buildEnrollment();
@@ -40,6 +40,14 @@ describe('stayStatus', () => {
     ['2026-12-28', 'Hoy es el último día'],
     ['2026-12-29', 'Terminó'],
   ])('on %s says "%s"', (date, text) => expect(stayStatus(mora, date)).toBe(text));
+});
+
+describe('modalityOptions', () => {
+  it('offers the prices of the season and those an enrollment kept after they were removed', () => {
+    const old = buildEnrollment({ modality: 'old', modalityName: 'Vieja' });
+    expect(modalityOptions([buildEnrollment(), old], buildCampSeason()).map(({ label }) => label)).toEqual(['Semana', 'Quincena', 'Mes completo', 'Vieja']);
+    expect(modalityOptions([buildEnrollment()])).toEqual([{ value: 'fortnight', label: 'Quincena' }]);
+  });
 });
 
 describe('season bar', () => {

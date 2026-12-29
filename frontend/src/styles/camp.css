@@ -309,21 +309,630 @@
   }
 }
 
-/* Forms */
+/* Panels and forms: Temporada, the enrollment and the medical record */
 
-.camp-view .pricing-section__title {
-  margin-bottom: 18px;
+.camp-panel {
+  container: camp-panel / inline-size;
+  padding: 24px 28px;
 }
 
-/* The buttons of one authorized person belong to the section: only the form's own actions close with a line. */
-.camp-view .member-form--desk .member-form__section .member-form__actions {
-  align-self: end;
+.camp-panel__title {
+  margin: 0 0 4px;
+  font: 700 22px/1.25 var(--font-serif);
+  letter-spacing: -0.3px;
+}
+
+.camp-panel__title:focus {
+  outline: none;
+}
+
+.camp-panel--form > .stepper {
+  max-width: 420px;
+  margin: 16px 0 0;
+}
+
+.camp-panel--form > .payments-meta {
+  margin-top: 16px;
+}
+
+/* The words on the left and the controls on the right; on a narrow card they stack. */
+.camp-section {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 14px 36px;
+  min-width: 0;
+  margin: 0;
+  padding: 26px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-section:first-of-type {
+  border-top: 0;
+}
+
+.camp-section__title {
+  margin: 0;
+  font: 600 15px/1.4 var(--font-sans);
+}
+
+.camp-section__hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.camp-section__body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  min-width: 0;
+}
+
+.camp-section__body > .camp-section__hint {
+  margin: 0;
+}
+
+.camp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px 18px;
+}
+
+.camp-field--wide {
+  grid-column: 1 / -1;
+}
+
+.camp-field__box {
+  position: relative;
+  display: block;
+}
+
+.camp-field__box[data-before]::before,
+.camp-field__box[data-after]::after {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13.5px;
+  color: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.camp-field__box[data-before]::before {
+  left: 14px;
+  content: attr(data-before);
+}
+
+.camp-field__box[data-after]::after {
+  right: 14px;
+  content: attr(data-after);
+}
+
+.camp-view .camp-form .camp-field__box[data-before] input {
+  padding-left: 30px;
+}
+
+.camp-view .camp-form .camp-field__box[data-after] input {
+  padding-right: 48px;
+}
+
+.camp-view .camp-form .form-field input,
+.camp-view .camp-form .form-field select {
+  min-width: 0;
+  height: 44px;
+}
+
+.camp-view .camp-form .form-field input:disabled,
+.camp-view .camp-form .form-field select:disabled {
+  background: #f4f5f7;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.camp-view .camp-form .form-field textarea {
+  background: #fff;
+  border-color: rgba(0, 0, 0, 0.15);
+}
+
+/* The computed end date: as tall as an input, without looking like one. */
+.camp-output {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  font: 500 14px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-note {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background: #fdf8ec;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #5c4610;
+}
+
+/* A quiet action inside a form. app.css paints every bare form button blue, hence the long selectors. */
+.camp-view .button.camp-link {
+  align-self: flex-start;
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font: 600 13px var(--font-sans);
+  transform: none;
+}
+
+.camp-view .button.camp-link:hover:not(:disabled) {
+  background: #f2f6fb;
+  transform: none;
+}
+
+.camp-view .button.camp-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.camp-view .button.camp-link--danger {
+  border-color: transparent;
+  background: none;
+  color: var(--color-error);
+}
+
+.camp-view .button.camp-link--danger:hover:not(:disabled) {
+  background: #fdf1ee;
+}
+
+/* Choices drawn as cards */
+
+.camp-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+
+.camp-view .camp-choice__card {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 13px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 400 13px var(--font-sans);
+  cursor: pointer;
+}
+
+.camp-view .camp-choice__card:hover:not(:has(input:disabled)) {
+  border-color: rgba(31, 78, 140, 0.5);
+}
+
+.camp-view .camp-choice__card:has(input:checked) {
+  border-color: var(--color-accent);
+  background: #f0f5fb;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.camp-view .camp-choice__card:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.camp-view .camp-choice__card:has(input[aria-invalid='true']) {
+  border-color: var(--color-error);
+}
+
+.camp-view .camp-choice__card:has(input:disabled) {
+  color: rgba(0, 0, 0, 0.55);
+  cursor: not-allowed;
+}
+
+.camp-view .form-field .camp-choice__card input,
+.camp-view .camp-question__option input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+  box-shadow: none;
+}
+
+.camp-view .form-field .camp-choice__card input:focus-visible {
+  outline: none;
+}
+
+.camp-choice__text {
+  flex: 1 1 0;
+  min-width: 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.camp-choice__title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.camp-choice__detail {
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.camp-choice__amount {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* New enrollment: the fields, and beside them what they add up to */
+
+.camp-view .camp-enroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  align-items: start;
+  gap: 0 32px;
+}
+
+.camp-enroll .camp-section {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.camp-summary {
+  position: sticky;
+  top: 16px;
+  margin-top: 26px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: #f0f4f9;
+}
+
+.camp-summary__title {
+  margin: 0;
+  font: 700 16px var(--font-serif);
+}
+
+.camp-summary__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+
+.camp-summary__facts:empty {
+  display: none;
+}
+
+.camp-summary__facts dt {
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.camp-summary__facts dd {
+  margin: 1px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.camp-summary__price {
+  display: grid;
+  gap: 2px;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(31, 78, 140, 0.18);
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.camp-summary__price strong {
+  font: 700 26px/1.2 var(--font-serif);
+  color: var(--color-text);
+}
+
+.camp-summary__price small {
+  font-size: 12.5px;
+}
+
+.camp-enroll__end {
+  grid-column: 1 / -1;
+}
+
+/* Rows that are added and removed: prices, discounts, authorized persons */
+
+.camp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.camp-rows:empty {
+  display: none;
+}
+
+.camp-row {
+  display: grid;
+  align-items: start;
+  gap: 8px 12px;
+}
+
+.camp-rows--rates > .camp-row {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 1.1fr) 72px;
+}
+
+.camp-rows--discounts > .camp-row {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.05fr) 72px;
+}
+
+.camp-rows--persons > .camp-row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 72px;
+}
+
+/* On a wide card the first row carries the names of the columns. */
+@container camp-panel (min-width: 861px) {
+  .camp-row:not(:first-child) .form-field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .camp-row:first-child > .camp-link,
+  .camp-row:first-child > .camp-row__note {
+    margin-top: 22px;
+  }
+}
+
+.camp-row__note {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.camp-row__warning {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-warning);
+}
+
+.camp-view .camp-row > .camp-link {
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+/* Settings: the rows need the whole width of the card */
+
+.camp-settings .camp-section {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.camp-view .camp-settings .form-field select {
+  padding: 0 8px 0 10px;
+}
+
+.camp-settings__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 200px));
+  gap: 16px 18px;
+}
+
+.camp-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px 12px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--color-sidebar);
+  box-shadow: 0 8px 24px rgba(20, 23, 28, 0.22);
+}
+
+.camp-savebar__text {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.member-form--desk .camp-savebar .form-alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.camp-view .camp-form .camp-savebar .button {
+  height: 40px;
+  padding: 0 14px;
+  font: 600 13px var(--font-sans);
+  transform: none;
+}
+
+.camp-view .camp-form .camp-savebar .button--secondary {
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+}
+
+.camp-view .camp-form .camp-savebar .button--secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.camp-view .camp-form .camp-savebar .button--primary {
+  background: #fff;
+  color: var(--color-sidebar);
+}
+
+.camp-view .camp-form .camp-savebar .button--primary:hover:not(:disabled) {
+  background: #e8eef6;
+}
+
+.camp-view .camp-form .camp-savebar .button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.camp-saved {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: #e3f1ea;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #1f5f43;
+}
+
+/* Medical record: the question on one side, yes or no on the other */
+
+.camp-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-question:first-child {
   padding-top: 0;
   border-top: 0;
 }
 
-.camp-view .member-form--desk .member-form__section > .member-form__actions {
-  padding-top: 14px;
+.camp-question__label {
+  font-size: 14px;
+}
+
+.camp-question__answers {
+  display: flex;
+  gap: 8px;
+}
+
+.camp-view .camp-question__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 68px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font: 500 13.5px var(--font-sans);
+  cursor: pointer;
+}
+
+.camp-view .camp-question__option:has(input:checked) {
+  border-color: var(--color-accent);
+  background: #f0f5fb;
+}
+
+.camp-view .camp-question__option:has(input[aria-invalid='true']) {
+  border-color: var(--color-error);
+}
+
+.camp-question > .form-field__error {
+  grid-column: 1 / -1;
+}
+
+/* Roster: one bar of controls over the sheet, which looks on screen like the paper it becomes */
+
+@media screen {
+  .camp-view .camp-roster__bar {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: 12px 14px;
+    padding: 16px 20px;
+  }
+
+  .camp-roster__bar .form-field .form-field__label {
+    margin: 0;
+  }
+
+  .camp-view .camp-roster__bar .form-field input,
+  .camp-view .camp-roster__bar .form-field select {
+    width: 160px;
+    height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    background: #fff;
+  }
+
+  .camp-view .camp-roster__bar .button {
+    display: inline-flex;
+    height: 42px;
+    padding: 0 16px;
+    font: 600 13px var(--font-sans);
+    transform: none;
+  }
+
+  .camp-view .camp-roster__bar .button--secondary {
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    background: #f3f2ef;
+    color: var(--color-text);
+  }
+
+  .camp-view .camp-roster__bar .button--secondary:hover:not(:disabled) {
+    background: #e9e7e2;
+  }
+
+  .camp-roster__print {
+    margin-left: auto;
+  }
+
+  .camp-roster .report-sheet {
+    padding: 28px 32px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+
+  .camp-roster .report-head {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .camp-roster .report-title {
+    font-size: 19px;
+  }
+
+  .camp-roster .report-head .report-result__range {
+    margin-top: 6px;
+    font: 400 13.5px var(--font-sans);
+    color: rgba(0, 0, 0, 0.65);
+  }
+
+  .camp-roster .camp-list-table td {
+    padding-block: 14px;
+    font-size: 13.5px;
+    vertical-align: top;
+  }
 }
 
 /* Record of one child */
@@ -412,34 +1021,310 @@
   margin-block: 0 14px;
 }
 
-.camp-record .detail-fact dt {
+/* Charge: what it adds up to, then one wide button */
+
+.camp-record .payments-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.camp-record .payments-controls .form-field {
+  margin-bottom: 10px;
+}
+
+.camp-record .payments-controls > .form-field__label {
+  margin: 0;
+}
+
+.camp-record .form-field__label {
   font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
-.camp-record .detail-fact dd {
-  font: 500 14px var(--font-sans);
-  font-variant-numeric: tabular-nums;
+/* The panel is narrow: one discount per line. */
+.camp-record .camp-choice {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
-.camp-record .detail-fact:has([data-testid='total']) {
-  align-items: baseline;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
+.camp-record .camp-choice__card {
+  padding-block: 11px;
 }
 
-.camp-record .detail-fact dd[data-testid='total'] {
-  font: 700 22px var(--font-serif);
+.camp-record .camp-choice__title {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.camp-record .camp-choice__amount {
+  font-size: 13px;
+  color: #1f5f43;
+}
+
+.camp-record .camp-choice__card:has(input:disabled) .camp-choice__amount {
+  color: inherit;
+  font-weight: 400;
 }
 
 .camp-record .segmented {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 12px;
+  gap: 8px;
 }
 
 .camp-record .payments-controls .segmented__option {
   padding-block: 12px;
+  border-color: rgba(0, 0, 0, 0.15);
+  background: var(--color-surface);
+  font-size: 13px;
   text-align: center;
+}
+
+.camp-record .payments-controls .segmented__option:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.camp-record .payments-controls .segmented__option:has(input:disabled) {
+  opacity: 0.45;
+}
+
+.camp-bill {
+  margin: 18px 0;
+  font-size: 13.5px;
+}
+
+.camp-bill > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+}
+
+.camp-bill dt {
+  color: rgba(0, 0, 0, 0.65);
+  overflow-wrap: anywhere;
+}
+
+.camp-bill dd {
+  flex: none;
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-bill > .camp-bill__total {
+  align-items: baseline;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-bill__total dt {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.camp-bill__total dd {
+  font: 700 26px var(--font-serif);
+}
+
+.camp-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.camp-pay .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+/* The live charge, drawn as the receipt it is */
+.camp-receipt {
+  padding: 18px 18px 6px;
+  border-radius: var(--radius-lg);
+  background: #f0f4f9;
+}
+
+.camp-receipt p {
+  margin: 0;
+}
+
+.camp-receipt__number {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.camp-receipt__amount {
+  font: 700 30px/1.3 var(--font-serif);
+}
+
+.camp-receipt .camp-bill {
+  margin: 10px 0 8px;
+}
+
+.camp-record .pricing-notice {
+  margin: 0 0 12px;
+}
+
+.camp-send {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.camp-send .receipt-flow__steps {
+  flex-direction: column;
+}
+
+.camp-send .member-detail__actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.camp-send .member-detail__actions .button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.camp-send .member-form__hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.camp-view .button.camp-annul {
+  display: flex;
+  align-self: auto;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.camp-view .camp-annul-form {
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-view .camp-annul-form .form-alert {
+  margin: 0;
+}
+
+.camp-view .camp-annul-form .member-form__actions {
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.camp-annulled__title {
+  margin: 24px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  font: 600 14px var(--font-sans);
+}
+
+.camp-annulled {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.camp-annulled li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.65);
+  overflow-wrap: anywhere;
+}
+
+.camp-annulled li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-annulled__line {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text);
+}
+
+.camp-annulled__link {
+  align-self: flex-start;
+}
+
+@container camp-panel (max-width: 860px) {
+  .camp-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .camp-view .camp-enroll {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .camp-summary {
+    position: static;
+    margin: 0 0 22px;
+  }
+
+  /* Each row becomes a block of its own, with every label. */
+  .camp-rows > .camp-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  .camp-row > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .camp-view .camp-row > .camp-link {
+    align-self: end;
+    justify-self: end;
+  }
+
+  .camp-rows--persons > .camp-row > .camp-link {
+    grid-column: 1 / -1;
+  }
+
+  .camp-row > .camp-row__note {
+    align-self: end;
+  }
+}
+
+@container camp-panel (max-width: 460px) {
+  .camp-savebar__text {
+    flex-basis: 100%;
+  }
+
+  .camp-savebar .button {
+    flex: 1 1 0;
+  }
+
+  .camp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .camp-question {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @container camp-record (max-width: 760px) {
@@ -449,6 +1334,24 @@
 }
 
 @media (max-width: 640px) {
+  .camp-panel {
+    padding: 20px 16px;
+  }
+
+  .camp-view .camp-roster__bar > .button,
+  .camp-roster__bar > .form-field {
+    flex: 1 1 130px;
+  }
+
+  .camp-view .camp-roster__bar .form-field input,
+  .camp-view .camp-roster__bar .form-field select {
+    width: 100%;
+  }
+
+  .camp-roster .report-sheet {
+    padding: 18px 16px;
+  }
+
   .camp-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

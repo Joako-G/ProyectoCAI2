@@ -1,12 +1,12 @@
 import type { CampSeason } from '../types/camp';
-import type { CampEnrollment, CampModality, CampTurno } from '../types/enrollment';
+import type { CampEnrollment, CampTurno } from '../types/enrollment';
 
 /** The filters of the list on screen; they apply over the enrollments already loaded. */
 export interface CampListFilters {
   /** Name or DNI. */
   text: string;
   turno: CampTurno | '';
-  modality: CampModality | '';
+  modality: string;
   todayOnly: boolean;
   unpaidOnly: boolean;
 }
@@ -43,6 +43,14 @@ export function filterCampList({ enrollments, charged }: CampListData, filters: 
       (!filters.unpaidOnly || !charged.has(enrollment.id)) &&
       matchesText(enrollment, filters.text),
   );
+}
+
+/** The prices to filter by: the season's, and those an enrollment kept after they were removed. */
+export function modalityOptions(enrollments: readonly CampEnrollment[], season?: CampSeason): Array<{ value: string; label: string }> {
+  const names = new Map(enrollments.map(({ modality, modalityName }) => [modality, modalityName]));
+  const current = (season?.rates ?? []).map(({ id, name }) => ({ value: id, label: name }));
+  const kept = [...names].filter(([id]) => !current.some(({ value }) => value === id)).map(([value, label]) => ({ value, label }));
+  return [...current, ...kept];
 }
 
 export interface CampListCounts {

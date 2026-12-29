@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../members/test/fixtures';
 import { todayInClub } from '../../members/utils/member-format';
-import { buildCampSeason, buildCharge, buildEnrollment, buildMedicalRecord } from '../test/fixtures';
+import { buildCampSeason, buildCharge, buildEnrollment, buildMedicalRecord, DAILY_RATE } from '../test/fixtures';
 import { bodyOf, callsTo, stubCampApi, type Handler } from '../test/stub-api';
 import { EnrollmentsPanel } from './EnrollmentsPanel';
 
@@ -15,7 +15,7 @@ const SAVE = 'Guardar y continuar';
 const CREATE = 'POST /api/camp/enrollments';
 
 const mora = buildEnrollment();
-const teo = buildEnrollment({ id: 'enr-2', firstName: 'Teo', lastName: 'Sosa', dni: '51222333', turno: 'afternoon', modality: 'month', endsOn: '2027-01-12', memberId: 'm-1' });
+const teo = buildEnrollment({ id: 'enr-2', firstName: 'Teo', lastName: 'Sosa', dni: '51222333', turno: 'afternoon', modality: 'month', modalityName: 'Mes completo', endsOn: '2027-01-12', memberId: 'm-1' });
 const annulment = { reason: 'x', by: 'u', at: '2026-12-11T00:00:00.000Z' };
 
 function stubApi(overrides: Record<string, Handler> = {}) {
@@ -37,8 +37,8 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Fecha de nacimiento'), '2017-05-06');
   await user.type(screen.getByLabelText('Domicilio'), 'Laprida 20');
   await user.type(screen.getByLabelText('Teléfono de la mamá'), '3815551111');
-  await user.selectOptions(screen.getByLabelText('Turno'), 'Tarde');
-  await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
+  await user.click(screen.getByRole('radio', { name: 'Tarde' }));
+  await user.click(await screen.findByRole('radio', { name: 'Mes completo' }));
   await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-04');
   await user.type(screen.getByLabelText('Nombre del padre, madre o tutor que firmó'), 'Ana Ruiz');
 }
@@ -118,14 +118,14 @@ describe('EnrollmentsPanel new enrollment', () => {
     render(<EnrollmentsPanel {...all} />);
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
 
-    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
+    await user.click(await screen.findByRole('radio', { name: 'Mes completo' }));
     await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-20');
     expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('31/01/2027');
     expect(screen.getByText('El mes completo termina el 31/01/2027: son 12 días, al precio completo de la modalidad.')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Quincena');
+    await user.click(screen.getByRole('radio', { name: 'Quincena' }));
     expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('03/02/2027');
-    expect(screen.queryByText(/termina el/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/completo termina el/)).not.toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Fecha de inicio'));
     await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-15');
@@ -139,11 +139,59 @@ describe('EnrollmentsPanel new enrollment', () => {
     expect(screen.getByText(weekend)).toBeInTheDocument();
     expect(screen.queryByText(/La colonia termina/)).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Semana');
+    await user.click(screen.getByRole('radio', { name: 'Semana' }));
     await user.clear(screen.getByLabelText('Fecha de inicio'));
     await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-24');
     expect(screen.getByText('La colonia termina el 28/02/2027: son 5 días en lugar de 7, al precio completo de la modalidad.')).toBeInTheDocument();
     expect(screen.queryByText(weekend)).not.toBeInTheDocument();
+  });
+
+  it('sums up the stay and its price as the form is filled', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    const summary = within(screen.getByRole('complementary', { name: 'Resumen' }));
+    expect(summary.getByText('Complete el formulario para ver la estadía y el precio.')).toBeInTheDocument();
+
+    await fillForm(user);
+    ['Lia Ruiz', 'Tarde, 14:00 a 18:00', 'Mes completo', '04/01/2027 al 31/01/2027', '$ 220.000'].forEach((text) => expect(summary.getByText(text)).toBeInTheDocument());
+  });
+
+  it('asks for the last day of a price per day and multiplies it by the weekdays', async () => {
+    const created = buildEnrollment({ id: 'enr-3', firstName: 'Lia', lastName: 'Ruiz' });
+    const fetchMock = stubApi({
+      'GET /api/camp/season': () => jsonResponse(buildCampSeason({ rates: [...buildCampSeason().rates, DAILY_RATE] })),
+      [CREATE]: () => jsonResponse(created, 201),
+      'GET /api/camp/enrollments/enr-3': () => jsonResponse(created),
+      'GET /api/camp/charges?enrollmentId=enr-3': () => jsonResponse([]),
+    });
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} canReadMedical={false} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    await fillForm(user);
+    await user.click(screen.getByRole('radio', { name: 'Por día' }));
+    await user.type(screen.getByLabelText('Fecha de fin'), '2027-01-09');
+    expect(screen.getByText('La colonia es de lunes a viernes: elija un día de semana.')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Fecha de fin'));
+    await user.type(screen.getByLabelText('Fecha de fin'), '2027-01-12');
+
+    const summary = within(screen.getByRole('complementary', { name: 'Resumen' }));
+    expect(summary.getByText('7 días de lunes a viernes')).toBeInTheDocument();
+    expect(summary.getByText('$ 84.000')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+    await screen.findByRole('heading', { name: 'Lia Ruiz' });
+    expect(bodyOf(fetchMock, CREATE)).toMatchObject({ modality: 'daily', startsOn: '2027-01-04', endsOn: '2027-01-12' });
+  });
+
+  it('offers to retry when the prices cannot be loaded', async () => {
+    let failed = false;
+    stubApi({ 'GET /api/camp/season': () => (failed ? jsonResponse(buildCampSeason()) : ((failed = true), new Response('', { status: 500 }))) });
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('radio', { name: 'Quincena' })).toBeInTheDocument();
   });
 
   it('sends the paper form and opens the new detail', async () => {
@@ -273,8 +321,9 @@ describe('EnrollmentsPanel new enrollment', () => {
     stubApi();
     render(<EnrollmentsPanel {...all} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
-    ['Nombre', 'Apellido', 'DNI', 'Fecha de nacimiento', 'Domicilio', 'Turno', 'Modalidad', 'Fecha de inicio'].forEach((label) => expect(screen.getByLabelText(label)).toBeRequired());
+    ['Nombre', 'Apellido', 'DNI', 'Fecha de nacimiento', 'Domicilio', 'Fecha de inicio'].forEach((label) => expect(screen.getByLabelText(label)).toBeRequired());
     ['Teléfono propio (opcional)', 'Mail (opcional)'].forEach((label) => expect(screen.getByLabelText(label)).not.toBeRequired());
+    ['Mañana', 'Tarde', 'Quincena'].forEach((name) => expect(screen.getByRole('radio', { name })).toBeRequired());
     expect(screen.getByText(/Complete el teléfono del papá o el de la mamá/)).toBeInTheDocument();
   });
 

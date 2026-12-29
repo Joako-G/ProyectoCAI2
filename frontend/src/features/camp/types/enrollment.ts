@@ -1,6 +1,5 @@
 /** Mirrors backend/src/modules/camp/camp-enrollment.types.ts. Dates are `YYYY-MM-DD`. */
 export type CampTurno = 'morning' | 'afternoon';
-export type CampModality = 'week' | 'fortnight' | 'month';
 
 /** A person other than the parents who may pick the child up. */
 export interface PickupPerson {
@@ -21,8 +20,11 @@ export interface CampEnrollmentInput {
   motherPhone?: string;
   email?: string;
   turno: CampTurno;
-  modality: CampModality;
+  /** The id of one of the season's prices. */
+  modality: string;
   startsOn: string;
+  /** The last day, only sent for a price per day. */
+  endsOn?: string;
   pickupPersons: PickupPerson[];
 }
 
@@ -33,6 +35,8 @@ export interface NewCampEnrollmentInput extends CampEnrollmentInput {
 
 export interface CampEnrollment extends CampEnrollmentInput {
   id: string;
+  /** The name the price had when it was chosen. */
+  modalityName: string;
   /** Inclusive. */
   endsOn: string;
   /** Present when the child is a member. */
@@ -47,7 +51,7 @@ export interface CampEnrollment extends CampEnrollmentInput {
 /** The list filters; an empty value means no filter. */
 export interface CampEnrollmentFilters {
   turno: CampTurno | '';
-  modality: CampModality | '';
+  modality: string;
   date: string;
   dni: string;
 }

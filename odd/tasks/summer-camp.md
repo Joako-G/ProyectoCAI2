@@ -26,6 +26,8 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 11. Minimum age: 5 completed years on the day of the enrollment, no maximum (user's decision, 2026-12-29).
 12. No period goes past the season end: it is cut there and keeps the full price of the modality (user's decision, 2026-12-29).
 13. Modalities: also by the week, 7 days for $70.000, charged in full even when fewer days are left (user's decision, 2026-12-29).
+14. The club edits the prices and discounts in Temporada: it adds, changes and removes them. A price covers a number of calendar days, the calendar month, or each day from Monday to Friday up to a last day the secretary picks. A discount is an amount or a percentage, for anyone, for members or for cash; still one per enrollment (user's request, 2026-12-29).
+15. The camp receipt is sent to a parent by WhatsApp like the members' one (user's request, 2026-12-29).
 14. The start date must be a day from Monday to Friday (user's decision, 2026-12-29).
 15. The quincena is 15 calendar days, weekends included; the mes completo lasts until the last day of the calendar month it starts in (the club's answer through the user, 2026-12-29).
 
@@ -156,3 +158,10 @@ Feature complete on `manu`; push and PR are the user's decision.
 - 2026-12-29: the mes completo ends with its calendar month (route: inline, parent), no longer after 30 days. Stored enrollments keep their end date until their modality or start date changes.
   - The form says how many days are left when a month has already begun. The price does not change.
   - To confirm with the club: the price of a mes completo that starts late (today the full one; from day 18 of a 31-day month a quincena lasts longer and costs less), days lost to holidays or rain, discounts on the week, and whether the week is 7 days or Monday to Friday.
+
+- 2026-12-29: configurable prices and discounts, receipt by WhatsApp, and redesigned forms (route: inline, parent). Migration `214_camp_configurable_tariffs.sql`: `camp_season` keeps two jsonb lists (`rates`, `discounts`) filled from the old columns, which are dropped.
+  - The `modality` of an enrollment is the id of a price. Enrollments and charges keep the name of the price (and discount) they took, so removing or renaming one never changes an old record.
+  - An enrollment whose price was removed keeps its period; it cannot be charged until another modality is chosen. A discount that leaves nothing to charge is shown disabled.
+  - A price per day charges Monday to Friday between both dates; the club has not set an amount, so none comes by default.
+  - `GET /api/camp/charges/:id/whatsapp` (`camp:read`) builds one link per parent's phone; the secretary downloads the PDF and attaches it by hand. The message carries no DNI, address or health data.
+  - Browser check on a throwaway database at 1280 and 375 px: add a price per day, enroll, charge, WhatsApp steps, annul, roster and its print styles. It showed the WhatsApp steps staying on screen after annulling (two siblings with the same key), now fixed with a test. No message was sent and the print dialog was not opened.

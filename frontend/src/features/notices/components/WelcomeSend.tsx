@@ -41,7 +41,7 @@ export function WelcomeSend({ paymentId }: WelcomeSendProps) {
   return (
     <>
       {notice.link ? (
-        <ReceiptSendFlow paymentId={paymentId} whatsappLink={notice.link} recipientName={notice.recipientName} />
+        <ReceiptSendFlow paymentId={paymentId} whatsappLink={notice.link} sendName={`Enviar bienvenida por WhatsApp a ${notice.recipientName}`} />
       ) : (
         <>
           <p className="notice-issue" role="status">{numberIssueLabel(notice)}</p>

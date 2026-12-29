@@ -23,8 +23,8 @@ export function SeasonPanel({ canManage, canReadMedical = false }: { canManage: 
 
   return (
     <>
-      <section className="card pricing-section" aria-labelledby="camp-season-title">
-        <h2 id="camp-season-title" className="pricing-section__title">Temporada y aranceles</h2>
+      <section className="card camp-panel" aria-labelledby="camp-season-title">
+        <h2 id="camp-season-title" className="camp-panel__title">Configuración de la colonia</h2>
         <SeasonForm season={state.season} canManage={canManage} save={save} onSubmit={(season) => void submit(season)} />
       </section>
       {canManage && canReadMedical ? <MedicalPurgeSection /> : null}

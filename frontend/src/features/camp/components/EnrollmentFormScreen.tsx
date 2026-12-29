@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ApiError } from '../../members/services/members-api';
 import { createCampEnrollment, updateCampEnrollment } from '../services/camp-enrollment-api';
-import type { CampSeason } from '../types/camp';
+import type { CampSeasonState } from '../hooks/useCampSeason';
 import type { CampEnrollment, CampEnrollmentInput, NewCampEnrollmentInput } from '../types/enrollment';
 import { describeCampError } from '../utils/camp-labels';
 import {
@@ -20,14 +20,15 @@ interface EnrollmentFormScreenProps {
   periodLocked: boolean;
   /** A new enrollment goes on to the medical record, so it is the first of two steps. */
   medicalNext: boolean;
-  season?: CampSeason;
+  season: CampSeasonState;
+  onRetrySeason: () => void;
   today: string;
   onSaved: (enrollment: CampEnrollment) => void;
   onCancel: () => void;
 }
 
 /** Container: owns the request of the shared create / edit form. */
-export function EnrollmentFormScreen({ enrollment, periodLocked, medicalNext, season, today, onSaved, onCancel }: EnrollmentFormScreenProps) {
+export function EnrollmentFormScreen({ enrollment, periodLocked, medicalNext, season, onRetrySeason, today, onSaved, onCancel }: EnrollmentFormScreenProps) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<{ message: string; fieldErrors: EnrollmentFormErrors }>();
 
@@ -44,17 +45,15 @@ export function EnrollmentFormScreen({ enrollment, periodLocked, medicalNext, se
   }
 
   return (
-    <section className="card payments-section" aria-label={enrollment ? 'Editar inscripción' : 'Nueva inscripción'}>
-      <h2 className="payments-section__title">{enrollment ? 'Editar inscripción' : 'Nueva inscripción'}</h2>
+    <section className="card camp-panel camp-panel--form" aria-label={enrollment ? 'Editar inscripción' : 'Nueva inscripción'}>
+      <h2 className="camp-panel__title">{enrollment ? 'Editar inscripción' : 'Nueva inscripción'}</h2>
       {medicalNext ? <CampEnrollmentSteps current={1} /> : null}
       <EnrollmentForm
         initialValues={enrollment ? toEnrollmentFormValues(enrollment) : emptyEnrollmentForm(today)}
-        isNew={!enrollment}
-        storedStartsOn={enrollment?.startsOn}
-        storedEndsOn={enrollment?.endsOn}
-        storedBirthDate={enrollment?.birthDate}
+        stored={enrollment}
         periodLocked={periodLocked}
         season={season}
+        onRetrySeason={onRetrySeason}
         today={today}
         saving={saving}
         serverErrors={failure?.fieldErrors}

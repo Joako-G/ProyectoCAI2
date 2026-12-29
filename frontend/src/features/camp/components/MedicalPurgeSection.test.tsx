@@ -30,7 +30,7 @@ describe('medical record purge', () => {
     stubApi();
     render(<SeasonPanel {...capabilities} />);
 
-    await screen.findByLabelText('Quincena');
+    await screen.findByLabelText('Precio (precio 2)');
     expect(screen.queryByRole('region', { name: 'Fichas médicas' })).not.toBeInTheDocument();
   });
 

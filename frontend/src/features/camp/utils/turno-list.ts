@@ -1,10 +1,8 @@
 import type { CampEnrollment, CampTurno } from '../types/enrollment';
-
-// The hours of each turno agreed with the club; the season does not carry them.
-const TURNO_TITLE: Record<CampTurno, string> = { morning: 'Turno mañana (8:30 a 12:30)', afternoon: 'Turno tarde (14:00 a 18:00)' };
+import { TURNO_HOURS, TURNO_LABEL } from './camp-labels';
 
 export function turnoListTitle(turno: CampTurno): string {
-  return `Colonia de vacaciones — ${TURNO_TITLE[turno]}`;
+  return `Colonia de vacaciones — Turno ${TURNO_LABEL[turno].toLowerCase()} (${TURNO_HOURS[turno]})`;
 }
 
 export function enrolledCountLabel(count: number): string {

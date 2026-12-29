@@ -5,7 +5,7 @@ import { useRead } from '../hooks/useRead';
 import { fetchCampCharges } from '../services/camp-charge-api';
 import { getCampEnrollment } from '../services/camp-enrollment-api';
 import type { CampEnrollment } from '../types/enrollment';
-import { formatCampPeriod, MODALITY_LABEL, TURNO_LABEL } from '../utils/camp-labels';
+import { formatCampPeriod, TURNO_LABEL } from '../utils/camp-labels';
 import { stayStatus } from '../utils/camp-list';
 import { ChargeChip } from './ChargeChip';
 import { ChargeSection } from './ChargeSection';
@@ -46,7 +46,7 @@ function EnrollmentFacts({ enrollment }: { enrollment: CampEnrollment }) {
         title="Colonia"
         facts={[
           ['Turno', TURNO_LABEL[enrollment.turno]],
-          ['Modalidad', MODALITY_LABEL[enrollment.modality]],
+          ['Modalidad', enrollment.modalityName],
           ['Período', formatCampPeriod(enrollment)],
           ['Consentimiento firmado', `${consent.guardianName}, ${formatIsoDate(consent.givenOn)}`],
         ]}
