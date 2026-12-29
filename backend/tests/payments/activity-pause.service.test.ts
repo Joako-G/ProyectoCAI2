@@ -40,7 +40,7 @@ describe('marking a month without activity', () => {
     const { service } = await setup();
     expect((await service.account(MEMBER_ID)).activityPauses).toEqual([]);
     await service.markActivityPause(MEMBER_ID, 'basket', ACTOR);
-    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-10' }]);
+    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-10', markedOn: '2026-10-05' }]);
   });
 
   it('prices the preview and the payment without the marked fee, and refuses to charge it', async () => {
@@ -122,7 +122,7 @@ describe('undoing a month without activity', () => {
     await service.markActivityPause(MEMBER_ID, 'basket', ACTOR);
     await service.markActivityPause(MEMBER_ID, 'volley', ACTOR);
     await service.undoActivityPause(MEMBER_ID, 'basket', ACTOR);
-    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'volley', period: '2026-10' }]);
+    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'volley', period: '2026-10', markedOn: '2026-10-05' }]);
   });
 
   it('refuses when there is no mark to undo, and for an unknown member', async () => {
@@ -144,12 +144,16 @@ describe('month rollover', () => {
     const account = await service.account(MEMBER_ID);
     expect(account.owed.find((entry) => entry.period === '2026-10')?.concepts).toEqual([social('2026-10'), activity('2026-10', 'volley')]);
     expect(account.owed.find((entry) => entry.period === '2026-11')?.concepts).toEqual([social('2026-11'), activity('2026-11', 'basket'), activity('2026-11', 'volley')]);
-    // The old mark is no longer one of the current month's, so it cannot be undone either.
-    expect(account.activityPauses).toEqual([]);
+    // The old mark stays visible, so the screen can show it and undo it while October's fee is unpaid.
+    expect(account.activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-10', markedOn: '2026-10-05' }]);
+    // Undoing without naming a period still means the running month, which has no mark of its own.
     await expect(service.undoActivityPause(MEMBER_ID, 'basket', ACTOR)).rejects.toBeInstanceOf(ConflictError);
     // The new month can be marked on its own.
     await service.markActivityPause(MEMBER_ID, 'basket', ACTOR);
-    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-11' }]);
+    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([
+      { disciplineId: 'basket', period: '2026-10', markedOn: '2026-10-05' },
+      { disciplineId: 'basket', period: '2026-11', markedOn: '2026-11-03' },
+    ]);
   });
 });
 
@@ -176,5 +180,103 @@ describe('audit of the marks', () => {
     await expect(service.undoActivityPause(MEMBER_ID, 'basket', ACTOR)).rejects.toBeInstanceOf(ConflictError);
     await expect(service.markActivityPause(MEMBER_ID, 'tennis', ACTOR)).rejects.toBeInstanceOf(ConflictError);
     expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+// The secretary only learns of the absence when the member comes to pay, so a past month that is still owed can be
+// marked too. Being owed is the whole window: a paid, future or unenrolled month is refused exactly as before.
+describe('marking a past month without activity', () => {
+  it('marks a past owed month and leaves only its social fee', async () => {
+    const { service } = await setup();
+    const mark = await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect(mark).toMatchObject({ disciplineId: 'basket', period: '2026-09', markedBy: ACTOR });
+    const account = await service.account(MEMBER_ID);
+    expect(account.owed.find((entry) => entry.period === '2026-09')?.concepts).toEqual([social('2026-09')]);
+    // The running month is untouched: it was never marked.
+    expect(await octoberConcepts(service)).toEqual([social('2026-10'), activity('2026-10', 'basket'), activity('2026-10', 'volley')]);
+  });
+
+  it('omits the marked fee from the preview and refuses to charge it', async () => {
+    const { service } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect((await service.preview(MEMBER_ID, [social('2026-09')])).total).toBe(20_000);
+    await expect(service.preview(MEMBER_ID, [activity('2026-09', 'basket')])).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('exposes the marks of every period in the account, not only the running one', async () => {
+    const { service } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    await service.markActivityPause(MEMBER_ID, 'volley', ACTOR);
+    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([
+      { disciplineId: 'basket', period: '2026-09', markedOn: '2026-10-05' },
+      { disciplineId: 'volley', period: '2026-10', markedOn: '2026-10-05' },
+    ]);
+  });
+
+  it('refuses a past month that is already paid, a future month and a month without membership', async () => {
+    const { service, activityPauses } = await setup();
+    await service.register(MEMBER_ID, { concepts: [social('2026-09'), activity('2026-09', 'basket')], method: 'cash', requestId: 'request-past-1' }, ACTOR);
+    await expect(service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09')).rejects.toThrow(/already paid/i);
+    // November has not happened yet, so nothing is owed in it.
+    await expect(service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-11')).rejects.toBeInstanceOf(ConflictError);
+    // Volley only starts in October, so September has no volley fee to waive.
+    await expect(service.markActivityPause(MEMBER_ID, 'volley', ACTOR, '2026-09')).rejects.toBeInstanceOf(ConflictError);
+    expect(await activityPauses.list()).toEqual([]);
+  });
+
+  it('refuses a period that is not a month', async () => {
+    const { service } = await setup();
+    await expect(service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-13')).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.markActivityPause(MEMBER_ID, 'basket', ACTOR, 'septiembre')).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('undoes a past mark while its fee is still unpaid, and restores the fee', async () => {
+    const { service, activityPauses } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    await service.undoActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect(await activityPauses.list()).toEqual([]);
+    expect((await service.account(MEMBER_ID)).owed.find((entry) => entry.period === '2026-09')?.concepts).toEqual([social('2026-09'), activity('2026-09', 'basket')]);
+  });
+
+  // Undoing resurrects the fee, so the window closes with the month: once nothing of it is owed the member has
+  // settled and left, and an undo would hand them a debt they never saw. The day of the mark is the exception.
+  it('refuses to undo a mark once the month is settled and the day of the mark has passed', async () => {
+    let current = TODAY;
+    const { service } = await setup({ now: () => current });
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    // September is left owing its social fee alone; paying it closes the month.
+    await service.register(MEMBER_ID, { concepts: [social('2026-09')], method: 'cash', requestId: 'request-settled-1' }, ACTOR);
+    current = new Date('2026-10-06T15:00:00Z');
+    await expect(service.undoActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09')).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.undoActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09')).rejects.toThrow(/not from today/i);
+  });
+
+  // The grace: a mark can settle its month on the spot, which would otherwise make a mis-click unfixable.
+  it('still undoes a settled month on the day the mark was made', async () => {
+    const { service, activityPauses } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    await service.register(MEMBER_ID, { concepts: [social('2026-09')], method: 'cash', requestId: 'request-grace-1' }, ACTOR);
+    await service.undoActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect(await activityPauses.list()).toEqual([]);
+    expect((await service.account(MEMBER_ID)).owed.find((entry) => entry.period === '2026-09')?.concepts).toEqual([activity('2026-09', 'basket')]);
+  });
+
+  it('tells the account which club day each mark was made on, so the screen can offer the same-day undo', async () => {
+    const { service } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect((await service.account(MEMBER_ID)).activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-09', markedOn: '2026-10-05' }]);
+  });
+
+  it('still undoes a mark while something of that month is owed', async () => {
+    const { service, activityPauses } = await setup();
+    await service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    // September still owes its social fee, so the mark is a mistake the secretary can take back.
+    await service.undoActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-09');
+    expect(await activityPauses.list()).toEqual([]);
+  });
+
+  it('keeps refusing a deregistered member for a past month', async () => {
+    const { service } = await setup({ memberships: [membership('basket', '2026-06-01'), membership('volley', '2026-10-01')] });
+    await expect(service.markActivityPause(MEMBER_ID, 'basket', ACTOR, '2026-07')).rejects.toThrow(/deregistered/i);
   });
 });

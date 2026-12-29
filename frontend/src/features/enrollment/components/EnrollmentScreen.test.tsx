@@ -1,6 +1,8 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CategoryCatalog } from '../../categories/hooks/useCategoryCatalog';
+import { retiredClubCategories } from '../../categories/test/fixtures';
 import type { DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
@@ -14,6 +16,8 @@ afterEach(() => {
 });
 
 const TODAY = '2026-10-05';
+const categoryCatalog: CategoryCatalog = { state: { phase: 'ready', categories: retiredClubCategories }, retry: vi.fn() };
+
 const catalog: DisciplineCatalog = {
   state: { phase: 'ready', disciplines: [buildDiscipline(), buildDiscipline({ id: 'disc-2', name: 'Vóley' })] },
   retry: vi.fn(),
@@ -34,8 +38,8 @@ function stubApi(overrides: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     'GET /api/members?search=30123456': () => jsonResponse([]),
     'POST /api/payments/enrollment-preview': () => jsonResponse(CHARGE),
-    'POST /api/members': () => jsonResponse(buildMember({ id: 'member-9', memberNumber: '0009' }), 201),
-    'POST /api/payments': () => jsonResponse(buildPayment({ id: 'pay-9' }), 201),
+    'POST /api/enrollment': () =>
+      jsonResponse({ member: buildMember({ id: 'member-9', memberNumber: '0009' }), payment: buildPayment({ id: 'pay-9' }) }, 201),
     'GET /api/notices/welcome/pay-9': () =>
       jsonResponse({ memberId: 'member-9', recipient: 'member', recipientName: 'Lucía Ríos', link: 'https://wa.me/5491155551234?text=hola', numberIssue: false }),
     ...overrides,
@@ -56,7 +60,7 @@ const callsTo = (fetchMock: ReturnType<typeof stubApi>, key: string) =>
   fetchMock.mock.calls.filter(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}` === key);
 
 function setup() {
-  const props = { today: TODAY, catalog, onSaved: vi.fn(), onCancel: vi.fn() };
+  const props = { today: TODAY, catalog, categoryCatalog, onSaved: vi.fn(), onCancel: vi.fn() };
   const user = userEvent.setup({ delay: null });
   render(<EnrollmentScreen {...props} />);
   return { user, ...props };
@@ -251,8 +255,7 @@ describe('EnrollmentScreen: consent', () => {
     await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
     await screen.findByRole('heading', { name: 'Socio dado de alta' });
-
-    const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
+    const { member } = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
     expect(member.consent).toEqual({ form: 'virtual', textVersion: 'draft-2026-12', accepted: true });
   });
 
@@ -264,7 +267,7 @@ describe('EnrollmentScreen: consent', () => {
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
     await screen.findByRole('heading', { name: 'Socio dado de alta' });
 
-    const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
+    const { member } = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
     expect(member.consent).toEqual({ form: 'paper', givenOn: TODAY });
   });
 
@@ -280,7 +283,7 @@ describe('EnrollmentScreen: consent', () => {
 
   it('goes back to the data step with a Spanish message when the server refuses the consent', async () => {
     const fetchMock = stubApi({
-      'POST /api/members': () =>
+      'POST /api/enrollment': () =>
         jsonResponse({ error: 'validation_error', message: 'Validation failed', fieldErrors: { consent: 'Consent text version is not the current one' } }, 400),
     });
     const { user } = setup();
@@ -290,7 +293,7 @@ describe('EnrollmentScreen: consent', () => {
 
     expect(await screen.findByText('El texto del consentimiento cambió. Recargá la página e intentá de nuevo.')).toBeInTheDocument();
     expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
-    expect(keysOf(fetchMock)).not.toContain('POST /api/payments');
+    expect(callsTo(fetchMock, 'POST /api/enrollment')).toHaveLength(1);
   });
 });
 
@@ -304,11 +307,11 @@ describe('EnrollmentScreen: collecting and creating', () => {
     expect(within(table).getByRole('row', { name: /Total.*60\.000/ })).toBeInTheDocument();
     expect(callsTo(fetchMock, 'POST /api/payments/enrollment-preview')).toHaveLength(1);
     expect(JSON.parse(String(callsTo(fetchMock, 'POST /api/payments/enrollment-preview')[0]![1]!.body))).toEqual({ disciplineIds: ['disc-1'] });
-    expect(keysOf(fetchMock)).not.toContain('POST /api/members');
+    expect(keysOf(fetchMock)).not.toContain('POST /api/enrollment');
     expect(screen.getByRole('button', { name: 'Crear socio' })).toBeDisabled();
   });
 
-  it('creates the member first and then collects, in that order, with the concepts the server priced', async () => {
+  it('registers the member and collects in one request, with the concepts the server priced', async () => {
     const fetchMock = stubApi();
     const { user, onSaved } = setup();
     await reachPayment(user);
@@ -322,16 +325,13 @@ describe('EnrollmentScreen: collecting and creating', () => {
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(onSaved.mock.calls[0]![0]).toMatchObject({ id: 'member-9' });
 
-    const writes = keysOf(fetchMock).filter((key) => key.startsWith('POST /api/members') || key === 'POST /api/payments');
-    expect(writes).toEqual(['POST /api/members', 'POST /api/payments']);
+    // One write, not two: the member and the collection cannot be stored apart any more.
+    expect(keysOf(fetchMock).filter((key) => key === 'POST /api/enrollment')).toHaveLength(1);
 
-    const member = JSON.parse(String(callsTo(fetchMock, 'POST /api/members')[0]![1]!.body));
+    const { member, payment } = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
     expect(member).toMatchObject({ dni: '30123456', disciplineIds: ['disc-1'] });
-    const payment = JSON.parse(String(callsTo(fetchMock, 'POST /api/payments')[0]![1]!.body));
     expect(payment).toMatchObject({
-      memberId: 'member-9',
       method: 'cash',
-      registration: {},
       concepts: [{ kind: 'enrollment' }, { kind: 'socialFee', period: '2026-10' }, { kind: 'activityFee', period: '2026-10', disciplineId: 'disc-1' }],
     });
     expect(payment.requestId).toEqual(expect.any(String));
@@ -443,7 +443,7 @@ describe('EnrollmentScreen: collecting and creating', () => {
   });
 
   it('does not collect anything when the member cannot be created, and goes back to the DNI', async () => {
-    const fetchMock = stubApi({ 'POST /api/members': () => jsonResponse({ error: 'conflict', message: 'A member with this DNI already exists' }, 409) });
+    const fetchMock = stubApi({ 'POST /api/enrollment': () => jsonResponse({ error: 'conflict', message: 'A member with this DNI already exists' }, 409) });
     const { user, onSaved } = setup();
     await reachPayment(user);
 
@@ -452,14 +452,19 @@ describe('EnrollmentScreen: collecting and creating', () => {
 
     expect(await screen.findByText('Ya existe un socio con ese DNI.')).toBeInTheDocument();
     expect(screen.getByText('Paso 1 de 3 · Datos')).toBeInTheDocument();
-    expect(keysOf(fetchMock)).not.toContain('POST /api/payments');
+    expect(callsTo(fetchMock, 'POST /api/enrollment')).toHaveLength(1);
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('when the collection fails after the member was saved, says so and retries only the payment with the same key', async () => {
+  // Nothing is stored when the collection fails, member included, so there is no half-saved alta to recover: the
+  // secretary presses again and the same idempotency key keeps a retry from ever charging twice.
+  it('leaves no member behind when the collection fails, and retries the whole act with the same key', async () => {
     let attempts = 0;
     const fetchMock = stubApi({
-      'POST /api/payments': () => (++attempts === 1 ? jsonResponse({ error: 'boom', message: 'x' }, 500) : jsonResponse(buildPayment({ id: 'pay-9' }), 201)),
+      'POST /api/enrollment': () =>
+        ++attempts === 1
+          ? jsonResponse({ error: 'conflict', message: 'Already paid: enrollment', stage: 'collection' }, 409)
+          : jsonResponse({ member: buildMember({ id: 'member-9', memberNumber: '0009' }), payment: buildPayment({ id: 'pay-9' }) }, 201),
     });
     const { user, onSaved } = setup();
     await reachPayment(user);
@@ -467,17 +472,18 @@ describe('EnrollmentScreen: collecting and creating', () => {
     await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
 
-    expect(await screen.findByText(/El socio se guardó/)).toBeInTheDocument();
-    expect(screen.getByText(/0009/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Volver' })).toBeDisabled();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/El socio se guardó/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar cobro' })).not.toBeInTheDocument();
+    // Still on the collection step, and free to go back: no member exists to be stuck with.
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeEnabled();
     expect(onSaved).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Reintentar cobro' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
     await user.click(await screen.findByRole('button', { name: 'Finalizar' }));
     expect(onSaved).toHaveBeenCalledTimes(1);
 
-    expect(callsTo(fetchMock, 'POST /api/members')).toHaveLength(1);
-    const [first, second] = callsTo(fetchMock, 'POST /api/payments').map(([, init]) => JSON.parse(String(init!.body)));
-    expect(second.requestId).toBe(first.requestId);
+    const [first, second] = callsTo(fetchMock, 'POST /api/enrollment').map(([, init]) => JSON.parse(String(init!.body)));
+    expect(second.payment.requestId).toBe(first.payment.requestId);
   });
 });

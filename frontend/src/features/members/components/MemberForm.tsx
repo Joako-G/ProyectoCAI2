@@ -1,14 +1,18 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import type { Category } from '../../categories/types/category';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels';
+import { rangeLabel } from '../../categories/utils/category-labels';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
-import { MEMBER_CATEGORIES, type MemberCategory, type MemberInput } from '../types/member';
+import type { MemberInput } from '../types/member';
 import { addedDisciplineFeeNotice } from '../utils/member-fees';
 import {
   CATEGORY_MISMATCH_MESSAGE,
+  NO_CATEGORIES_MESSAGE,
   UNDER_MIN_AGE_MESSAGE,
   allowedCategoriesForAge,
+  categoryOptionsFor,
   isBelowMinimumAge,
 } from '../utils/member-category';
 import {
@@ -29,6 +33,11 @@ interface MemberFormProps {
   today: string;
   /** Whole discipline catalog; inactive ones are offered only while the member already has them. */
   disciplines: Discipline[];
+  /**
+   * The club's categories, as Configuración holds them. Retired ones are offered only while the member
+   * already has them, and an empty list means none have been loaded yet, which the form says out loud.
+   */
+  categories: Category[];
   saving: boolean;
   /** Errors reported by the backend, keyed like the form errors (`guardian.name`, ...). */
   fieldErrors?: FieldErrors;
@@ -132,6 +141,7 @@ export function MemberForm({
   initialValues,
   today,
   disciplines,
+  categories,
   saving,
   fieldErrors,
   submitError,
@@ -164,7 +174,10 @@ export function MemberForm({
   const isMinor = isMinorOn(values.birthDate, today);
   // Until the birth date is a real, non-future date every category is offered.
   const age = ageFromBirthDate(values.birthDate, today);
-  const allowedCategories: readonly MemberCategory[] = age === undefined ? MEMBER_CATEGORIES : allowedCategoriesForAge(age);
+  // Until the birth date is a real, non-future date every offered category stands.
+  const categoryOptions = categoryOptionsFor(categories, initialValues.category);
+  const allowedCategories: readonly string[] =
+    age === undefined ? categoryOptions.map(({ name }) => name) : allowedCategoriesForAge(age, categories);
   const birthDateError = errors.birthDate ?? (age !== undefined && isBelowMinimumAge(age) ? UNDER_MIN_AGE_MESSAGE : undefined);
   const [options] = useState(() => disciplineOptions(disciplines, initialValues.disciplineIds));
   const disciplinesErrorId = `${useId()}-disciplines-error`;
@@ -191,7 +204,7 @@ export function MemberForm({
     // A birth date that no longer fits the chosen category clears it, and says why.
     const nextAge = name === 'birthDate' ? ageFromBirthDate(value, today) : undefined;
     const dropCategory =
-      nextAge !== undefined && values.category !== '' && !allowedCategoriesForAge(nextAge).includes(values.category);
+      nextAge !== undefined && values.category !== '' && !allowedCategoriesForAge(nextAge, categories).includes(values.category);
     setValues((current) => ({
       ...current,
       [VALUE_KEY_BY_FIELD[name] ?? name]: value,
@@ -206,7 +219,7 @@ export function MemberForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    const result = validateMemberForm(values, today);
+    const result = validateMemberForm(values, today, categories);
     const visible = errorsForSections(result.errors, sections);
     const consentError = showData && consent ? validateConsentDraft(consent.value, today).error : undefined;
     if (consentError) visible.consent = consentError;
@@ -247,13 +260,17 @@ export function MemberForm({
           <Field name="birthDate" label="Fecha de nacimiento (opcional)" required={false} error={birthDateError}>
             {(props) => <input type="date" max={today} {...props} {...text('birthDate')} />}
           </Field>
-          <Field name="category" label="Categoría" error={errors.category}>
+          <Field
+            name="category"
+            label="Categoría"
+            error={errors.category ?? (categories.length === 0 ? NO_CATEGORIES_MESSAGE : undefined)}
+          >
             {(props) => (
-              <select {...props} value={values.category} onChange={handleChange}>
-                <option value="">Elegir categoría</option>
-                {MEMBER_CATEGORIES.map((category) => (
-                  <option key={category} value={category} disabled={!allowedCategories.includes(category)}>
-                    {category}
+              <select {...props} value={values.category} onChange={handleChange} disabled={categories.length === 0}>
+                <option value="">{categories.length === 0 ? 'Sin categorías cargadas' : 'Elegir categoría'}</option>
+                {categoryOptions.map((category) => (
+                  <option key={category.id} value={category.name} disabled={!allowedCategories.includes(category.name)}>
+                    {category.name} ({rangeLabel(category)}){category.status === 'inactive' ? ' — inactiva' : ''}
                   </option>
                 ))}
               </select>

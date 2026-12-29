@@ -49,6 +49,7 @@ import { createDeregistrationService } from './modules/payments/deregistration.s
 import { startDeregistrationScheduler } from './modules/payments/deregistration.scheduler.js';
 import { createPgActivityPauseRepository } from './modules/payments/pg-activity-pause.repository.js';
 import { createPgDeregistrationRepository } from './modules/payments/pg-deregistration.repository.js';
+import { createEnrollmentService } from './modules/enrollment/enrollment.service.js';
 import { createPaymentService } from './modules/payments/payment.service.js';
 import { createPgTrialClassRepository } from './modules/trialclasses/pg-trial-class.repository.js';
 import { createTrialClassService } from './modules/trialclasses/trial-class.service.js';
@@ -61,6 +62,8 @@ import { createReceiptPdfService } from './modules/payments/receipt.service.js';
 import { createPricingConfigService } from './modules/payments/pricing-config.service.js';
 import { createPgDisciplineRepository } from './modules/disciplines/pg-discipline.repository.js';
 import { createDisciplineService } from './modules/disciplines/discipline.service.js';
+import { createPgAgeCategoryRepository } from './modules/members/pg-age-category.repository.js';
+import { createAgeCategoryService } from './modules/members/age-category.service.js';
 import { createPgMembershipRepository } from './modules/memberships/pg-membership.repository.js';
 import { createMembershipService } from './modules/memberships/membership.service.js';
 import { createPgMemberRepository } from './modules/members/pg-member.repository.js';
@@ -125,6 +128,12 @@ const disciplineService = createDisciplineService({
   repository: createPgDisciplineRepository(pool),
   audit: auditService,
 });
+// The member categories the secretaries manage (migration 209). The table ships empty: until one is loaded no
+// member can be given a category.
+const memberCategoryService = createAgeCategoryService({
+  repository: createPgAgeCategoryRepository(pool),
+  audit: auditService,
+});
 // Memberships are the dated history derived from each member's disciplines.
 const membershipService = createMembershipService({
   repository: createPgMembershipRepository(pool),
@@ -133,6 +142,8 @@ const membershipService = createMembershipService({
 const memberService = createMemberService({
   repository: createPgMemberRepository(pool),
   disciplineLookup: disciplineService,
+  // Every category, retired ones included: a member keeps holding a name the federation has since dropped.
+  categoryLookup: memberCategoryService,
   audit: auditService,
   disciplineHistory: {
     onDisciplinesChanged: (memberId, disciplineIds, date) =>
@@ -186,6 +197,18 @@ const paymentService = createPaymentService({
   memberships: membershipService,
   pricing: pricingConfigService,
   audit: auditService,
+});
+// Registering a new member and collecting their enrollment are one act, so one service owns both and undoes the
+// member when the collection fails. It reads the payments straight from the repository: the only question it asks
+// is whether the member it just created has any, which is what makes the removal safe.
+const enrollmentService = createEnrollmentService({
+  members: memberService,
+  memberships: membershipService,
+  payments: {
+    list: () => paymentRepository.list(),
+    register: (memberId, input, actorId) => paymentService.register(memberId, input, actorId),
+    listForMember: async (memberId) => (await paymentRepository.list()).filter((payment) => payment.memberId === memberId),
+  },
 });
 // Trial classes read the discipline as the API shows it: price, limit and lead teacher with their current names.
 const trialClassService = createTrialClassService({
@@ -309,7 +332,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, disciplineService, membershipService, pricingConfigService, paymentService, trialClassService, rentalService, campSeasonService, campEnrollmentService, campMedicalService, campChargeService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, memberCategoryService, disciplineService, membershipService, pricingConfigService, paymentService, enrollmentService, trialClassService, rentalService, campSeasonService, campEnrollmentService, campMedicalService, campChargeService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
   return bootstrap({
     memberService,
     membershipService,

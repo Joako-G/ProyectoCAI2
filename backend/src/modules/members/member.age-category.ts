@@ -1,11 +1,8 @@
-import type { MemberCategory } from './member.types.js';
+import type { CategoryRef } from './category-lookup.js';
 
-// Owner decision: the age range of every category. Mirrors
-// frontend/src/features/members/utils/member-category.ts; keep both in sync.
+// The youngest the club accepts. Unlike the categories, this is the club's own floor and not the federation's,
+// so it stays in code; `age-category.validation.ts` holds every category to it.
 export const MIN_MEMBER_AGE = 2;
-export const CADETE_MIN_AGE = 13;
-export const ADULT_AGE = 18;
-export const VITALICIA_MIN_AGE = 65;
 
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -24,10 +21,17 @@ export function isBelowMinimumAge(age: number): boolean {
   return age < MIN_MEMBER_AGE;
 }
 
-/** The categories a member of this age may have. A 65+ member may be Mayor or Vitalicia; under the minimum age none. */
-export function allowedCategoriesForAge(age: number): MemberCategory[] {
+/** Whether a member of this age may hold this category. An absent `maxAge` has no upper bound. */
+export function categoryCoversAge(category: Pick<CategoryRef, 'minAge' | 'maxAge'>, age: number): boolean {
+  return age >= category.minAge && (category.maxAge === undefined || age <= category.maxAge);
+}
+
+/**
+ * The names a member of this age may have, in the order the categories were given (the secretary's own order).
+ * Under the club's minimum age none, whatever the table says. Ranges may overlap, so more than one is normal:
+ * the retired rule had a 65-year-old choose between `Mayor` and `Vitalicia`, and this reproduces that from rows.
+ */
+export function allowedCategoriesForAge(age: number, categories: readonly CategoryRef[]): string[] {
   if (isBelowMinimumAge(age)) return [];
-  if (age < CADETE_MIN_AGE) return ['Infantil'];
-  if (age < ADULT_AGE) return ['Cadete'];
-  return age >= VITALICIA_MIN_AGE ? ['Mayor', 'Vitalicia'] : ['Mayor'];
+  return categories.filter((category) => category.status === 'active' && categoryCoversAge(category, age)).map((category) => category.name);
 }

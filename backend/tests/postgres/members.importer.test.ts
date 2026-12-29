@@ -108,7 +108,10 @@ describe('members importer', () => {
   it.each([
     ['not an array', { id: 'm' }],
     ['a member without a DNI', [{ ...member(), dni: undefined }]],
-    ['an unknown category', [{ ...member(), category: 'Senior' }]],
+    // Not "an unknown category": since migration 209 the categories are rows the secretaries manage, so the importer
+    // takes any name a stored member holds, retired ones included. Only a missing or blank one is a broken record.
+    ['a member without a category', [{ ...member(), category: undefined }]],
+    ['a member with a blank category', [{ ...member(), category: '  ' }]],
     ['a birth date that is not a date', [member({ birthDate: 'tomorrow' })]],
     ['disciplines that are not a list of text', [{ ...member(), disciplineIds: [1] }]],
   ])('refuses a file with %s, writing nothing', async (_name, content) => {

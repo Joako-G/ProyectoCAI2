@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCategoryCatalog, type CategoryCatalog } from '../../categories/hooks/useCategoryCatalog';
 import { useDisciplineCatalog, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { useMembersSummary } from '../hooks/useMembersSummary';
 import type { Member, MemberListQuery } from '../types/member';
@@ -11,6 +12,8 @@ import { MembersPage } from './MembersPage';
 interface CreateScreenProps {
   today: string;
   catalog: DisciplineCatalog;
+  /** Category catalog shared by the members screens; the forms wait until it is loaded. */
+  categoryCatalog: CategoryCatalog;
   onSaved: (member: Member) => void;
   onCancel: () => void;
 }
@@ -55,6 +58,7 @@ export function MembersView({ today = todayInClub(), canWrite, canManageFaces = 
   }, [view.name, refreshSummary]);
   // Fetched once for the whole feature: the list, detail and form all resolve ids through it.
   const catalog = useDisciplineCatalog();
+  const categoryCatalog = useCategoryCatalog();
 
   switch (view.name) {
     case 'list':
@@ -87,13 +91,14 @@ export function MembersView({ today = todayInClub(), canWrite, canManageFaces = 
       );
     case 'create':
       if (renderCreate) {
-        return renderCreate({ today, catalog, onSaved: (member) => setView({ name: 'detail', id: member.id }), onCancel: showList });
+        return renderCreate({ today, catalog, categoryCatalog, onSaved: (member) => setView({ name: 'detail', id: member.id }), onCancel: showList });
       }
       return (
         <MemberFormScreen
           memberId={null}
           today={today}
           catalog={catalog}
+          categoryCatalog={categoryCatalog}
           onSaved={(member) => setView({ name: 'detail', id: member.id })}
           onCancel={showList}
         />
@@ -104,6 +109,7 @@ export function MembersView({ today = todayInClub(), canWrite, canManageFaces = 
           memberId={view.id}
           today={today}
           catalog={catalog}
+          categoryCatalog={categoryCatalog}
           onSaved={(member) => setView({ name: 'detail', id: member.id })}
           onCancel={() => setView({ name: 'detail', id: view.id })}
         />

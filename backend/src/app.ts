@@ -39,11 +39,14 @@ import type { MemberSummaryService } from './modules/members/member-summary.serv
 import { createDisciplineStaffing } from './modules/disciplines/discipline.staffing.js';
 import { createMembersRouter } from './modules/members/member.routes.js';
 import type { MemberService } from './modules/members/member.service.js';
+import { createMemberCategoriesRouter } from './modules/members/age-category.routes.js';
+import type { AgeCategoryService } from './modules/members/age-category.service.js';
 import { createMembershipsRouter } from './modules/memberships/membership.routes.js';
 import type { MembershipService } from './modules/memberships/membership.service.js';
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
 import { createStandingRouter, type StandingApi } from './modules/standings/standing.routes.js';
+import { createEnrollmentRouter } from './modules/enrollment/enrollment.routes.js';
 import { createPaymentRouter } from './modules/payments/payment.routes.js';
 import { createTrialClassReceiptService } from './modules/trialclasses/trial-class.receipt.js';
 import { createTrialClassRouter } from './modules/trialclasses/trial-class.routes.js';
@@ -52,6 +55,7 @@ import { createRentalReceiptService } from './modules/rentals/rental.receipt.js'
 import { createRentalRouter } from './modules/rentals/rental.routes.js';
 import type { RentalService } from './modules/rentals/rental.service.js';
 import { createPricingConfigRouter } from './modules/payments/pricing-config.routes.js';
+import type { EnrollmentService } from './modules/enrollment/enrollment.service.js';
 import type { PaymentService } from './modules/payments/payment.service.js';
 import type { ReceiptPdfService } from './modules/payments/receipt.service.js';
 import type { PricingConfigService } from './modules/payments/pricing-config.service.js';
@@ -71,11 +75,15 @@ export interface AppDependencies {
   memberService?: MemberService;
   // The stat cards' counts; mounted ahead of the members router so GET /api/members/summary never reaches GET /:id.
   memberSummaryService?: MemberSummaryService;
+  // The member categories the secretaries manage (migration 209). Read with config:read like the prices, since both
+  // tabs of the Configuración section share it; writing is config:manage.
+  memberCategoryService?: AgeCategoryService;
   // Optional so apps that only exercise members (tests) can omit the catalog.
   disciplineService?: DisciplineService;
   membershipService?: MembershipService;
   pricingConfigService?: PricingConfigService;
   paymentService?: PaymentService;
+  enrollmentService?: EnrollmentService;
   // Trial classes charged by DNI, served under /api/payments/trial-classes.
   trialClassService?: TrialClassService;
   // Rentals of club spaces (RF-16), served under /api/rentals.
@@ -159,6 +167,11 @@ if (options.padronService) {
 if (options.memberService) {
   app.use('/api/members', requireCapabilityByMethod(authenticate, { read: 'members:read', write: 'members:write' }), createMembersRouter(options.memberService, authenticate));
 }
+if (options.memberCategoryService) {
+  // Its own prefix, so it never collides with /api/members/:id. Guarded like the prices: the Configuración section
+  // reads both tabs with config:read, and only the head secretary (config:manage) changes either.
+  app.use('/api/member-categories', requireCapabilityByMethod(authenticate, { read: 'config:read', write: 'config:manage' }), createMemberCategoriesRouter(options.memberCategoryService, authenticate));
+}
 if (options.disciplineService) {
   app.use('/api/disciplines', requireCapabilityByMethod(authenticate, { read: 'disciplines:read', write: 'disciplines:write' }), createDisciplinesRouter(createDisciplineStaffing({ disciplines: options.disciplineService, users: repository }), authenticate));
 }
@@ -195,6 +208,15 @@ if (options.campSeasonService) {
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
   app.use('/api/payments', requireCapability(authenticate, 'payments:read'), createPaymentRouter(options.paymentService, authenticate, options.receiptPdfService));
+}
+if (options.enrollmentService) {
+  // Reading the uncollected members needs members:read; registering adds payments:collect in the router itself,
+  // because whoever takes on a member here also collects their enrollment.
+  app.use(
+    '/api/enrollment',
+    requireCapabilityByMethod(authenticate, { read: 'members:read', write: 'members:write' }),
+    createEnrollmentRouter(options.enrollmentService, authenticate),
+  );
 }
 if (options.reportService) {
   // Read-only: reports:read for every request, and the router has no write route.

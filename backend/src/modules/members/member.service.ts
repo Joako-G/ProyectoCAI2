@@ -3,17 +3,22 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 import { toIsoDate } from '../../shared/date.js';
 import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
+import type { CategoryLookup } from './category-lookup.js';
 import type { DisciplineHistory } from './discipline-history.js';
 import type { DisciplineLookup } from './discipline-lookup.js';
+import { ageOn } from './member.age-category.js';
 import type { MemberLifecycle } from './member-lifecycle.js';
 import type { MemberRepository } from './member.repository.js';
 import { buildConsent, validateConsentInput } from './member.consent.js';
 import type { Member, MemberCreateInput, MemberInput, MemberListQuery } from './member.types.js';
-import { assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
+import { assertCategoryAssignable, assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
 
 export interface MemberServiceDeps {
   repository: MemberRepository;
   disciplineLookup: DisciplineLookup;
+  // The categories the secretaries manage (migration 209). Required, not optional: a missing lookup would silently
+  // accept any category name, which is the one mistake this table exists to prevent.
+  categoryLookup: CategoryLookup;
   // Optional: when absent, discipline changes are simply not recorded anywhere else.
   disciplineHistory?: DisciplineHistory;
   // Optional: other modules that keep data about a member (face profiles) learn of a deactivation through this port.
@@ -99,6 +104,7 @@ function replaceAt(members: Member[], index: number, member: Member): Member[] {
 export function createMemberService({
   repository,
   disciplineLookup,
+  categoryLookup,
   disciplineHistory,
   lifecycle,
   audit,
@@ -106,6 +112,8 @@ export function createMemberService({
 }: MemberServiceDeps) {
   const timestamp = () => now().toISOString();
   const today = () => toIsoDate(now());
+  // Undefined when the birth date is unknown (migration 207): the age rules are then skipped, categories included.
+  const ageOf = (input: MemberInput) => (input.birthDate ? ageOn(input.birthDate, today()) : undefined);
 
   // History syncs run one at a time per member and always read the member's CURRENT record, so
   // concurrent saves cannot leave the history behind a newer edit. The two JSON files cannot be written
@@ -138,7 +146,7 @@ export function createMemberService({
   return {
     // A new member needs its consent (RNF-09). Only the seed and the importer may register without one.
     async create(raw: MemberCreateInput, actorId: string, { consentOptional = false } = {}): Promise<Member> {
-      const { input, consent } = validateRegistration(raw, today(), consentOptional);
+      const { input, consent } = validateRegistration(raw, today(), consentOptional, await categoryLookup.list());
       assertDisciplinesAssignable(input.disciplineIds, await disciplineLookup.findByIds(input.disciplineIds));
       const created = await repository.mutate((members) => {
         assertDniAvailable(members, input.dni);
@@ -160,6 +168,26 @@ export function createMemberService({
       return created;
     },
 
+    /**
+     * Removes a member a request has just created and failed to collect, for the enrollment compensation ONLY.
+     * This is not a delete feature: no route reaches it, and the caller must already have read that the member has
+     * no payment. The guard here is identity, so a mistaken call cannot take someone else's member: it removes the
+     * row only while it is still exactly the one that was created — same id, and untouched since, which a stored
+     * member shows by `updatedAt` still equalling `createdAt`. Anything else is a member with a life of its own.
+     * Answers whether it removed, so the caller can say so when it did not; it never throws for a miss.
+     */
+    async removeNewlyCreated(member: Member, actorId: string): Promise<boolean> {
+      const removed = await repository.mutate((members) => {
+        const stored = members.find((candidate) => candidate.id === member.id);
+        if (!stored || stored.createdAt !== member.createdAt || stored.updatedAt !== stored.createdAt) {
+          return { members, result: false };
+        }
+        return { members: members.filter((candidate) => candidate.id !== member.id), result: true };
+      });
+      if (removed) await audit.record({ actorId, action: 'delete', entityType: 'member', entityId: member.id });
+      return removed;
+    },
+
     // Records the consent of a member that has none (stored before RNF-09). It is never overwritten; withdrawal is out of scope.
     async recordConsent(id: string, raw: unknown, actorId: string): Promise<Member> {
       const given = validateConsentInput(raw, today());
@@ -179,11 +207,14 @@ export function createMemberService({
     async update(id: string, raw: MemberInput, actorId: string): Promise<Member> {
       const input = validateMemberInput(raw, today());
       const found = await disciplineLookup.findByIds(input.disciplineIds);
+      const categories = await categoryLookup.list();
       let before!: Member;
       const updated = await repository.mutate((members) => {
         const index = findIndex(members, id);
         before = members[index]!;
         assertDisciplinesAssignable(input.disciplineIds, found, members[index]!.disciplineIds);
+        // The member's own category stays assignable even once retired, so an edit never forces a recategorisation.
+        assertCategoryAssignable(input.category, categories, ageOf(input), members[index]!.category);
         assertDniAvailable(members, input.dni, id);
         const { email: _email, guardian: _guardian, ...current } = members[index]!;
         const member: Member = {

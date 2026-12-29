@@ -1,6 +1,9 @@
-export const MEMBER_CATEGORIES = ['Infantil', 'Cadete', 'Mayor', 'Vitalicia'] as const;
-
-export type MemberCategory = (typeof MEMBER_CATEGORIES)[number];
+/**
+ * The NAME of one of the categories the secretaries manage (`member_categories`, migration 209), not a fixed set:
+ * the basketball federation changes them, so a member holds whatever name the table had when it was saved. A name
+ * the secretary later retires stays on the members that hold it, which is why this is never narrowed to a union.
+ */
+export type MemberCategory = string;
 export type MemberStatus = 'active' | 'inactive';
 
 export interface Guardian {

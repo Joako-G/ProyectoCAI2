@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ageOn, allowedCategoriesForAge, isBelowMinimumAge } from '../../src/modules/members/member.age-category.js';
+import { retiredClubCategories } from './helpers.js';
 
 describe('ageOn', () => {
   it('counts full years and not the birthday that has not come yet', () => {
@@ -16,7 +17,9 @@ describe('ageOn', () => {
   });
 });
 
-describe('allowedCategoriesForAge', () => {
+// The club's retired hardcoded rule, now expressed as rows. Every expectation below is the one the union-based
+// version had, so the same ages still land in the same categories once the rule is data.
+describe('allowedCategoriesForAge, with the club\'s retired four as rows', () => {
   it.each([
     [0, []],
     [1, []],
@@ -29,7 +32,37 @@ describe('allowedCategoriesForAge', () => {
     [65, ['Mayor', 'Vitalicia']],
     [90, ['Mayor', 'Vitalicia']],
   ])('allows for age %i: %j', (age, expected) => {
-    expect(allowedCategoriesForAge(age)).toEqual(expected);
+    expect(allowedCategoriesForAge(age, retiredClubCategories)).toEqual(expected);
+  });
+});
+
+describe('allowedCategoriesForAge, with what the federation may send', () => {
+  const federation = [
+    { name: 'U13', status: 'active' as const, minAge: 12, maxAge: 13 },
+    { name: 'U15', status: 'active' as const, minAge: 14, maxAge: 15 },
+  ];
+
+  it('allows the secretary\'s U13 example for a 12 and a 13 year old', () => {
+    expect(allowedCategoriesForAge(12, federation)).toEqual(['U13']);
+    expect(allowedCategoriesForAge(13, federation)).toEqual(['U13']);
+  });
+
+  it('allows nothing for an age no category covers, so the gap is visible instead of guessed', () => {
+    expect(allowedCategoriesForAge(16, federation)).toEqual([]);
+  });
+
+  it('allows nothing at all while the table is empty', () => {
+    expect(allowedCategoriesForAge(30, [])).toEqual([]);
+  });
+
+  it('never offers a retired category', () => {
+    const retired = [{ name: 'Cadete', status: 'inactive' as const, minAge: 13, maxAge: 17 }];
+    expect(allowedCategoriesForAge(15, retired)).toEqual([]);
+  });
+
+  it('keeps the order the categories were given in, not the order of the ages', () => {
+    const reversed = [...retiredClubCategories].reverse();
+    expect(allowedCategoriesForAge(65, reversed)).toEqual(['Vitalicia', 'Mayor']);
   });
 });
 

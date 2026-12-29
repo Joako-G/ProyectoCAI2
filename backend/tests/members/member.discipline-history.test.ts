@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DisciplineHistory } from '../../src/modules/members/discipline-history.js';
 import { createMemberService } from '../../src/modules/members/member.service.js';
-import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, TODAY, VOLLEY } from './helpers.js';
+import { fakeCategoryLookup, adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, TODAY, VOLLEY } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 afterEach(() => {
@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 async function setup(disciplineHistory?: DisciplineHistory, now: () => Date = () => TODAY) {
-  const service = createMemberService({
+  const service = createMemberService({ categoryLookup: fakeCategoryLookup(),
     audit: noAudit,
     repository: await createMemberRepository(),
     disciplineLookup: fakeDisciplineLookup(),
@@ -176,13 +176,13 @@ describe('members discipline history: ordering and dating', () => {
   it('reads and updates a legacy member without disciplinesChangedOn', async () => {
     const { history, onDisciplinesChanged } = spyHistory();
     const repository = await createMemberRepository();
-    const created = await createMemberService({ audit: noAudit, repository, disciplineLookup: fakeDisciplineLookup(), now: () => TODAY }).create(adultInput, 'user-test');
+    const created = await createMemberService({ categoryLookup: fakeCategoryLookup(), audit: noAudit, repository, disciplineLookup: fakeDisciplineLookup(), now: () => TODAY }).create(adultInput, 'user-test');
     await repository.mutate((members) => ({
       members: members.map(({ disciplinesChangedOn: _omit, ...legacy }) => legacy),
       result: undefined,
     }));
 
-    const service = createMemberService({ audit: noAudit, repository, disciplineLookup: fakeDisciplineLookup(), disciplineHistory: history, now: () => TODAY });
+    const service = createMemberService({ categoryLookup: fakeCategoryLookup(), audit: noAudit, repository, disciplineLookup: fakeDisciplineLookup(), disciplineHistory: history, now: () => TODAY });
     expect((await service.getById(created.id)).disciplinesChangedOn).toBeUndefined();
     await service.update(created.id, { ...adultInput, whatsapp: '1155550000' }, 'user-test');
     expect(onDisciplinesChanged).toHaveBeenLastCalledWith(created.id, [BASKET], '2026-10-05');

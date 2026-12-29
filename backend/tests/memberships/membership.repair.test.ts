@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { bootstrap } from '../../src/startup.js';
-import { adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, VOLLEY } from '../members/helpers.js';
+import { fakeCategoryLookup, adultInput, BASKET, createMemberRepository, fakeDisciplineLookup, VOLLEY } from '../members/helpers.js';
 import { trackContexts } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
@@ -17,7 +17,7 @@ describe('history repair after a failed sync', () => {
     const { service: memberships } = await contexts.create();
     let instant = new Date('2026-10-01T15:00:00Z');
     let failing = false;
-    const members = createMemberService({
+    const members = createMemberService({ categoryLookup: fakeCategoryLookup(),
       audit: noAudit,
       repository: await createMemberRepository(),
       disciplineLookup: fakeDisciplineLookup(),

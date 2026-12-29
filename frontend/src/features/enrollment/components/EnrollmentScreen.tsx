@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
+import { catalogCategories, type CategoryCatalog } from '../../categories/hooks/useCategoryCatalog';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
 import { MemberForm } from '../../members/components/MemberForm';
 import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type ConsentDraft } from '../../members/consent/consent-draft';
 import { describeError } from '../../members/hooks/useMemberDetail';
-import { ApiError, createMember, fetchMembers } from '../../members/services/members-api';
+import { registerEnrollment } from '../services/enrollment-api';
+import { ApiError, fetchMembers } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
 import { emptyMemberForm, validateMemberForm, type FieldErrors, type MemberFormValues } from '../../members/utils/member-validation';
-import { registerPayment } from '../../payments/services/payments-api';
 import type { Charge, ChargeConcept, Payment, PaymentMethod } from '../../payments/types/payment';
 import { describePaymentError, newRequestId } from '../../payments/utils/payment-format';
 import { EnrollmentDone } from './EnrollmentDone';
@@ -17,6 +18,8 @@ interface EnrollmentScreenProps {
   today: string;
   /** Discipline catalog shared by the members screens. */
   catalog: DisciplineCatalog;
+  /** Category catalog shared by the members screens. */
+  categoryCatalog: CategoryCatalog;
   /** Called with the new member once it is saved and its enrollment collected. */
   onSaved: (member: Member) => void;
   onCancel: () => void;
@@ -52,7 +55,7 @@ function conceptsFrom(charge: Charge): ChargeConcept[] {
  * secretary entered is kept in one draft, so going back never loses it. Nothing is saved until the last
  * step: the member is created first (its memberships follow from its disciplines) and then collected.
  */
-export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: EnrollmentScreenProps) {
+export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onCancel }: EnrollmentScreenProps) {
   const [step, setStep] = useState<Step>('data');
   const [draft, setDraft] = useState<MemberFormValues>(() => emptyMemberForm(today));
   // The consent to the processing of personal data is asked in the data step; a member cannot be registered without it.
@@ -60,7 +63,6 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
   const [dataFailure, setDataFailure] = useState<DataFailure>();
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<Member>();
   // Set once the enrollment was collected: the receipt and the welcome are offered before leaving.
   const [done, setDone] = useState<{ member: Member; payment: Payment }>();
   const [paymentError, setPaymentError] = useState<string>();
@@ -83,6 +85,28 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           </button>
           <button type="button" className="button button--secondary" onClick={onCancel}>
             Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (categoryCatalog.state.phase !== 'ready') {
+    return categoryCatalog.state.phase === 'loading' ? (
+      <p className="card members-page__notice" role="status">
+        Cargando categorías…
+      </p>
+    ) : (
+      <div className="card members-page__notice members-page__notice--error" role="alert">
+        <p>
+          <strong>No se pudieron cargar las categorías.</strong> {categoryCatalog.state.message}
+        </p>
+        <div className="member-detail__actions">
+          <button type="button" className="button button--secondary" onClick={categoryCatalog.retry}>
+            Reintentar
+          </button>
+          <button type="button" className="button button--secondary" onClick={onCancel}>
+            Volver
           </button>
         </div>
       </div>
@@ -114,7 +138,8 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
   }
 
   async function confirm(method: PaymentMethod, charge: Charge) {
-    const input = validateMemberForm(draft, today).input;
+    // Loaded by the time this runs: the gate below keeps the steps off screen until the categories are in.
+    const input = validateMemberForm(draft, today, catalogCategories(categoryCatalog)).input;
     const consentInput = validateConsentDraft(consent, today).input;
     if (!input || !consentInput) {
       setStep('data');
@@ -122,31 +147,24 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
     }
     setSaving(true);
     setPaymentError(undefined);
-    let member = saved;
-    if (!member) {
-      try {
-        member = await createMember({ ...input, consent: consentInput });
-        setSaved(member);
-      } catch (error) {
-        setSaving(false);
-        if (error instanceof ApiError && error.status === 409) {
-          setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
-          setStep('data');
-        } else if (error instanceof ApiError && error.code === 'validation_error') {
-          setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
-          setStep('data');
-        } else {
-          setPaymentError(describeError(error));
-        }
-        return;
-      }
-    }
     try {
-      const payment = await registerPayment({ memberId: member.id, concepts: conceptsFrom(charge), registration: {}, method, requestId: requestId.current });
-      setDone({ member, payment });
+      // One request: the server stores the member and the collection together, and keeps neither when either fails.
+      setDone(await registerEnrollment({ ...input, consent: consentInput }, { concepts: conceptsFrom(charge), method, requestId: requestId.current }));
     } catch (error) {
-      setPaymentError(describePaymentError(error));
       setSaving(false);
+      // The server marks the step that failed, because a refused charge and a duplicate DNI are both 409 and the
+      // screen must not tell them apart by reading the message.
+      if (error instanceof ApiError && error.stage === 'collection') {
+        setPaymentError(describePaymentError(error));
+      } else if (error instanceof ApiError && error.status === 409) {
+        setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
+        setStep('data');
+      } else if (error instanceof ApiError && error.code === 'validation_error') {
+        setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
+        setStep('data');
+      } else {
+        setPaymentError(describeError(error));
+      }
     }
   }
 
@@ -163,6 +181,7 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           initialValues={draft}
           today={today}
           disciplines={disciplines}
+          categories={categoryCatalog.state.categories}
           saving={checking}
           fieldErrors={dataFailure?.fieldErrors}
           submitError={dataFailure?.message}
@@ -182,6 +201,7 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           initialValues={draft}
           today={today}
           disciplines={disciplines}
+          categories={categoryCatalog.state.categories}
           saving={false}
           sections={['disciplines']}
           submitLabel="Continuar"
@@ -204,12 +224,10 @@ export function EnrollmentScreen({ today, catalog, onSaved, onCancel }: Enrollme
           disciplines={disciplines}
           memberName={`${draft.firstName.trim()} ${draft.lastName.trim()}`}
           saving={saving}
-          savedMember={saved}
           error={paymentError}
           onBack={() => setStep('disciplines')}
           onCancel={onCancel}
           onConfirm={confirm}
-          onSkip={() => saved && onSaved(saved)}
         />
       ) : null}
     </section>

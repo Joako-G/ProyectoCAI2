@@ -75,10 +75,14 @@ describe('error copy', () => {
   it('explains each refusal to mark or undo a month without activity', () => {
     expect(describePaymentError(api(409, 'A deregistered member cannot be marked without activity'))).toBe('El socio está dado de baja: no se puede marcar sin actividad.');
     expect(describePaymentError(api(409, 'Inactive members have no activity fee to mark'))).toBe('El socio está dado de baja: no se puede marcar sin actividad.');
-    expect(describePaymentError(api(409, 'The member has no active membership in that discipline this month'))).toBe('El socio no cursa esa disciplina este mes.');
-    expect(describePaymentError(api(409, 'The activity fee of this month is already paid'))).toBe('La cuota de actividad de este mes ya está pagada: no se puede marcar sin actividad.');
-    expect(describePaymentError(api(409, 'That discipline is already marked without activity this month'))).toBe('Esa disciplina ya estaba marcada sin actividad este mes.');
-    expect(describePaymentError(api(409, 'No mark without activity to undo for that discipline this month'))).toBe('No había una marca sin actividad para deshacer este mes.');
+    // The English must be copied from the ConflictError messages in payment.service.ts: a reworded message that no
+    // longer matches would quietly fall back to the generic copy, which is what happened when "this" became "that".
+    expect(describePaymentError(api(409, 'The member has no active membership in that discipline that month'))).toBe('El socio no cursaba esa disciplina ese mes.');
+    expect(describePaymentError(api(409, 'The activity fee of that month is already paid'))).toBe('La cuota de actividad de ese mes ya está pagada: no se puede marcar sin actividad.');
+    expect(describePaymentError(api(409, 'That discipline is already marked without activity that month'))).toBe('Esa disciplina ya estaba marcada sin actividad ese mes.');
+    expect(describePaymentError(api(409, 'That month has no activity fee to waive'))).toBe('Ese mes no tiene cuota de actividad para perdonar.');
+    expect(describePaymentError(api(409, 'That month is already settled and the mark is not from today: it can no longer be undone'))).toBe('Ese mes ya está saldado y la marca no es de hoy: ya no se puede deshacer.');
+    expect(describePaymentError(api(409, 'No mark without activity to undo for that discipline that month'))).toBe('No había una marca sin actividad para deshacer ese mes.');
   });
 
   it('explains an inactive member, an annulled payment, permissions, a missing record and a network failure', () => {

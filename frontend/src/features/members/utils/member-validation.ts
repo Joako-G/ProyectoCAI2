@@ -1,9 +1,10 @@
-import { MEMBER_CATEGORIES, type Member, type MemberInput } from '../types/member';
+import type { Category } from '../../categories/types/category';
+import type { Member, MemberInput } from '../types/member';
 import {
   ADULT_AGE,
   CATEGORY_MISMATCH_MESSAGE,
   UNDER_MIN_AGE_MESSAGE,
-  allowedCategoriesForAge,
+  categoryCoversAge,
   isBelowMinimumAge,
 } from './member-category';
 import { isValidEmail, normalizePhone } from '../../../utils/contact-format';
@@ -98,7 +99,8 @@ export function memberToFormValues(member: Member): MemberFormValues {
   };
 }
 
-export function validateMemberForm(values: MemberFormValues, today: string): ValidationResult {
+/** `categories` is the club's list, as Configuración holds it; the backend checks it again and decides. */
+export function validateMemberForm(values: MemberFormValues, today: string, categories: readonly Category[]): ValidationResult {
   const errors: FieldErrors = {};
 
   const firstName = values.firstName.trim();
@@ -114,8 +116,10 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
   const whatsapp = normalizePhone(values.whatsapp.trim());
   if (!whatsapp) errors.whatsapp = WHATSAPP_MESSAGE;
 
-  const category = MEMBER_CATEGORIES.find((option) => option === values.category);
+  // Any name the club has: the categories are rows now, so the form only checks that one was picked.
+  const category = values.category.trim();
   if (!category) errors.category = 'Elegí una categoría.';
+  const chosen = categories.find((candidate) => candidate.name === category);
 
   // Optional while the club loads members whose date nobody has: left empty it is unknown, so the minimum age, the
   // category-to-age check and the guardian rule below are skipped and the chosen category stands. A date that is
@@ -129,7 +133,8 @@ export function validateMemberForm(values: MemberFormValues, today: string): Val
     else {
       const age = calculateAge(birthDate, today);
       if (isBelowMinimumAge(age)) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
-      else if (category && !allowedCategoriesForAge(age).includes(category)) errors.category = CATEGORY_MISMATCH_MESSAGE;
+      // Only when the range is known: a category the secretary removed from the table has none to check against.
+      else if (chosen && !categoryCoversAge(chosen, age)) errors.category = CATEGORY_MISMATCH_MESSAGE;
     }
   }
 

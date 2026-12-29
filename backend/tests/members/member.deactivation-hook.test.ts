@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import { noAudit } from '../audit/helpers.js';
-import { adultInput, createTestContext, fakeDisciplineLookup, TODAY } from './helpers.js';
+import { fakeCategoryLookup, adultInput, createTestContext, fakeDisciplineLookup, TODAY } from './helpers.js';
 
 async function setup(onMemberDeactivated: (memberId: string, actorId: string) => Promise<void>) {
   const ctx = await createTestContext();
-  const service = createMemberService({
+  const service = createMemberService({ categoryLookup: fakeCategoryLookup(),
     repository: ctx.repository,
     disciplineLookup: fakeDisciplineLookup(),
     audit: noAudit,

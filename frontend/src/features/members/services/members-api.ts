@@ -6,13 +6,20 @@ export class ApiError extends Error {
   readonly code: string;
   /** Per-field messages from a 400 `validation_error` (dotted keys such as `guardian.name`). */
   readonly fieldErrors: Record<string, string>;
+  /**
+   * Which step of a multi-step write failed, when the server says so. Today only `POST /api/enrollment` sends it,
+   * as `"collection"`: the member data was accepted and the charge was not. Without it a refused charge and a
+   * duplicate DNI would be indistinguishable, since both answer 409 with a message.
+   */
+  readonly stage?: string;
 
-  constructor(status: number, code: string, message: string, fieldErrors: Record<string, string> = {}) {
+  constructor(status: number, code: string, message: string, fieldErrors: Record<string, string> = {}, stage?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.fieldErrors = fieldErrors;
+    if (stage !== undefined) this.stage = stage;
   }
 }
 
@@ -41,7 +48,8 @@ async function toApiError(response: Response): Promise<ApiError> {
     if (body && typeof body === 'object' && 'error' in body && 'message' in body) {
       const { error, message } = body as { error: unknown; message: unknown };
       if (typeof error === 'string' && typeof message === 'string') {
-        return new ApiError(response.status, error, message, readFieldErrors(body));
+        const { stage } = body as { stage?: unknown };
+        return new ApiError(response.status, error, message, readFieldErrors(body), typeof stage === 'string' ? stage : undefined);
       }
     }
   } catch {

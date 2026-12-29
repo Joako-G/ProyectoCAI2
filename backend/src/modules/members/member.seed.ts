@@ -1,4 +1,5 @@
 import { discardAudit } from '../audit/audit.service.js';
+import type { CategoryLookup, CategoryRef } from './category-lookup.js';
 import type { DisciplineLookup } from './discipline-lookup.js';
 import type { MemberRepository } from './member.repository.js';
 import { createMemberService } from './member.service.js';
@@ -32,6 +33,22 @@ function createInMemoryRepository(): MemberRepository {
   };
 }
 
+/**
+ * The categories the demo members in `members.seed.json` were written against, with the ranges the club had before
+ * migration 209. They exist ONLY to validate those demo entries: the seed never writes them to `member_categories`,
+ * which ships empty so the secretary loads what the basketball federation sent. A demo member therefore holds a name
+ * the table does not have, which is the same situation as a category the secretary later retired, and the member
+ * stays editable because only a NEW assignment is held to the table.
+ */
+export const SEED_CATEGORIES: CategoryRef[] = [
+  { name: 'Infantil', status: 'active', minAge: 2, maxAge: 12 },
+  { name: 'Cadete', status: 'active', minAge: 13, maxAge: 17 },
+  { name: 'Mayor', status: 'active', minAge: 18 },
+  { name: 'Vitalicia', status: 'active', minAge: 65 },
+];
+
+const seedCategoryLookup: CategoryLookup = { list: async () => SEED_CATEGORIES };
+
 // Entries go through the service on a scratch repository, so every rule is checked before the target is written once.
 export async function buildSeededMembers(
   entries: SeedEntry[],
@@ -39,7 +56,7 @@ export async function buildSeededMembers(
   now?: () => Date,
 ): Promise<Member[]> {
   const scratch = createInMemoryRepository();
-  const service = createMemberService({ repository: scratch, disciplineLookup, audit: discardAudit, now });
+  const service = createMemberService({ repository: scratch, disciplineLookup, categoryLookup: seedCategoryLookup, audit: discardAudit, now });
   for (const { deactivationReason, ...input } of entries) {
     // The demo members have no consent unless an entry carries one: they are not assumed to have signed.
     const member = await service.create(input, SEED_ACTOR, { consentOptional: true });

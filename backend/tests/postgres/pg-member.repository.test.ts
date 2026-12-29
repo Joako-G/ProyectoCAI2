@@ -211,8 +211,16 @@ describe('PostgreSQL member repository', () => {
       await expect(insert('c', '0001', '2')).rejects.toThrow();
     });
 
-    it('refuses a category the club does not use', async () => {
-      await expect(insert('a', '0001', '1', 'Senior')).rejects.toThrow();
+    // Since migration 210 the column holds whatever the secretaries named their categories, so a name the club does
+    // not currently use is accepted here: a member keeps a retired name, and a NEW assignment is checked by the
+    // service against `member_categories`, not by the table. Blank is still refused.
+    it('accepts any category name, because the categories are rows now', async () => {
+      await expect(insert('a', '0001', '1', 'U13')).resolves.toBeDefined();
+      await expect(insert('b', '0002', '2', 'Categoria Retirada')).resolves.toBeDefined();
+    });
+
+    it('refuses a blank category', async () => {
+      await expect(insert('c', '0003', '3', '')).rejects.toThrow();
     });
   });
 });

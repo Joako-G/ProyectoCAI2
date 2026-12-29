@@ -85,7 +85,7 @@ describe('role-based navigation', () => {
     expect(fetch).not.toHaveBeenCalledWith('/api/members', expect.anything());
   });
 
-  it('shows Precios to config:read holders, editable only with config:manage', async () => {
+  it('shows Configuración to config:read holders, editable only with config:manage', async () => {
     const config = { tariffs: [{ effectiveFrom: '2026-10', enrollment: 1, socialFee: 1, activityFee: 1, carnetReplacement: 1 }], surchargeTiers: [{ fromDay: 1, amount: 0 }], prorationRule: { afterDay: 15, feePercent: 50 }, deregistrationThreshold: 2 };
     const stub = (capabilities: Capability[]) => {
       stubSession('secretary', capabilities);
@@ -96,22 +96,22 @@ describe('role-based navigation', () => {
 
     stub([...SECRETARY, 'config:read']);
     const readOnly = renderApp();
-    await user.click(await screen.findByRole('link', { name: /Precios/ }));
+    await user.click(await screen.findByRole('link', { name: /Configuración/ }));
     expect(await screen.findByRole('table', { name: 'Tarifas' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Agregar tarifa' })).not.toBeInTheDocument();
     readOnly.unmount();
 
     stub([...SECRETARY, 'config:read', 'config:manage']);
     renderApp();
-    await user.click(await screen.findByRole('link', { name: /Precios/ }));
+    await user.click(await screen.findByRole('link', { name: /Configuración/ }));
     expect(await screen.findByRole('button', { name: 'Agregar tarifa' })).toBeInTheDocument();
   });
 
-  it('hides Precios from a role without config:read', async () => {
+  it('hides Configuración from a role without config:read', async () => {
     stubSession('teacher', ['roster:read']);
     renderApp();
     await screen.findByRole('heading', { level: 1, name: 'Mis disciplinas' });
-    expect(screen.queryByRole('link', { name: /Precios/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Configuración/ })).not.toBeInTheDocument();
   });
 
   describe('Cobros', () => {

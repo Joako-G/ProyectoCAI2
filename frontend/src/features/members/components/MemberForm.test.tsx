@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { retiredClubCategories } from '../../categories/test/fixtures';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember } from '../test/fixtures';
 import { emptyMemberForm, memberToFormValues } from '../utils/member-validation';
@@ -18,6 +19,7 @@ function renderForm(overrides: Partial<React.ComponentProps<typeof MemberForm>> 
     initialValues: emptyMemberForm(TODAY),
     today: TODAY,
     disciplines: CATALOG,
+    categories: retiredClubCategories,
     saving: false,
     onSubmit: vi.fn(),
     onCancel: vi.fn(),
@@ -155,7 +157,31 @@ describe('MemberForm', () => {
 
   describe('age and category', () => {
     const category = () => screen.getByLabelText('Categoría');
-    const optionState = (name: string) => screen.getByRole('option', { name }) as HTMLOptionElement;
+    // Each option reads "U13 (de 12 a 13 años)": the secretary needs the bracket next to the name.
+    const optionState = (name: string) =>
+      screen.getByRole('option', { name: new RegExp(`^${name} \\(`) }) as HTMLOptionElement;
+
+    it('shows the age range of each category next to its name', () => {
+      renderForm();
+
+      expect(screen.getByRole('option', { name: 'Infantil (de 2 a 12 años)' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Mayor (desde 18 años)' })).toBeInTheDocument();
+    });
+
+    it('says to load the categories in Configuración while the club has none, and offers nothing', () => {
+      renderForm({ categories: [] });
+
+      expect(screen.getByLabelText('Categoría')).toBeDisabled();
+      expect(screen.getByText(/Cargalas en Configuración/)).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /años/ })).not.toBeInTheDocument();
+    });
+
+    it('keeps offering the retired category a member already holds, marked as inactive', () => {
+      const retired = [{ ...retiredClubCategories[1]!, status: 'inactive' as const }, retiredClubCategories[2]!];
+      renderForm({ categories: retired, initialValues: { ...emptyMemberForm(TODAY), category: 'Cadete' } });
+
+      expect(screen.getByRole('option', { name: /^Cadete .* — inactiva$/ })).toBeInTheDocument();
+    });
 
     it('offers every category until the birth date is known', () => {
       renderForm();
