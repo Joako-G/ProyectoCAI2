@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import type { CampSeason } from '../../src/modules/camp/camp-season.types.js';
 import { createTestContext, SEASON } from './helpers.js';
 
 const DEFAULT_SEASON = {
   startDate: '2026-12-14',
   endDate: '2027-02-28',
-  weekPrice: 70_000,
-  fortnightPrice: 120_000,
-  monthPrice: 220_000,
-  memberDiscountAmount: 20_000,
-  agreementDiscountPercent: 20,
-  cashDiscountAmount: 5_000,
-};
+  rates: [
+    { id: 'week', name: 'Semana', price: 70_000, unit: 'days', days: 7 },
+    { id: 'fortnight', name: 'Quincena', price: 120_000, unit: 'days', days: 15 },
+    { id: 'month', name: 'Mes completo', price: 220_000, unit: 'month' },
+  ],
+  discounts: [
+    { id: 'member', name: 'Socio', kind: 'amount', value: 20_000, condition: 'member' },
+    { id: 'agreement', name: 'Convenio Colegio de Arquitectos', kind: 'percent', value: 20, condition: 'none' },
+    { id: 'cash', name: 'Pago en efectivo', kind: 'amount', value: 5_000, condition: 'cash' },
+  ],
+} satisfies CampSeason;
 
 describe('camp season service', () => {
   it('answers the season and tariffs agreed with the club while nothing has been saved', async () => {
@@ -27,9 +32,9 @@ describe('camp season service', () => {
 
   it('audits the change with the names of the changed fields only', async () => {
     const { service, recorded } = createTestContext();
-    await service.replace({ ...DEFAULT_SEASON, monthPrice: 230_000, endDate: '2027-02-26' }, 'user-secretary');
+    await service.replace({ ...DEFAULT_SEASON, rates: DEFAULT_SEASON.rates.slice(1), endDate: '2027-02-26' }, 'user-secretary');
     expect(recorded).toEqual([
-      { actorId: 'user-secretary', action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['endDate', 'monthPrice'] },
+      { actorId: 'user-secretary', action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['endDate', 'rates'] },
     ]);
   });
 });

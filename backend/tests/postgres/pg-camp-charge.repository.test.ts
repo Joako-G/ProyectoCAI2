@@ -11,11 +11,13 @@ const CHARGE: CampCharge = {
   childName: 'Mora Sintética',
   dni: '50111222',
   modality: 'fortnight',
+  modalityName: 'Quincena',
   turno: 'morning',
   startsOn: '2027-01-04',
   endsOn: '2027-01-18',
   listPrice: 120_000,
   discount: 'member',
+  discountName: 'Socio',
   discountAmount: 20_000,
   amount: 100_000,
   method: 'transfer',
@@ -32,9 +34,9 @@ describe('PostgreSQL camp charge repository', () => {
   const insert = (charge: CampCharge) => repository().inTransaction((tx) => tx.insert(charge));
   const enroll = () =>
     db.pool.query(
-      `INSERT INTO camp_enrollments (id, first_name, last_name, dni, birth_date, address, mother_phone, turno, modality, starts_on, ends_on,
+      `INSERT INTO camp_enrollments (id, first_name, last_name, dni, birth_date, address, mother_phone, turno, modality, modality_name, starts_on, ends_on,
          pickup_persons, guardian_name, consent_given_on, consent_recorded_by, consent_recorded_at, created_by, created_at)
-       VALUES ('camp-1', 'Mora', 'Sintética', '50111222', '2018-05-10', 'Calle Falsa 123', '3825550001', 'morning', 'fortnight', '2027-01-04', '2027-01-18',
+       VALUES ('camp-1', 'Mora', 'Sintética', '50111222', '2018-05-10', 'Calle Falsa 123', '3825550001', 'morning', 'fortnight', 'Quincena', '2027-01-04', '2027-01-18',
          '[]', 'Tutora Inventada', '2026-12-20', 'user-1', now(), 'user-1', now())`,
     );
 
@@ -60,8 +62,8 @@ describe('PostgreSQL camp charge repository', () => {
   it.each([
     ['a total that does not match the discount', { amount: 120_000 }],
     ['a total below one peso', { discountAmount: 120_000, amount: 0 }],
-    ['the cash discount with another method', { discount: 'cash' as const }],
-    ['an amount discounted without a discount', { discount: 'none' as const }],
+    ['a discount without its name', { discountName: undefined }],
+    ['an amount discounted without a discount', { discount: 'none', discountName: undefined }],
     ['an unknown enrollment', { enrollmentId: 'missing' }],
   ])('refuses %s even without the service', async (_label, override) => {
     await enroll();

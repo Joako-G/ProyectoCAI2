@@ -34,7 +34,7 @@ const request = (method: string, path: string, role?: Role, body?: unknown) =>
 
 describe('camp charge API', () => {
   it('needs a session and a camp role on every route', async () => {
-    for (const [method, path] of [['GET', ''], ['POST', ''], ['GET', '/x'], ['GET', '/x/receipt.pdf'], ['POST', '/x/annul']] as const) {
+    for (const [method, path] of [['GET', ''], ['POST', ''], ['GET', '/x'], ['GET', '/x/receipt.pdf'], ['GET', '/x/whatsapp'], ['POST', '/x/annul']] as const) {
       expect((await request(method, path)).status).toBe(401);
       expect((await request(method, path, 'teacher')).status).toBe(403);
     }
@@ -55,11 +55,17 @@ describe('camp charge API', () => {
     expect(pdf.headers.get('content-disposition')).toBe('attachment; filename="comprobante-colonia-0001.pdf"');
     expect(pdf.headers.get('cache-control')).toBe('no-store');
 
+    const delivery = await request('GET', `/${charge.id}/whatsapp`, 'secretary');
+    expect(delivery.status).toBe(200);
+    expect(await delivery.json()).toEqual({ contacts: [{ relation: 'mother', phone: '3825550001', link: expect.stringMatching(/^https:\/\/wa\.me\/5493825550001\?text=/) }] });
+
     expect((await request('POST', `/${charge.id}/annul`, 'secretary', { reason: 'Error' })).status).toBe(403);
     expect((await request('POST', `/${charge.id}/annul`, 'head_secretary', {})).status).toBe(400);
     const annulled = await request('POST', `/${charge.id}/annul`, 'head_secretary', { reason: 'Error' });
     expect(annulled.status).toBe(200);
     expect(await annulled.json()).toMatchObject({ annulment: { reason: 'Error', by: 'user-head_secretary' } });
+    // An annulled receipt is not sent to the family.
+    expect((await request('GET', `/${charge.id}/whatsapp`, 'secretary')).status).toBe(409);
     expect((await request('GET', '/missing', 'secretary')).status).toBe(404);
   });
 });

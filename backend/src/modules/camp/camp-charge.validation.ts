@@ -3,7 +3,7 @@ import { isRealDate } from '../expenses/expense.validation.js';
 import { normalizeDni } from '../members/member.validation.js';
 import { parseRequestId } from '../payments/payment.validation.js';
 import { PAYMENT_METHODS, type PaymentMethod } from '../payments/payment.types.js';
-import { CAMP_DISCOUNTS, type CampChargeQuery, type CampDiscount, type ChargeCampInput } from './camp-charge.types.js';
+import type { CampChargeQuery, ChargeCampInput } from './camp-charge.types.js';
 
 const MAX_ID_LENGTH = 100;
 
@@ -23,9 +23,9 @@ export function parseCampCharge(body: unknown): ChargeCampInput {
   const method = record.method as PaymentMethod;
   if (!PAYMENT_METHODS.includes(method)) errors.method = `Must be one of ${PAYMENT_METHODS.join(', ')}`;
 
-  const discount = record.discount as CampDiscount;
-  if (!CAMP_DISCOUNTS.includes(discount)) errors.discount = `Must be one of ${CAMP_DISCOUNTS.join(', ')}`;
-  else if (discount === 'cash' && method !== 'cash') errors.discount = 'The cash discount needs a cash payment';
+  // Whether the season has this discount, and who may take it, is the service's to check.
+  const discount = text(record.discount);
+  if (discount === '' || discount.length > MAX_ID_LENGTH) errors.discount = 'Required';
 
   let requestId = '';
   try {

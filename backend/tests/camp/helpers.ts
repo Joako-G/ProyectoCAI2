@@ -11,12 +11,12 @@ const db = usePostgres();
 export const SEASON: CampSeason = {
   startDate: '2026-12-21',
   endDate: '2027-02-26',
-  weekPrice: 75_000,
-  fortnightPrice: 130_000,
-  monthPrice: 240_000,
-  memberDiscountAmount: 25_000,
-  agreementDiscountPercent: 15,
-  cashDiscountAmount: 6_000,
+  rates: [
+    { id: 'fortnight', name: 'Quincena', price: 130_000, unit: 'days', days: 15 },
+    { id: 'month', name: 'Mes completo', price: 240_000, unit: 'month' },
+    { id: 'day', name: 'Día suelto', price: 15_000, unit: 'daily' },
+  ],
+  discounts: [{ id: 'siblings', name: 'Hermanos', kind: 'percent', value: 15, condition: 'none' }],
 };
 
 export function createTestContext() {

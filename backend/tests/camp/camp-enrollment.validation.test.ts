@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { campEndDate, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from '../../src/modules/camp/camp-enrollment.validation.js';
+import { campDays, campEndDate, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from '../../src/modules/camp/camp-enrollment.validation.js';
+import { DEFAULT_CAMP_SEASON } from '../../src/modules/camp/camp-season.types.js';
 import { parseMedicalRecord } from '../../src/modules/camp/camp-medical.validation.js';
 import { ValidationError } from '../../src/shared/errors.js';
 import { enrollmentBody, medicalBody, NOW } from './enrollment.helpers.js';
@@ -28,7 +29,17 @@ describe('camp end date', () => {
     ['month', '2027-02-15', '2027-02-28'],
     ['month', '2028-02-15', '2028-02-29'],
   ] as const)('gives a %s from %s the end date %s', (modality, startsOn, endsOn) => {
-    expect(campEndDate(startsOn, modality, '2030-12-31')).toBe(endsOn);
+    const rate = DEFAULT_CAMP_SEASON.rates.find(({ id }) => id === modality)!;
+    expect(campEndDate(startsOn, rate, '2030-12-31')).toBe(endsOn);
+  });
+
+  it.each([
+    ['2027-01-04', '2027-01-04', 1],
+    ['2027-01-04', '2027-01-08', 5],
+    ['2027-01-07', '2027-01-12', 4],
+    ['2027-01-04', '2027-01-18', 11],
+  ])('counts the camp days from %s to %s without the weekends', (startsOn, endsOn, days) => {
+    expect(campDays(startsOn, endsOn)).toBe(days);
   });
 });
 
@@ -42,7 +53,6 @@ describe('camp enrollment validation', () => {
         email: ' familia@club.test ',
         pickupPersons: [{ fullName: ' Abuela Ficticia ', dni: '8.111.222', relationship: 'Abuela', extra: 1 }],
         memberId: 'forged',
-        endsOn: '2030-01-01',
       }),
       TODAY,
     );
@@ -80,7 +90,8 @@ describe('camp enrollment validation', () => {
     ['ownPhone', { ownPhone: 'abc' }],
     ['email', { email: 'not-an-email' }],
     ['turno', { turno: 'night' }],
-    ['modality', { modality: 'year' }],
+    ['modality', { modality: ' ' }],
+    ['endsOn', { endsOn: '18/01/2027' }],
     ['startsOn', { startsOn: '04/01/2027' }],
     ['pickupPersons', { pickupPersons: 'none' }],
   ])('refuses a wrong %s', (field, override) => {
@@ -111,8 +122,8 @@ describe('camp enrollment validation', () => {
     expect(parseEnrollmentQuery({ turno: 'afternoon', modality: 'month', date: '2027-01-05', from: '2027-01-01', to: '2027-01-31', dni: '50.111', other: 'x' }))
       .toEqual({ turno: 'afternoon', modality: 'month', date: '2027-01-05', from: '2027-01-01', to: '2027-01-31', dni: '50111' });
     expect(parseEnrollmentQuery({ turno: '', dni: ' ' })).toEqual({});
-    expect(fieldErrors(() => parseEnrollmentQuery({ turno: 'x', modality: 'y', date: 'z', from: '2027-02-01', to: '2027-01-01', dni: 'abc' })))
-      .toEqual(['date', 'dni', 'modality', 'to', 'turno']);
+    expect(fieldErrors(() => parseEnrollmentQuery({ turno: 'x', date: 'z', from: '2027-02-01', to: '2027-01-01', dni: 'abc' })))
+      .toEqual(['date', 'dni', 'to', 'turno']);
   });
 });
 

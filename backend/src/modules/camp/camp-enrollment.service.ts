@@ -20,18 +20,25 @@ export interface CampEnrollmentServiceDeps {
 export function createCampEnrollmentService({ repository, seasons, members, audit, now = () => new Date() }: CampEnrollmentServiceDeps) {
   const memberIdOf = async (dni: string) => (await members.list()).find((member) => member.dni === dni)?.id;
 
-  /** The end date of a new or changed period, which must start within the season. */
-  async function endDateInSeason({ startsOn, modality }: CampEnrollmentInput): Promise<string> {
+  /** The end date and the price's name of a new or changed period, which must be within the season. */
+  async function periodInSeason({ startsOn, endsOn, modality }: CampEnrollmentInput): Promise<Pick<CampEnrollment, 'endsOn' | 'modalityName'>> {
     const season = await seasons.get();
+    const rate = season.rates.find(({ id }) => id === modality);
+    if (!rate) throw new ValidationError({ modality: 'Must be one of the prices of the season' });
     if (startsOn < season.startDate || startsOn > season.endDate) {
       throw new ValidationError({ startsOn: `Must be within the camp season, ${season.startDate} to ${season.endDate}` });
     }
-    return campEndDate(startsOn, modality, season.endDate);
+    if (rate.unit !== 'daily') return { endsOn: campEndDate(startsOn, rate, season.endDate), modalityName: rate.name };
+    if (endsOn === undefined || endsOn < startsOn || endsOn > season.endDate) {
+      throw new ValidationError({ endsOn: `Must be from the start date to the end of the season, ${season.endDate}` });
+    }
+    assertWeekday('endsOn', endsOn);
+    return { endsOn, modalityName: rate.name };
   }
 
-  function assertWeekday(startsOn: string): void {
-    const error = weekdayError(startsOn);
-    if (error) throw new ValidationError({ startsOn: error });
+  function assertWeekday(field: 'startsOn' | 'endsOn', date: string): void {
+    const error = weekdayError(date);
+    if (error) throw new ValidationError({ [field]: error });
   }
 
   // Both ends are inclusive. No child attends twice on a day, whatever the turno.
@@ -68,13 +75,13 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
     async create(raw: unknown, actorId: string): Promise<CampEnrollment> {
       const instant = now();
       const { consent, ...input } = parseNewEnrollment(raw, toIsoDate(instant));
-      const endsOn = await endDateInSeason(input);
-      assertWeekday(input.startsOn);
+      const period = await periodInSeason(input);
+      assertWeekday('startsOn', input.startsOn);
       const memberId = await memberIdOf(input.dni);
       const enrollment: CampEnrollment = {
         id: randomUUID(),
         ...input,
-        endsOn,
+        ...period,
         ...(memberId !== undefined && { memberId }),
         consent: { ...consent, recordedBy: actorId, recordedAt: instant.toISOString() },
         createdBy: actorId,
@@ -99,9 +106,10 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
         const current = await tx.lockById(id);
         if (!current) throw new NotFoundError('Camp enrollment not found');
         // A season changed afterwards must not block the correction of a phone, nor move the dates already agreed.
-        const periodChanged = input.modality !== current.modality || input.startsOn !== current.startsOn;
-        const endsOn = periodChanged ? await endDateInSeason(input) : current.endsOn;
-        if (input.startsOn !== current.startsOn) assertWeekday(input.startsOn);
+        const periodChanged =
+          input.modality !== current.modality || input.startsOn !== current.startsOn || (input.endsOn ?? current.endsOn) !== current.endsOn;
+        const period = periodChanged ? await periodInSeason(input) : { endsOn: current.endsOn, modalityName: current.modalityName };
+        if (input.startsOn !== current.startsOn) assertWeekday('startsOn', input.startsOn);
         // Nor must the minimum age block the correction of a child enrolled before that rule existed.
         const tooYoung = input.birthDate === current.birthDate ? undefined : minimumAgeError(input.birthDate, today);
         if (tooYoung) throw new ValidationError({ birthDate: tooYoung });
@@ -109,7 +117,7 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
         const next: CampEnrollment = {
           id,
           ...input,
-          endsOn,
+          ...period,
           ...(memberId !== undefined && { memberId }),
           consent: current.consent,
           ...(current.medicalPurgedAt !== undefined && { medicalPurgedAt: current.medicalPurgedAt }),
@@ -124,7 +132,7 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
         await tx.update(next);
         return { before: current, after: next };
       });
-      await audit.record({ actorId, action: 'update', entityType: 'camp_enrollment', entityId: id, changedFields: changedFields({ ...before }, { ...after }) });
+      await audit.record({ actorId, action: 'update', entityType: 'camp_enrollment', entityId: id, changedFields: changedFields({ ...before }, { ...after }, ['modalityName']) });
       return after;
     },
   };
