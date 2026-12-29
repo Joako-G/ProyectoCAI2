@@ -7,12 +7,25 @@ import type { CampModality } from '../types/enrollment';
 
 const MODALITY_DAYS: Record<CampModality, number> = { fortnight: 15, month: 30 };
 
-/** The last day of the period, inclusive; empty while there is no start date. */
-export function campEndDate(startsOn: string, modality: CampModality): string {
-  const date = new Date(`${startsOn}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return '';
-  date.setUTCDate(date.getUTCDate() + MODALITY_DAYS[modality] - 1);
-  return date.toISOString().slice(0, 10);
+export interface CampPeriod {
+  /** The last day, inclusive. */
+  endsOn: string;
+  days: number;
+  /** The days of the whole modality; more than `days` when the season ends first. */
+  fullDays: number;
+}
+
+/** The period from a start date, cut at the season end; undefined without a start date or when it is after the season. */
+export function campPeriod(startsOn: string, modality: CampModality, seasonEnd?: string): CampPeriod | undefined {
+  const start = new Date(`${startsOn}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || (seasonEnd && startsOn > seasonEnd)) return undefined;
+  const fullDays = MODALITY_DAYS[modality];
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + fullDays - 1);
+  const fullEnd = end.toISOString().slice(0, 10);
+  if (!seasonEnd || fullEnd <= seasonEnd) return { endsOn: fullEnd, days: fullDays, fullDays };
+  const days = (new Date(`${seasonEnd}T00:00:00Z`).getTime() - start.getTime()) / 86_400_000 + 1;
+  return { endsOn: seasonEnd, days, fullDays };
 }
 
 export function campChargeAmount(season: CampSeason, modality: CampModality, discount: CampDiscount) {

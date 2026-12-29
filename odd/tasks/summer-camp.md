@@ -24,6 +24,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 9. Pick-up: only the parents. Any other person must be written on the enrollment with name, DNI and relationship.
 10. The medical record is deleted as soon as the camp season ends.
 11. Minimum age: 5 completed years on the day of the enrollment, no maximum (user's decision, 2026-12-29).
+12. No period goes past the season end: it is cut there and keeps the full price of the modality (user's decision, 2026-12-29).
 
 ## Proposed defaults (accepted by the user with the plan, 2026-12-22)
 - D1 — Only the medical record is deleted at season end; the enrollment and its payment stay (payments are append-only and feed the cash count and reports, RNF-08).
@@ -138,3 +139,8 @@ Feature complete on `manu`; push and PR are the user's decision.
   - Detail: data in groups with the charge beside it. The forms use the same desk style as the member enrollment.
   - RED observed: 3 list tests, 2 view tests and the missing `camp-list` module. GREEN observed: camp and App navigation 13 files / 98 tests, and typecheck.
   - Browser check at 1440, 1024, 768, 375 and 320px without sideways scroll. The full frontend suite was not rerun.
+
+- 2026-12-29: the end date is cut at the season end (route: inline, parent). Replaces the T2 rule that let a late enrollment end after the season.
+  - Server: the end date of a new or changed period is the earlier of the modality's last day and the season end. When neither the modality nor the start date changes, the stored end date stays, even if the season changed afterwards.
+  - A changed modality now also needs a start date within the current season; before, only a changed start date did.
+  - Form: shows the cut end date and warns how many days are left and that the price is the full one. The charge is unchanged.

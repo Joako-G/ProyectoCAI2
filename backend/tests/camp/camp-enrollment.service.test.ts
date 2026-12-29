@@ -35,6 +35,29 @@ describe('camp enrollment service', () => {
     await expect(service.create(enrollmentBody({ startsOn }), ACTOR)).resolves.toMatchObject({ startsOn });
   });
 
+  it.each([
+    ['month', '2027-01-30', '2027-02-28'],
+    ['month', '2027-02-15', '2027-02-28'],
+    ['fortnight', '2027-02-14', '2027-02-28'],
+    ['fortnight', '2027-02-15', '2027-02-28'],
+    ['month', '2027-02-28', '2027-02-28'],
+  ])('ends a %s from %s with the season at the latest', async (modality, startsOn, endsOn) => {
+    const { service } = await createEnrollmentContext();
+    await expect(service.create(enrollmentBody({ modality, startsOn }), ACTOR)).resolves.toMatchObject({ endsOn });
+  });
+
+  it('cuts a changed period at the season end, and keeps the stored end when only other data changes', async () => {
+    const { service, pool } = await createEnrollmentContext();
+    const created = await service.create(enrollmentBody(), ACTOR);
+    const late = { modality: 'month', startsOn: '2027-02-10' };
+    await expect(service.update(created.id, enrollmentBody(late), ACTOR)).resolves.toMatchObject({ endsOn: '2027-02-28' });
+
+    // Agreed with another season end: correcting a phone must not move it.
+    await pool.query("UPDATE camp_enrollments SET ends_on = '2027-02-20' WHERE id = $1", [created.id]);
+    const updated = await service.update(created.id, enrollmentBody({ ...late, motherPhone: '3825550009' }), ACTOR);
+    expect(updated).toMatchObject({ motherPhone: '3825550009', endsOn: '2027-02-20' });
+  });
+
   // The first one covers 2027-01-04 to 2027-01-18, both included.
   it.each([
     ['the same period', '2027-01-04', 'afternoon'],

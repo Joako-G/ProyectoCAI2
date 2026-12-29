@@ -24,7 +24,7 @@ describe('camp end date', () => {
     ['fortnight', '2026-12-28', '2027-01-11'],
     ['month', '2027-02-15', '2027-03-16'],
   ] as const)('gives a %s from %s the end date %s', (modality, startsOn, endsOn) => {
-    expect(campEndDate(startsOn, modality)).toBe(endsOn);
+    expect(campEndDate(startsOn, modality, '2030-12-31')).toBe(endsOn);
   });
 });
 

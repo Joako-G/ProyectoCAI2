@@ -28,11 +28,12 @@ const DATE_MESSAGE = 'Must be a date as YYYY-MM-DD';
 // "Mes completo" covers 30 days and "quincena" 15, counting the start day as the first one.
 const MODALITY_DAYS: Record<CampModality, number> = { fortnight: 15, month: 30 };
 
-/** The last day of the period, inclusive. Takes a date already checked. */
-export function campEndDate(startsOn: string, modality: CampModality): string {
+/** The last day of the period, inclusive, and never after the season. Takes a date already checked to be within it. */
+export function campEndDate(startsOn: string, modality: CampModality, seasonEnd: string): string {
   const date = new Date(`${startsOn}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + MODALITY_DAYS[modality] - 1);
-  return date.toISOString().slice(0, 10);
+  const endsOn = date.toISOString().slice(0, 10);
+  return endsOn < seasonEnd ? endsOn : seasonEnd;
 }
 
 type Errors = Record<string, string>;

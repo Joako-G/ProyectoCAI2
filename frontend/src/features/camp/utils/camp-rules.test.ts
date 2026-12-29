@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { buildCampSeason } from '../test/fixtures';
-import { campChargeAmount, campEndDate } from './camp-rules';
+import { campChargeAmount, campPeriod } from './camp-rules';
 
-describe('campEndDate', () => {
+describe('campPeriod', () => {
+  const seasonEnd = '2027-02-28';
+
   it('counts the start day as the first one', () => {
-    expect(campEndDate('2026-12-14', 'fortnight')).toBe('2026-12-28');
-    expect(campEndDate('2026-12-14', 'month')).toBe('2027-01-12');
+    expect(campPeriod('2026-12-14', 'fortnight', seasonEnd)).toEqual({ endsOn: '2026-12-28', days: 15, fullDays: 15 });
+    expect(campPeriod('2026-12-14', 'month', seasonEnd)).toEqual({ endsOn: '2027-01-12', days: 30, fullDays: 30 });
   });
 
-  it('is empty without a start date', () => {
-    expect(campEndDate('', 'month')).toBe('');
+  it('ends with the season at the latest', () => {
+    expect(campPeriod('2027-01-30', 'month', seasonEnd)).toEqual({ endsOn: '2027-02-28', days: 30, fullDays: 30 });
+    expect(campPeriod('2027-02-15', 'month', seasonEnd)).toEqual({ endsOn: '2027-02-28', days: 14, fullDays: 30 });
+  });
+
+  it('is empty without a start date or after the season', () => {
+    expect(campPeriod('', 'month', seasonEnd)).toBeUndefined();
+    expect(campPeriod('2027-03-01', 'month', seasonEnd)).toBeUndefined();
   });
 });
 

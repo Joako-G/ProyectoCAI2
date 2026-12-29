@@ -51,6 +51,7 @@ export function EnrollmentFormScreen({ enrollment, periodLocked, medicalNext, se
         initialValues={enrollment ? toEnrollmentFormValues(enrollment) : emptyEnrollmentForm(today)}
         isNew={!enrollment}
         storedStartsOn={enrollment?.startsOn}
+        storedEndsOn={enrollment?.endsOn}
         storedBirthDate={enrollment?.birthDate}
         periodLocked={periodLocked}
         season={season}

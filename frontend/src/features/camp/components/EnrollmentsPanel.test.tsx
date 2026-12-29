@@ -112,6 +112,23 @@ describe('EnrollmentsPanel list', () => {
 });
 
 describe('EnrollmentsPanel new enrollment', () => {
+  it('ends the period with the season and warns that it has fewer days at the full price', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+
+    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-30');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('28/02/2027');
+    expect(screen.queryByText(/La colonia termina/)).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Fecha de inicio'));
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-15');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('28/02/2027');
+    expect(screen.getByText('La colonia termina el 28/02/2027: son 14 días en lugar de 30, al precio completo de la modalidad.')).toBeInTheDocument();
+  });
+
   it('sends the paper form and opens the new detail', async () => {
     const created = buildEnrollment({ id: 'enr-3', firstName: 'Lia', lastName: 'Ruiz' });
     const fetchMock = stubApi({

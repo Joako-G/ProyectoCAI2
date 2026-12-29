@@ -6,7 +6,7 @@ import { useFocusFirstError } from '../hooks/useFocusFirstError';
 import type { CampSeason } from '../types/camp';
 import type { CampEnrollmentInput, NewCampEnrollmentInput, PickupPerson } from '../types/enrollment';
 import { MODALITY_LABEL, TURNO_LABEL } from '../utils/camp-labels';
-import { campEndDate } from '../utils/camp-rules';
+import { campPeriod } from '../utils/camp-rules';
 import {
   MAX_ADDRESS_LENGTH,
   MAX_PICKUP_PERSONS,
@@ -22,6 +22,8 @@ interface EnrollmentFormProps {
   initialValues: EnrollmentFormValues;
   isNew: boolean;
   storedStartsOn?: string;
+  /** Kept while the modality and the start date stay as they were saved. */
+  storedEndsOn?: string;
   storedBirthDate?: string;
   periodLocked: boolean;
   season?: CampSeason;
@@ -68,7 +70,7 @@ function errorKeyOf(name: keyof EnrollmentFormValues): string {
 
 /** The paper form "Colonia de Vacaciones". Validates each field when it is left and all of them on submit, and reports the body through `onSubmit`. */
 export function EnrollmentForm(props: EnrollmentFormProps) {
-  const { initialValues, isNew, storedStartsOn, storedBirthDate, periodLocked, season, today, saving, serverErrors, serverMessage, submitLabel, onSubmit, onCancel } = props;
+  const { initialValues, isNew, storedStartsOn, storedEndsOn, storedBirthDate, periodLocked, season, today, saving, serverErrors, serverMessage, submitLabel, onSubmit, onCancel } = props;
   const [values, setValues] = useState(initialValues);
   // Error keys on show: the fields the user already left, plus the wrong ones of a refused save.
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -77,7 +79,9 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
   const endDateId = useId();
   const validation = validateEnrollmentForm(values, { today, season, isNew, storedStartsOn, storedBirthDate });
   const errors: EnrollmentFormErrors = { ...refused, ...Object.fromEntries(Object.entries(validation.errors).filter(([key]) => checked.has(key))) };
-  const endsOn = values.modality ? campEndDate(values.startsOn, values.modality) : '';
+  const periodKept = storedEndsOn !== undefined && values.startsOn === initialValues.startsOn && values.modality === initialValues.modality;
+  const period = values.modality && !periodKept ? campPeriod(values.startsOn, values.modality, season?.endDate) : undefined;
+  const endsOn = periodKept ? storedEndsOn : period?.endsOn;
 
   useEffect(() => {
     if (!serverErrors) return;
@@ -151,6 +155,11 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
             <output id={endDateId}>{endsOn ? formatIsoDate(endsOn) : '—'}</output>
           </div>
         </div>
+        {period && period.days < period.fullDays ? (
+          <p className="member-form__hint" role="status">
+            {`La colonia termina el ${formatIsoDate(period.endsOn)}: ${period.days === 1 ? 'es 1 día' : `son ${period.days} días`} en lugar de ${period.fullDays}, al precio completo de la modalidad.`}
+          </p>
+        ) : null}
         {periodLocked ? <p className="member-form__hint">Ya está cobrada: para cambiar modalidad o fechas anulá el cobro.</p> : null}
       </fieldset>
 
