@@ -23,6 +23,7 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 8. Medical record (paper form): blood group and factor; allergic (yes/no, to what); asthmatic; epileptic; heart condition (which); joint or bone condition (which); eating disorder (which); health recommendations; medication (which); signed by the parent or guardian (signature and printed name).
 9. Pick-up: only the parents. Any other person must be written on the enrollment with name, DNI and relationship.
 10. The medical record is deleted as soon as the camp season ends.
+11. Minimum age: 5 completed years on the day of the enrollment, no maximum (user's decision, 2026-12-29).
 
 ## Proposed defaults (accepted by the user with the plan, 2026-12-22)
 - D1 — Only the medical record is deleted at season end; the enrollment and its payment stay (payments are append-only and feed the cash count and reports, RNF-08).
@@ -114,6 +115,13 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 
 - 2026-12-23: browser check of T6 (parent): the dev backend restart applied migration 212 only; "Temporada" shows "Fichas médicas" with the warning and "Confirmar borrado"; confirming reported "Se borró 1 ficha médica." (the local test record); the enrollment detail shows "La ficha médica se borró al terminar la temporada (23/12/2026)." with no load button; the audit lists "Borrado de fichas médicas de colonia (temporada desde el 14/12/2026): 1 ficha" with no name, DNI or health data. Parent spot check: backend `tests/camp` 12 files / 108 tests.
   - Seen: after an early manual purge the detail still says "al terminar la temporada" (already listed as an open point).
+
+- 2026-12-29: enrollment form validation (route: inline, parent). Reported as "an enrollment is not saved": a wrong field above the visible part of the form made "Guardar inscripción" look dead. A complete form did save.
+  - A refused save now focuses the first wrong field; each field is checked when it is left; optional fields say "(opcional)" and a line on top explains the rest.
+  - Rule 11 in the backend and the form. On an edit the age is checked only when the birth date changes. Names (child, authorized persons, guardian) need letters and no digits.
+  - RED observed: 3 focus tests, then 4 backend and 5 frontend tests. GREEN observed: backend camp suites 13 files / 122 tests, frontend `src/features/camp` 11 files / 68 tests, both typechecks.
+  - Browser check on a throwaway database: 4 years refused, exactly 5 accepted, errors on leaving a field, focus on the first error, saved enrollment opens its detail.
+  - Not done: the medical record form still has no focus on its first error.
 
 ## Next step
 Feature complete on `manu`; push and PR are the user's decision.

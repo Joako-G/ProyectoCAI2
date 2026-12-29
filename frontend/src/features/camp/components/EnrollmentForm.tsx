@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { formatIsoDate } from '../../members/utils/member-format';
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH } from '../../members/utils/member-validation';
@@ -9,6 +9,7 @@ import { campEndDate } from '../utils/camp-rules';
 import {
   MAX_ADDRESS_LENGTH,
   MAX_PICKUP_PERSONS,
+  latestBirthDate,
   validateEnrollmentForm,
   type EnrollmentFormErrors,
   type EnrollmentFormValues,
@@ -20,6 +21,7 @@ interface EnrollmentFormProps {
   initialValues: EnrollmentFormValues;
   isNew: boolean;
   storedStartsOn?: string;
+  storedBirthDate?: string;
   periodLocked: boolean;
   season?: CampSeason;
   today: string;
@@ -39,14 +41,15 @@ interface SelectFieldProps {
   error?: string;
   disabled?: boolean;
   onChange: (value: string) => void;
+  onBlur: (event: FocusEvent) => void;
 }
 
-function SelectField({ label, value, options, error, disabled, onChange }: SelectFieldProps) {
+function SelectField({ label, value, options, error, disabled, onChange, onBlur }: SelectFieldProps) {
   const id = useId();
   return (
     <div className="form-field">
       <label htmlFor={id} className="form-field__label">{label}</label>
-      <select id={id} value={value} disabled={disabled} aria-invalid={error ? true : undefined} onChange={(event) => onChange(event.target.value)}>
+      <select id={id} required value={value} onBlur={onBlur} disabled={disabled} aria-invalid={error ? true : undefined} onChange={(event) => onChange(event.target.value)}>
         <option value="">Elija una opción</option>
         {Object.entries(options).map(([option, text]) => <option key={option} value={option}>{text}</option>)}
       </select>
@@ -55,56 +58,97 @@ function SelectField({ label, value, options, error, disabled, onChange }: Selec
   );
 }
 
-/** The paper form "Colonia de Vacaciones". Validates on submit and reports the body through `onSubmit`. */
+/** The backend names the consent fields by their path; every other error has the name of its field. */
+function errorKeyOf(name: keyof EnrollmentFormValues): string {
+  if (name === 'guardianName') return 'consent.guardianName';
+  return name === 'consentGivenOn' ? 'consent.givenOn' : name;
+}
+
+/** The paper form "Colonia de Vacaciones". Validates each field when it is left and all of them on submit, and reports the body through `onSubmit`. */
 export function EnrollmentForm(props: EnrollmentFormProps) {
-  const { initialValues, isNew, storedStartsOn, periodLocked, season, today, saving, serverErrors, serverMessage, onSubmit, onCancel } = props;
+  const { initialValues, isNew, storedStartsOn, storedBirthDate, periodLocked, season, today, saving, serverErrors, serverMessage, onSubmit, onCancel } = props;
   const [values, setValues] = useState(initialValues);
-  const [clientErrors, setClientErrors] = useState<EnrollmentFormErrors>({});
+  // Error keys on show: the fields the user already left, plus the wrong ones of a refused save.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+  const [refused, setRefused] = useState<EnrollmentFormErrors>({});
+  const [focusRequest, setFocusRequest] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const endDateId = useId();
-  const errors = { ...serverErrors, ...clientErrors };
+  const validation = validateEnrollmentForm(values, { today, season, isNew, storedStartsOn, storedBirthDate });
+  const errors: EnrollmentFormErrors = { ...refused, ...Object.fromEntries(Object.entries(validation.errors).filter(([key]) => checked.has(key))) };
   const endsOn = values.modality ? campEndDate(values.startsOn, values.modality) : '';
 
-  const change = (name: keyof EnrollmentFormValues, value: string | PickupPerson[]) => setValues((current) => ({ ...current, [name]: value }));
+  useEffect(() => {
+    if (!serverErrors) return;
+    setRefused(serverErrors);
+    if (Object.keys(serverErrors).length > 0) setFocusRequest((current) => current + 1);
+  }, [serverErrors]);
 
-  const field = (name: TextName, label: string, input: { type?: string; maxLength?: number; clean?: (value: string) => string; max?: string; min?: string; disabled?: boolean } = {}) => {
+  // The form is longer than the screen, so a refused save goes to the first wrong field instead of looking like nothing happened.
+  useEffect(() => {
+    if (focusRequest > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
+
+  const check = (keys: readonly string[]) => setChecked((current) => new Set([...current, ...keys]));
+
+  function change(name: keyof EnrollmentFormValues, value: string | PickupPerson[]) {
+    setValues((current) => ({ ...current, [name]: value }));
+    // What the server refused no longer describes a field that changed.
+    setRefused(({ [errorKeyOf(name)]: _changed, ...rest }) => rest);
+  }
+
+  function leave(key: string, event: FocusEvent) {
+    // An error that appears between pressing and releasing a button would move it away and lose the click.
+    if (event.relatedTarget instanceof HTMLButtonElement) return;
+    // The two parents' phones are one requirement, checked after the second one.
+    check(key === 'motherPhone' ? [key, 'phones'] : [key]);
+  }
+
+  const field = (name: TextName, label: string, input: { type?: string; maxLength?: number; clean?: (value: string) => string; max?: string; min?: string; disabled?: boolean; required?: boolean } = {}) => {
     const { clean = (value: string) => value, ...attributes } = input;
-    const errorKey = name === 'guardianName' ? 'consent.guardianName' : name === 'consentGivenOn' ? 'consent.givenOn' : name;
-    return <CampField label={label} value={values[name]} error={errors[errorKey]} {...attributes} onChange={(value) => change(name, clean(value))} />;
+    const errorKey = errorKeyOf(name);
+    // "One of the parents' phones" is shown on the first of the two fields.
+    const error = errors[errorKey] ?? (name === 'fatherPhone' ? errors.phones : undefined);
+    return <CampField label={label} value={values[name]} error={error} required {...attributes} onBlur={(event) => leave(errorKey, event)} onChange={(value) => change(name, clean(value))} />;
   };
 
-  const phone = { type: 'tel', clean: phoneChars };
+  const phone = { type: 'tel', clean: phoneChars, required: false };
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    const result = validateEnrollmentForm(values, { today, season, isNew, storedStartsOn });
-    setClientErrors(result.errors);
-    if (result.input) onSubmit(result.input);
+    setRefused({});
+    if (validation.input) {
+      onSubmit(validation.input);
+      return;
+    }
+    check(Object.keys(validation.errors));
+    setFocusRequest((current) => current + 1);
   }
 
   return (
-    <form className="member-form" noValidate onSubmit={handleSubmit}>
+    <form ref={formRef} className="member-form" noValidate onSubmit={handleSubmit}>
+      <p className="member-form__hint">Todos los datos son obligatorios, salvo los que dicen (opcional). Complete el teléfono del papá o el de la mamá: alcanza con uno.</p>
       <fieldset className="member-form__section" disabled={saving}>
         <legend className="member-form__legend">Datos personales</legend>
         <div className="member-form__grid">
           {field('firstName', 'Nombre', { maxLength: MAX_NAME_LENGTH })}
           {field('lastName', 'Apellido', { maxLength: MAX_NAME_LENGTH })}
           {field('dni', 'DNI', { maxLength: DNI_INPUT_MAX_LENGTH, clean: dniChars })}
-          {field('birthDate', 'Fecha de nacimiento', { type: 'date', max: today })}
+          {field('birthDate', 'Fecha de nacimiento', { type: 'date', max: latestBirthDate(today) })}
           {field('address', 'Domicilio', { maxLength: MAX_ADDRESS_LENGTH })}
-          {field('ownPhone', 'Teléfono propio', phone)}
+          {field('ownPhone', 'Teléfono propio (opcional)', phone)}
           {field('fatherPhone', 'Teléfono del papá', phone)}
           {field('motherPhone', 'Teléfono de la mamá', phone)}
-          {field('email', 'Mail', { type: 'email', maxLength: MAX_EMAIL_LENGTH })}
+          {field('email', 'Mail (opcional)', { type: 'email', required: false, maxLength: MAX_EMAIL_LENGTH })}
         </div>
-        {errors.phones ? <p className="form-field__error">{errors.phones}</p> : null}
       </fieldset>
 
       <fieldset className="member-form__section" disabled={saving}>
         <legend className="member-form__legend">Colonia</legend>
         <div className="member-form__grid">
-          <SelectField label="Turno" value={values.turno} options={TURNO_LABEL} error={errors.turno} onChange={(value) => change('turno', value)} />
-          <SelectField label="Modalidad" value={values.modality} options={MODALITY_LABEL} error={errors.modality} disabled={periodLocked} onChange={(value) => change('modality', value)} />
+          <SelectField label="Turno" value={values.turno} options={TURNO_LABEL} error={errors.turno} onChange={(value) => change('turno', value)} onBlur={(event) => leave('turno', event)} />
+          <SelectField label="Modalidad" value={values.modality} options={MODALITY_LABEL} error={errors.modality} disabled={periodLocked} onChange={(value) => change('modality', value)} onBlur={(event) => leave('modality', event)} />
           {field('startsOn', 'Fecha de inicio', { type: 'date', min: season?.startDate, max: season?.endDate, disabled: periodLocked })}
           <div className="form-field">
             <label htmlFor={endDateId} className="form-field__label">Fecha de fin</label>
@@ -120,10 +164,13 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
         max={MAX_PICKUP_PERSONS}
         disabled={saving}
         onChange={(persons) => {
-          // The errors are keyed by row, so they are dropped when the rows change.
-          setClientErrors({});
+          // The errors are keyed by row, so they are dropped when a row is removed.
+          const isRowKey = (key: string) => key.startsWith('pickupPersons');
+          setRefused((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !isRowKey(key))));
+          if (persons.length < values.pickupPersons.length) setChecked((current) => new Set([...current].filter((key) => !isRowKey(key))));
           change('pickupPersons', persons);
         }}
+        onLeave={leave}
       />
 
       {isNew ? (

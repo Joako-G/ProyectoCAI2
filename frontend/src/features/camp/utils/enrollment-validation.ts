@@ -1,5 +1,5 @@
 import { isValidEmail, normalizePhone } from '../../../utils/contact-format';
-import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH } from '../../members/utils/member-validation';
+import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, ageFromBirthDate } from '../../members/utils/member-validation';
 import type { CampSeason } from '../types/camp';
 import type { CampEnrollment, CampEnrollmentInput, CampModality, CampTurno, NewCampEnrollmentInput, PickupPerson } from '../types/enrollment';
 
@@ -7,6 +7,8 @@ import type { CampEnrollment, CampEnrollmentInput, CampModality, CampTurno, NewC
 
 export const MAX_ADDRESS_LENGTH = 200;
 export const MAX_PICKUP_PERSONS = 20;
+/** Completed years on the day of the enrollment; there is no maximum. */
+export const MIN_CAMP_AGE = 5;
 
 type TextField = 'firstName' | 'lastName' | 'dni' | 'birthDate' | 'address' | 'ownPhone' | 'fatherPhone' | 'motherPhone' | 'email' | 'startsOn';
 
@@ -25,6 +27,8 @@ export type EnrollmentFormErrors = Record<string, string>;
 const DNI_MESSAGE = 'Ingrese un DNI de 7 u 8 dígitos.';
 const PHONE_MESSAGE = 'Ingrese 10 dígitos: código de área y número, sin 0 ni 15.';
 const PARENT_PHONE_MESSAGE = 'Ingrese el teléfono del papá o de la mamá.';
+const UNDER_MIN_AGE_MESSAGE = `Debe tener ${MIN_CAMP_AGE} años cumplidos.`;
+const NAME_MESSAGE = 'Use solo letras, sin números.';
 const FUTURE_MESSAGE = 'La fecha no puede ser futura.';
 
 const FIELD_MESSAGE: Record<string, string> = {
@@ -63,6 +67,13 @@ export function translateEnrollmentFieldErrors(fieldErrors: Record<string, strin
   );
 }
 
+/** The birth date of a child who reaches the minimum age today. */
+export function latestBirthDate(today: string): string {
+  const date = `${Number(today.slice(0, 4)) - MIN_CAMP_AGE}${today.slice(4)}`;
+  // The minimum age is odd, so a 29 February never lands on another leap year.
+  return date.replace('-02-29', '-02-28');
+}
+
 export function emptyEnrollmentForm(today: string): EnrollmentFormValues {
   return {
     firstName: '', lastName: '', dni: '', birthDate: '', address: '', ownPhone: '', fatherPhone: '', motherPhone: '', email: '',
@@ -90,13 +101,15 @@ interface ValidationContext {
   isNew: boolean;
   /** The start date already stored: unchanged, it is not checked against the season again. */
   storedStartsOn?: string;
+  /** The birth date already stored: unchanged, the minimum age is not checked again. */
+  storedBirthDate?: string;
 }
 
 export function validateEnrollmentForm(
   values: EnrollmentFormValues,
   context: ValidationContext,
 ): { errors: EnrollmentFormErrors; input?: CampEnrollmentInput | NewCampEnrollmentInput } {
-  const { today, season, isNew, storedStartsOn } = context;
+  const { today, season, isNew, storedStartsOn, storedBirthDate } = context;
   const errors: EnrollmentFormErrors = {};
 
   function required(key: string, value: string, max: number, message: string): string {
@@ -106,12 +119,19 @@ export function validateEnrollmentForm(
     return text;
   }
 
-  const firstName = required('firstName', values.firstName, MAX_NAME_LENGTH, FIELD_MESSAGE.firstName!);
-  const lastName = required('lastName', values.lastName, MAX_NAME_LENGTH, FIELD_MESSAGE.lastName!);
+  function requiredName(key: string, value: string, max: number, message: string): string {
+    const text = required(key, value, max, message);
+    if (!errors[key] && (!/\p{L}/u.test(text) || /\d/.test(text))) errors[key] = NAME_MESSAGE;
+    return text;
+  }
+
+  const firstName = requiredName('firstName', values.firstName, MAX_NAME_LENGTH, FIELD_MESSAGE.firstName!);
+  const lastName = requiredName('lastName', values.lastName, MAX_NAME_LENGTH, FIELD_MESSAGE.lastName!);
   const address = required('address', values.address, MAX_ADDRESS_LENGTH, FIELD_MESSAGE.address!);
   if (!/^\d{7,8}$/.test(values.dni)) errors.dni = DNI_MESSAGE;
   if (!values.birthDate) errors.birthDate = FIELD_MESSAGE.birthDate!;
   else if (values.birthDate > today) errors.birthDate = FUTURE_MESSAGE;
+  else if (values.birthDate !== storedBirthDate && (ageFromBirthDate(values.birthDate, today) ?? 0) < MIN_CAMP_AGE) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
 
   const phones: Pick<CampEnrollmentInput, 'ownPhone' | 'fatherPhone' | 'motherPhone'> = {};
   for (const field of ['ownPhone', 'fatherPhone', 'motherPhone'] as const) {
@@ -134,7 +154,7 @@ export function validateEnrollmentForm(
 
   const pickupPersons = values.pickupPersons.map((person, index) => {
     const key = (name: string) => `pickupPersons.${index}.${name}`;
-    const fullName = required(key('fullName'), person.fullName, MAX_NAME_LENGTH * 2, PICKUP_MESSAGE.fullName!);
+    const fullName = requiredName(key('fullName'), person.fullName, MAX_NAME_LENGTH * 2, PICKUP_MESSAGE.fullName!);
     const relationship = required(key('relationship'), person.relationship, MAX_NAME_LENGTH, PICKUP_MESSAGE.relationship!);
     if (!/^\d{7,8}$/.test(person.dni)) errors[key('dni')] = DNI_MESSAGE;
     return { fullName, dni: person.dni, relationship };
@@ -142,7 +162,7 @@ export function validateEnrollmentForm(
 
   let consent: NewCampEnrollmentInput['consent'] | undefined;
   if (isNew) {
-    const guardianName = required('consent.guardianName', values.guardianName, MAX_NAME_LENGTH * 2, FIELD_MESSAGE['consent.guardianName']!);
+    const guardianName = requiredName('consent.guardianName', values.guardianName, MAX_NAME_LENGTH * 2, FIELD_MESSAGE['consent.guardianName']!);
     if (!values.consentGivenOn) errors['consent.givenOn'] = FIELD_MESSAGE['consent.givenOn']!;
     else if (values.consentGivenOn > today) errors['consent.givenOn'] = FUTURE_MESSAGE;
     consent = { guardianName, givenOn: values.consentGivenOn };

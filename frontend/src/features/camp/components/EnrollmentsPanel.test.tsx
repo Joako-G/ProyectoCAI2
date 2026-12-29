@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../members/test/fixtures';
@@ -139,6 +139,51 @@ describe('EnrollmentsPanel new enrollment', () => {
     expect(callsTo(fetchMock, CREATE)).toHaveLength(0);
   });
 
+  it('checks each field when the user leaves it, and clears the error as it is corrected', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    const dni = screen.getByLabelText('DNI');
+
+    await user.type(dni, '123');
+    expect(dni).not.toHaveAttribute('aria-invalid');
+    await user.tab();
+    expect(dni).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Ingrese un DNI de 7 u 8 dígitos.')).toBeInTheDocument();
+    // Fields not visited yet stay quiet.
+    expect(screen.getByLabelText('Domicilio')).not.toHaveAttribute('aria-invalid');
+
+    await user.type(dni, '45678');
+    expect(dni).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('says which fields are optional', async () => {
+    stubApi();
+    render(<EnrollmentsPanel {...all} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    ['Nombre', 'Apellido', 'DNI', 'Fecha de nacimiento', 'Domicilio', 'Turno', 'Modalidad', 'Fecha de inicio'].forEach((label) => expect(screen.getByLabelText(label)).toBeRequired());
+    ['Teléfono propio (opcional)', 'Mail (opcional)'].forEach((label) => expect(screen.getByLabelText(label)).not.toBeRequired());
+    expect(screen.getByText(/Complete el teléfono del papá o el de la mamá/)).toBeInTheDocument();
+  });
+
+  // The form is longer than the screen: without the focus, saving with a wrong field above looks like nothing happened.
+  it.each([
+    ['DNI', 'DNI'],
+    ['Teléfono de la mamá', 'Teléfono del papá'],
+  ])('takes the user to the field to correct when "%s" is missing', async (missing, focused) => {
+    const fetchMock = stubApi();
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+    await fillForm(user);
+    await user.clear(screen.getByLabelText(missing));
+    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+
+    expect(screen.getByLabelText(focused)).toHaveFocus();
+    expect(callsTo(fetchMock, CREATE)).toHaveLength(0);
+  });
+
   it.each([
     [{ error: 'conflict', message: 'This DNI is already enrolled in an overlapping period' }, 409, 'Este DNI ya está inscripto en un período que se superpone.'],
     [{ error: 'validation_error', message: 'Validation failed', fieldErrors: { dni: 'DNI must have 7 or 8 digits' } }, 400, 'Revise los datos ingresados.'],
@@ -151,6 +196,9 @@ describe('EnrollmentsPanel new enrollment', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    if (status === 400) expect(screen.getByLabelText('DNI')).toHaveAttribute('aria-invalid', 'true');
+    if (status === 400) {
+      expect(screen.getByLabelText('DNI')).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() => expect(screen.getByLabelText('DNI')).toHaveFocus());
+    }
   });
 });

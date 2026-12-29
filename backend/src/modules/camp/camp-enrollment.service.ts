@@ -5,7 +5,7 @@ import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { CampEnrollmentRepository, CampEnrollmentTransaction } from './camp-enrollment.repository.js';
 import type { CampEnrollment, CampEnrollmentInput, CampEnrollmentQuery } from './camp-enrollment.types.js';
-import { campEndDate, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from './camp-enrollment.validation.js';
+import { campEndDate, minimumAgeError, parseEnrollment, parseEnrollmentQuery, parseNewEnrollment } from './camp-enrollment.validation.js';
 import type { CampSeason } from './camp-season.types.js';
 
 /** What the module reads from the season and the members; their services satisfy these ports. */
@@ -84,7 +84,8 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
 
     /** Replaces the data and the pick-up list. The consent stays; the member link follows a corrected DNI. */
     async update(id: string, raw: unknown, actorId: string): Promise<CampEnrollment> {
-      const input = parseEnrollment(raw, toIsoDate(now()));
+      const today = toIsoDate(now());
+      const input = parseEnrollment(raw, today);
       const linked = await memberIdOf(input.dni);
       const { before, after } = await repository.inTransaction(async (tx) => {
         await tx.lockDni(input.dni);
@@ -92,6 +93,9 @@ export function createCampEnrollmentService({ repository, seasons, members, audi
         if (!current) throw new NotFoundError('Camp enrollment not found');
         // A season changed afterwards must not block the correction of a phone.
         if (input.startsOn !== current.startsOn) await assertStartInSeason(input.startsOn);
+        // Nor must the minimum age block the correction of a child enrolled before that rule existed.
+        const tooYoung = input.birthDate === current.birthDate ? undefined : minimumAgeError(input.birthDate, today);
+        if (tooYoung) throw new ValidationError({ birthDate: tooYoung });
         const memberId = input.dni === current.dni ? current.memberId : linked;
         const next: CampEnrollment = {
           id,

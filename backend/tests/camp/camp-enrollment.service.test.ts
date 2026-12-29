@@ -84,6 +84,17 @@ describe('camp enrollment service', () => {
     expect(await service.getById(second.id)).toEqual(second);
   });
 
+  it('checks the minimum age on an update only when the birth date changes', async () => {
+    const { service, pool } = await createEnrollmentContext();
+    const created = await service.create(enrollmentBody(), ACTOR);
+    await expect(service.update(created.id, enrollmentBody({ birthDate: '2022-06-01' }), ACTOR)).rejects.toMatchObject({ fieldErrors: { birthDate: expect.any(String) } });
+
+    // Enrolled before the rule existed: a phone can still be corrected.
+    await pool.query("UPDATE camp_enrollments SET birth_date = '2022-06-01' WHERE id = $1", [created.id]);
+    const updated = await service.update(created.id, enrollmentBody({ birthDate: '2022-06-01', motherPhone: '3825550009' }), ACTOR);
+    expect(updated.motherPhone).toBe('3825550009');
+  });
+
   it('filters by turno, modality, day, period and DNI, ordered by name', async () => {
     const { service } = await createEnrollmentContext();
     const zoe = await service.create(enrollmentBody({ firstName: 'Zoe', lastName: 'Zeta', dni: '50000001' }), ACTOR);

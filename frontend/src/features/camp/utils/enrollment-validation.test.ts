@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCampSeason, buildEnrollment } from '../test/fixtures';
-import { emptyEnrollmentForm, toEnrollmentFormValues, validateEnrollmentForm, type EnrollmentFormValues } from './enrollment-validation';
+import { emptyEnrollmentForm, latestBirthDate, toEnrollmentFormValues, validateEnrollmentForm, type EnrollmentFormValues } from './enrollment-validation';
 
 const context = { today: '2026-12-23', season: buildCampSeason(), isNew: true };
 
@@ -44,6 +44,27 @@ describe('validateEnrollmentForm', () => {
       context,
     );
     expect(Object.keys(errors).sort()).toEqual(['birthDate', 'consent.givenOn', 'email', 'ownPhone', 'startsOn']);
+  });
+
+  it('takes children from their 5th birthday on, counted today, with no maximum age', () => {
+    const birthDateError = (birthDate: string) => validateEnrollmentForm({ ...filled, birthDate }, context).errors.birthDate;
+    expect(birthDateError('2021-12-23')).toBeUndefined();
+    expect(birthDateError('2005-01-01')).toBeUndefined();
+    expect(birthDateError('2021-12-24')).toBe('Debe tener 5 años cumplidos.');
+    expect(latestBirthDate('2026-12-23')).toBe('2021-12-23');
+    expect(latestBirthDate('2028-02-29')).toBe('2023-02-28');
+  });
+
+  it('keeps a stored birth date under the minimum age on an edit', () => {
+    const stored = buildEnrollment({ birthDate: '2022-06-01' });
+    const editing = { ...context, isNew: false, storedStartsOn: stored.startsOn, storedBirthDate: stored.birthDate };
+    expect(validateEnrollmentForm(toEnrollmentFormValues(stored), editing).errors).toEqual({});
+    expect(Object.keys(validateEnrollmentForm({ ...toEnrollmentFormValues(stored), birthDate: '2022-07-01' }, editing).errors)).toEqual(['birthDate']);
+  });
+
+  it('refuses names with numbers or without letters', () => {
+    const { errors } = validateEnrollmentForm({ ...filled, firstName: 'Mora 2', lastName: '---', guardianName: "María D'Angelo-Núñez" }, context);
+    expect(Object.keys(errors).sort()).toEqual(['firstName', 'lastName']);
   });
 
   it('checks each authorized person', () => {

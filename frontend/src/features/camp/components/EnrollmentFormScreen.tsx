@@ -47,6 +47,7 @@ export function EnrollmentFormScreen({ enrollment, periodLocked, season, today, 
         initialValues={enrollment ? toEnrollmentFormValues(enrollment) : emptyEnrollmentForm(today)}
         isNew={!enrollment}
         storedStartsOn={enrollment?.startsOn}
+        storedBirthDate={enrollment?.birthDate}
         periodLocked={periodLocked}
         season={season}
         today={today}

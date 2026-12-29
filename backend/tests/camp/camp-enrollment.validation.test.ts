@@ -65,6 +65,8 @@ describe('camp enrollment validation', () => {
   });
 
   it.each([
+    ['firstName', { firstName: 'Mora 2' }],
+    ['lastName', { lastName: '---' }],
     ['dni', { dni: '123456' }],
     ['birthDate', { birthDate: '2018-02-30' }],
     ['birthDate', { birthDate: '2027-01-01' }],
@@ -92,6 +94,13 @@ describe('camp enrollment validation', () => {
     expect(fieldErrors(() => parseNewEnrollment(enrollmentBody({ consent: { guardianName: 'A', givenOn: '2026-12-24' } }), TODAY))).toEqual(['consent.givenOn']);
     // Both sets of errors come together.
     expect(fieldErrors(() => parseNewEnrollment(enrollmentBody({ dni: '', consent: undefined }), TODAY))).toEqual(['consent.givenOn', 'consent.guardianName', 'dni']);
+  });
+
+  // TODAY is 2026-12-23: the age counts on the day of the enrollment, not on the day the camp starts.
+  it('takes children from their 5th birthday on, with no maximum age', () => {
+    expect(parseNewEnrollment(enrollmentBody({ birthDate: '2021-12-23' }), TODAY).birthDate).toBe('2021-12-23');
+    expect(parseNewEnrollment(enrollmentBody({ birthDate: '2005-01-01' }), TODAY).birthDate).toBe('2005-01-01');
+    expect(fieldErrors(() => parseNewEnrollment(enrollmentBody({ birthDate: '2021-12-24', dni: '' }), TODAY))).toEqual(['birthDate', 'dni']);
   });
 
   it('normalizes the list filters and refuses unusable ones', () => {

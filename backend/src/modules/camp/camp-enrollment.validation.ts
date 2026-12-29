@@ -1,6 +1,7 @@
 import { isValidEmailFormat } from '../../shared/email.js';
 import { ValidationError } from '../../shared/errors.js';
 import { isRealDate } from '../expenses/expense.validation.js';
+import { ageOn } from '../members/member.age-category.js';
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, normalizeDni, normalizePhone } from '../members/member.validation.js';
 import {
   CAMP_MODALITIES,
@@ -16,6 +17,9 @@ import {
 export const MAX_ADDRESS_LENGTH = 200;
 /** A technical bound of the list, not a club rule. */
 export const MAX_PICKUP_PERSONS = 20;
+
+/** The club takes children from their 5th birthday on, with no maximum age (user's decision, 2026-12-29). */
+export const MIN_CAMP_AGE = 5;
 
 const DNI_MESSAGE = 'DNI must have 7 or 8 digits';
 const PHONE_MESSAGE = 'Phone must have exactly 10 digits (area code + number, without 0, 15 or +54)';
@@ -45,6 +49,13 @@ function requiredText(value: unknown, field: string, max: number, errors: Errors
   return result;
 }
 
+/** A person's name: at least one letter and no digits. */
+function requiredName(value: unknown, field: string, max: number, errors: Errors): string {
+  const result = requiredText(value, field, max, errors);
+  if (!errors[field] && (!/\p{L}/u.test(result) || /\d/.test(result))) errors[field] = 'Must have letters and no numbers';
+  return result;
+}
+
 function pickupPersonsOf(value: unknown, errors: Errors): PickupPerson[] {
   if (!Array.isArray(value) || value.length > MAX_PICKUP_PERSONS) {
     errors.pickupPersons = `Must be a list of at most ${MAX_PICKUP_PERSONS} persons`;
@@ -53,7 +64,7 @@ function pickupPersonsOf(value: unknown, errors: Errors): PickupPerson[] {
   return value.map((entry, index) => {
     const person = asObject(entry);
     const field = (name: string) => `pickupPersons.${index}.${name}`;
-    const fullName = requiredText(person.fullName, field('fullName'), MAX_NAME_LENGTH * 2, errors);
+    const fullName = requiredName(person.fullName, field('fullName'), MAX_NAME_LENGTH * 2, errors);
     const dni = normalizeDni(text(person.dni));
     if (!dni) errors[field('dni')] = DNI_MESSAGE;
     const relationship = requiredText(person.relationship, field('relationship'), MAX_NAME_LENGTH, errors);
@@ -63,8 +74,8 @@ function pickupPersonsOf(value: unknown, errors: Errors): PickupPerson[] {
 
 function enrollmentOf(body: unknown, today: string, errors: Errors): CampEnrollmentInput {
   const record = asObject(body);
-  const firstName = requiredText(record.firstName, 'firstName', MAX_NAME_LENGTH, errors);
-  const lastName = requiredText(record.lastName, 'lastName', MAX_NAME_LENGTH, errors);
+  const firstName = requiredName(record.firstName, 'firstName', MAX_NAME_LENGTH, errors);
+  const lastName = requiredName(record.lastName, 'lastName', MAX_NAME_LENGTH, errors);
   const dni = normalizeDni(text(record.dni));
   if (!dni) errors.dni = DNI_MESSAGE;
 
@@ -102,7 +113,7 @@ function enrollmentOf(body: unknown, today: string, errors: Errors): CampEnrollm
 
 function consentOf(body: unknown, today: string, errors: Errors): NewCampEnrollmentInput['consent'] {
   const consent = asObject(asObject(body).consent);
-  const guardianName = requiredText(consent.guardianName, 'consent.guardianName', MAX_NAME_LENGTH * 2, errors);
+  const guardianName = requiredName(consent.guardianName, 'consent.guardianName', MAX_NAME_LENGTH * 2, errors);
   const givenOn = text(consent.givenOn);
   if (!isRealDate(givenOn)) errors['consent.givenOn'] = DATE_MESSAGE;
   else if (givenOn > today) errors['consent.givenOn'] = 'Cannot be in the future';
@@ -121,9 +132,19 @@ export function parseEnrollment(body: unknown, today: string): CampEnrollmentInp
   return checked((errors) => enrollmentOf(body, today, errors));
 }
 
-/** A new enrollment also needs the consent of the signed form. */
+/** The error of a valid birth date under the minimum age on `today`, the day the child is enrolled. */
+export function minimumAgeError(birthDate: string, today: string): string | undefined {
+  return ageOn(birthDate, today) < MIN_CAMP_AGE ? `The child must be at least ${MIN_CAMP_AGE} years old` : undefined;
+}
+
+/** A new enrollment also needs the minimum age and the consent of the signed form. */
 export function parseNewEnrollment(body: unknown, today: string): NewCampEnrollmentInput {
-  return checked((errors) => ({ ...enrollmentOf(body, today, errors), consent: consentOf(body, today, errors) }));
+  return checked((errors) => {
+    const input = enrollmentOf(body, today, errors);
+    const tooYoung = errors.birthDate ? undefined : minimumAgeError(input.birthDate, today);
+    if (tooYoung) errors.birthDate = tooYoung;
+    return { ...input, consent: consentOf(body, today, errors) };
+  });
 }
 
 /** A blank filter is no filter; an unusable one is an error, never ignored. */
