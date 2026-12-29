@@ -487,3 +487,110 @@ describe('EnrollmentScreen: collecting and creating', () => {
     expect(second.payment.requestId).toBe(first.payment.requestId);
   });
 });
+
+describe('EnrollmentScreen: enrolling by class', () => {
+  const PREVIEW = 'POST /api/payments/enrollment-preview';
+  type Classes = Array<{ disciplineId: string; quantity: number }>;
+
+  /** Prices like the server on a day the option is offered: the month, or the classes when the body names them. */
+  const offered: Handler = (init) => {
+    const { classes } = JSON.parse(String(init?.body)) as { classes?: Classes };
+    if (!classes) return jsonResponse({ ...CHARGE, classPrice: 10000 });
+    const lines = classes.map(({ disciplineId, quantity }) => ({ kind: 'classPass', period: '2026-10', disciplineId, quantity, amount: quantity * 10000 }));
+    return jsonResponse({
+      lines: [{ kind: 'enrollment', period: '2026-10', amount: 20000 }, ...lines],
+      total: 20000 + lines.reduce((sum, line) => sum + line.amount, 0),
+      classPrice: 10000,
+    });
+  };
+  const option = () => screen.getByRole('checkbox', { name: 'Cobrar por clase' });
+  const total = (amount: RegExp) => screen.findByRole('row', { name: amount });
+
+  it('is not shown on the days the club does not offer it', async () => {
+    stubApi();
+    const { user } = setup();
+    await reachPayment(user);
+    expect(screen.queryByRole('checkbox', { name: 'Cobrar por clase' })).not.toBeInTheDocument();
+  });
+
+  it('starts every discipline at one class, never goes below, and charges only the enrollment and the classes', async () => {
+    const fetchMock = stubApi({ [PREVIEW]: offered });
+    const { user } = setup();
+    await reachDisciplines(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Vóley' }));
+    await next(user);
+    await screen.findByRole('table', { name: 'Detalle del cobro' });
+
+    expect(option()).not.toBeChecked();
+    await user.click(option());
+    await total(/Total.*40\.000/);
+    const basket = within(screen.getByRole('group', { name: 'Clases de Básquet' }));
+    const volley = within(screen.getByRole('group', { name: 'Clases de Vóley' }));
+    expect(basket.getByRole('status')).toHaveTextContent('1');
+    expect(volley.getByRole('status')).toHaveTextContent('1');
+    expect(basket.getByRole('button', { name: 'Quitar una clase de Básquet' })).toBeDisabled();
+
+    await user.click(basket.getByRole('button', { name: 'Agregar una clase de Básquet' }));
+    await total(/Total.*50\.000/);
+    expect(screen.getByRole('row', { name: /2 clases de Básquet 10\/2026/ })).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Cuota/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+    await screen.findByRole('heading', { name: 'Socio dado de alta' });
+    const { payment } = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
+    expect(payment.concepts).toEqual([
+      { kind: 'enrollment' },
+      { kind: 'classPass', period: '2026-10', disciplineId: 'disc-1', quantity: 2 },
+      { kind: 'classPass', period: '2026-10', disciplineId: 'disc-2', quantity: 1 },
+    ]);
+  });
+
+  it('goes back to the month when unticked, and to one class when ticked again', async () => {
+    stubApi({ [PREVIEW]: offered });
+    const { user } = setup();
+    await reachPayment(user);
+    await user.click(option());
+    await user.click(await screen.findByRole('button', { name: 'Agregar una clase de Básquet' }));
+    await total(/Total.*40\.000/);
+    await user.click(option());
+    await total(/Total.*60\.000/);
+    await user.click(option());
+    await total(/Total.*30\.000/);
+  });
+
+  it('does not let the member be created until the total on screen is the one of the current choice', async () => {
+    let release: (() => void) | undefined;
+    stubApi({
+      [PREVIEW]: async (init) => {
+        if (String(init?.body).includes('classes')) await new Promise<void>((resolve) => { release = resolve; });
+        return offered(init);
+      },
+    });
+    const { user } = setup();
+    await reachPayment(user);
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    expect(screen.getByRole('button', { name: 'Crear socio' })).toBeEnabled();
+    await user.click(option());
+    expect(screen.getByRole('button', { name: 'Crear socio' })).toBeDisabled();
+    release!();
+    await total(/Total.*30\.000/);
+    expect(screen.getByRole('button', { name: 'Crear socio' })).toBeEnabled();
+  });
+
+  it('explains it when the offer ended meanwhile, and lets the secretary go back to the month', async () => {
+    stubApi({
+      [PREVIEW]: (init) =>
+        String(init?.body).includes('classes') ? jsonResponse({ error: 'conflict', message: 'Enrolling by class is not offered today' }, 409) : offered(init),
+    });
+    const { user } = setup();
+    await reachPayment(user);
+    await user.click(option());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hoy ya no se puede inscribir por clase. Desmarcá la opción para cobrar el mes.');
+    expect(screen.getByRole('button', { name: 'Crear socio' })).toBeDisabled();
+    await user.click(option());
+    await total(/Total.*60\.000/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

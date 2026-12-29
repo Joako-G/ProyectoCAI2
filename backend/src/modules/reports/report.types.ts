@@ -30,6 +30,9 @@ export interface IncomeEntry {
   period: Period;
   disciplineId?: string;
   amount: Money;
+  /** Classes of a new member who enrolled by class: how many, and the part of `amount` that is the discipline's. */
+  quantity?: number;
+  disciplineAmount?: Money;
   annulled: boolean;
 }
 
@@ -85,10 +88,11 @@ export interface DisciplineSettlement {
   period: Period;
   discipline: { id: string; name: string };
   /**
-   * Up-to-date members who paid this discipline's fee for the month. Name, member number and month only:
-   * the club decided the list never shows the DNI.
+   * Up-to-date members who paid this discipline's fee for the month, or enrolled by class in it. Name, member number
+   * and month only: the club decided the list never shows the DNI. `classes` is how many classes were paid, present
+   * only for a member who enrolled by class, so the teacher can tell them from one who paid the month.
    */
-  students: Array<{ memberNumber: string; fullName: string; period: Period }>;
+  students: Array<{ memberNumber: string; fullName: string; period: Period; classes?: number }>;
   /** Every fee collected for the discipline and month, including from members who are not listed. */
   feeTotal: Money;
   /** Late-payment surcharges linked to the discipline, kept out of `feeTotal`. */
@@ -98,6 +102,11 @@ export interface DisciplineSettlement {
    * One line per discipline, so classes of different lead teachers in the same month are added together.
    */
   trialClasses: { count: number; total: Money };
+  /**
+   * Classes paid by members who enrolled by class, kept out of `feeTotal`. `total` is what they paid and
+   * `disciplineTotal` the discipline's part of it, as it was split on the day of each charge; the rest is the club's.
+   */
+  classPasses: { count: number; total: Money; disciplineTotal: Money };
 }
 
 export interface DisciplineIncomeQuery {
@@ -113,8 +122,8 @@ export interface DisciplineIncome {
   to: Period;
   /** Every month of the range, oldest first; each discipline's `byMonth` lines up with it. */
   months: Period[];
-  /** Valid activity fees and their surcharges; the disciplines' totals add up to it. */
+  /** Valid activity fees, their surcharges and the discipline's part of the classes; the disciplines' totals add up to it. */
   total: Money;
   /** Biggest first; a discipline that took nothing in the range is not listed. */
-  disciplines: Array<{ id: string; name: string; total: Money; fees: Money; surcharges: Money; byMonth: Money[] }>;
+  disciplines: Array<{ id: string; name: string; total: Money; fees: Money; surcharges: Money; classes: Money; byMonth: Money[] }>;
 }

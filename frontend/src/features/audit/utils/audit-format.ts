@@ -61,6 +61,7 @@ const entityTypeLabels: Record<AuditEntityType, string> = {
   tariff: 'Tarifas',
   surcharge_tiers: 'Recargos por pago tardío',
   proration_rule: 'Prorrateo',
+  class_pass_rule: 'Inscripción por clase',
   deregistration_threshold: 'Baja por falta de pago',
   payment: 'Pagos',
   cash_count: 'Arqueos',

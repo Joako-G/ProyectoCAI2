@@ -1,5 +1,5 @@
 import { ApiError, request, sendJson } from '../../members/services/members-api';
-import type { PricingConfig, ProrationRule, SurchargeTier, Tariff } from '../types/pricing';
+import type { ClassPassRule, PricingConfig, ProrationRule, SurchargeTier, Tariff } from '../types/pricing';
 
 // The HTTP plumbing and error contract are shared with the members client.
 export { ApiError };
@@ -32,6 +32,10 @@ export function replaceSurchargeTiers(tiers: SurchargeTier[]): Promise<Surcharge
 export async function replaceDeregistrationThreshold(months: number): Promise<number> {
   const stored = await request<{ months: number }>(`${BASE}/deregistration-threshold`, sendJson('PUT', { months }));
   return stored.months;
+}
+
+export function replaceClassPassRule(rule: ClassPassRule): Promise<ClassPassRule> {
+  return request<ClassPassRule>(`${BASE}/class-pass-rule`, sendJson('PUT', rule));
 }
 
 export function replaceProrationRule(rule: ProrationRule): Promise<ProrationRule> {

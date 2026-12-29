@@ -56,6 +56,9 @@ function rangeFor({ granularity, date }: RevenueQuery): { from: ClubDate; to: Cl
 
 const sum = (entries: readonly IncomeEntry[]) => entries.reduce((total, entry) => total + entry.amount, 0);
 
+// What the entries leave to the discipline. Only a class is split with the club; everything else counts whole.
+const disciplineSum = (entries: readonly IncomeEntry[]) => entries.reduce((total, entry) => total + (entry.disciplineAmount ?? entry.amount), 0);
+
 type MemberRow = { id: string; memberNumber: string; firstName: string; lastName: string };
 
 function revenueReport(entries: readonly IncomeEntry[], query: RevenueQuery, members: ReadonlyMap<string, MemberRow>): RevenueReport {
@@ -152,7 +155,7 @@ export function createReportService({ income, standing, members, disciplines }: 
         (entry) =>
           !entry.annulled &&
           entry.disciplineId !== undefined &&
-          (entry.concept === 'activityFee' || entry.concept === 'activitySurcharge') &&
+          (entry.concept === 'activityFee' || entry.concept === 'activitySurcharge' || entry.concept === 'classPass') &&
           entry.date.slice(0, 7) >= query.from &&
           entry.date.slice(0, 7) <= query.to,
       );
@@ -165,17 +168,18 @@ export function createReportService({ income, standing, members, disciplines }: 
           id,
           // A discipline deleted since the payment keeps its money in the figures; its name is not guessed.
           name: names.get(id) ?? 'Disciplina eliminada',
-          total: sum(own),
+          total: disciplineSum(own),
           fees: sum(own.filter((entry) => entry.concept === 'activityFee')),
           surcharges: sum(own.filter((entry) => entry.concept === 'activitySurcharge')),
-          byMonth: months.map((month) => sum(own.filter((entry) => entry.date.slice(0, 7) === month))),
+          classes: disciplineSum(own.filter((entry) => entry.concept === 'classPass')),
+          byMonth: months.map((month) => disciplineSum(own.filter((entry) => entry.date.slice(0, 7) === month))),
         };
       });
       rows.sort((a, b) => b.total - a.total || byName(a.name, b.name));
-      return { from: query.from, to: query.to, months, total: sum(entries), disciplines: rows };
+      return { from: query.from, to: query.to, months, total: disciplineSum(entries), disciplines: rows };
     },
 
-    // RF-19: lists the up-to-date members who paid this discipline's fee. The amount is every fee collected,
+    // RF-19: lists the up-to-date members who paid this discipline's fee, or its classes on enrolling. The amount is every fee collected,
     // listed payer or not. Fees count by the month they are for, not the day they were paid.
     async disciplineSettlement({ period, disciplineId }: DisciplineSettlementQuery): Promise<DisciplineSettlement> {
       if (typeof period !== 'string' || !PERIOD.test(period)) {
@@ -189,14 +193,19 @@ export function createReportService({ income, standing, members, disciplines }: 
         (entry) => !entry.annulled && entry.period === period && entry.disciplineId === disciplineId,
       );
       const fees = entries.filter((entry) => entry.concept === 'activityFee');
+      const classes = entries.filter((entry) => entry.concept === 'classPass');
+      const classesOf = (memberId: string) => classes.filter((entry) => entry.memberId === memberId).reduce((count, entry) => count + (entry.quantity ?? 0), 0);
       const trials = entries.filter((entry) => entry.concept === 'trialClass');
       const memberById = new Map((await members.list()).map((member) => [member.id, member]));
       const upToDate = await standing.upToDate(period);
-      const students = [...new Set(fees.flatMap((entry) => (entry.memberId === undefined ? [] : [entry.memberId])))]
+      const students = [...new Set([...fees, ...classes].flatMap((entry) => (entry.memberId === undefined ? [] : [entry.memberId])))]
         .filter((memberId) => upToDate.has(memberId))
         .flatMap((memberId) => {
           const member = memberById.get(memberId);
-          return member ? [{ memberNumber: member.memberNumber, fullName: `${member.firstName} ${member.lastName}`, period }] : [];
+          const paidClasses = classesOf(memberId);
+          return member
+            ? [{ memberNumber: member.memberNumber, fullName: `${member.firstName} ${member.lastName}`, period, ...(paidClasses > 0 ? { classes: paidClasses } : {}) }]
+            : [];
         })
         .sort((a, b) => byName(a.fullName, b.fullName));
 
@@ -207,6 +216,11 @@ export function createReportService({ income, standing, members, disciplines }: 
         feeTotal: sum(fees),
         surchargeTotal: sum(entries.filter((entry) => entry.concept === 'activitySurcharge')),
         trialClasses: { count: trials.length, total: sum(trials) },
+        classPasses: {
+          count: classes.reduce((count, entry) => count + (entry.quantity ?? 0), 0),
+          total: sum(classes),
+          disciplineTotal: disciplineSum(classes),
+        },
       };
     },
   };

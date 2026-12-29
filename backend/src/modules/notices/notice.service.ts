@@ -253,6 +253,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
           tariffs: config.tariffs,
           surchargeTiers: config.surchargeTiers,
           prorationRule: config.prorationRule,
+          classPassRule: config.classPassRule,
           paymentDate,
           concepts: owed.flatMap((entry) => entry.concepts),
         }).total;
@@ -305,6 +306,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
           tariffs: config.tariffs,
           surchargeTiers: config.surchargeTiers,
           prorationRule: config.prorationRule,
+          classPassRule: config.classPassRule,
           paymentDate: asOf,
           concepts: owed.flatMap((entry) => entry.concepts),
         });

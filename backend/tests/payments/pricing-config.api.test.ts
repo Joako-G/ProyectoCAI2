@@ -45,6 +45,7 @@ const writes: Array<[string, string, unknown]> = [
   ['DELETE', '/api/pricing/tariffs/2027-03', undefined],
   ['PUT', '/api/pricing/surcharge-tiers', [{ fromDay: 1, amount: 0 }]],
   ['PUT', '/api/pricing/proration-rule', { afterDay: 15, feePercent: 50 }],
+  ['PUT', '/api/pricing/class-pass-rule', { lastDays: 5, disciplinePercent: 50 }],
   ['PUT', '/api/pricing/deregistration-threshold', { months: 2 }],
 ];
 
@@ -81,7 +82,7 @@ describe('pricing API: authorization', () => {
 describe('pricing API: behavior', () => {
   it('returns the configuration', async () => {
     const config = await (await send('GET', '/api/pricing', 'secretary')).json();
-    expect(Object.keys(config).sort()).toEqual(['deregistrationThreshold', 'prorationRule', 'surchargeTiers', 'tariffs']);
+    expect(Object.keys(config).sort()).toEqual(['classPassRule', 'deregistrationThreshold', 'prorationRule', 'surchargeTiers', 'tariffs']);
     expect(config.deregistrationThreshold).toBe(2);
   });
 

@@ -10,7 +10,11 @@ function isWellShapedLine(line: Record<string, unknown>): boolean {
   if (!CHARGE_LINE_KINDS.includes(line.kind as never)) return false;
   if (typeof line.period !== 'string' || !PERIOD_PATTERN.test(line.period)) return false;
   if (!Number.isSafeInteger(line.amount) || (line.amount as number) < 0) return false;
-  const needsDiscipline = line.kind === 'activityFee' || line.kind === 'activitySurcharge';
+  if (line.kind === 'classPass') {
+    if (!Number.isSafeInteger(line.quantity) || (line.quantity as number) < 1) return false;
+    if (!Number.isSafeInteger(line.disciplineAmount) || (line.disciplineAmount as number) < 0 || (line.disciplineAmount as number) > (line.amount as number)) return false;
+  }
+  const needsDiscipline = line.kind === 'activityFee' || line.kind === 'activitySurcharge' || line.kind === 'classPass';
   return !needsDiscipline || (typeof line.disciplineId === 'string' && line.disciplineId !== '');
 }
 

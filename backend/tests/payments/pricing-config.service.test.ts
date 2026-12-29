@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
 import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
 import {
+  DEFAULT_CLASS_PASS_RULE,
   DEFAULT_PRORATION_RULE,
   DEFAULT_SURCHARGE_TIERS,
   DEFAULT_TARIFF,
@@ -25,6 +26,7 @@ const DEFAULT_CONFIG = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  classPassRule: DEFAULT_CLASS_PASS_RULE,
   deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 
@@ -282,5 +284,40 @@ describe('pricing configuration: concurrent writes', () => {
     expect(stored.tariffs).toHaveLength(periods.length + 1);
     expect(stored.surchargeTiers).toHaveLength(2);
     expect(stored.prorationRule).toEqual({ afterDay: 12, feePercent: 40 });
+  });
+});
+
+describe('pricing configuration: enrolling by class', () => {
+  it('replaces the rule and leaves everything else untouched', async () => {
+    const { service } = await setup();
+    const before = await service.get();
+    expect(before.classPassRule).toEqual(DEFAULT_CLASS_PASS_RULE);
+    expect(await service.replaceClassPassRule({ lastDays: 4, disciplinePercent: 60 }, 'u1')).toEqual({ lastDays: 4, disciplinePercent: 60 });
+    expect(await service.get()).toEqual({ ...before, classPassRule: { lastDays: 4, disciplinePercent: 60 } });
+  });
+
+  it.each([
+    { lastDays: 0, disciplinePercent: 50 },
+    { lastDays: 32, disciplinePercent: 50 },
+    { lastDays: 5, disciplinePercent: 101 },
+    { lastDays: 5, disciplinePercent: -1 },
+    { lastDays: 2.5, disciplinePercent: 50 },
+  ])('rejects %o', async (rule) => {
+    const { service } = await setup();
+    await expect(service.replaceClassPassRule(rule, 'u1')).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('keeps the class price of a tariff, and lets a tariff have none', async () => {
+    const { service } = await setup();
+    await service.addTariff(tariffFrom('2026-11', { classPrice: 10_000 }), 'u1');
+    await service.addTariff(tariffFrom('2026-12'), 'u1');
+    const { tariffs } = await service.get();
+    expect(tariffs.find(({ effectiveFrom }) => effectiveFrom === '2026-11')).toHaveProperty('classPrice', 10_000);
+    expect(tariffs.find(({ effectiveFrom }) => effectiveFrom === '2026-12')).not.toHaveProperty('classPrice');
+  });
+
+  it.each([0, -1, 10.5])('rejects a class price of %s', async (classPrice) => {
+    const { service } = await setup();
+    await expect(service.addTariff(tariffFrom('2026-11', { classPrice }), 'u1')).rejects.toBeInstanceOf(ValidationError);
   });
 });

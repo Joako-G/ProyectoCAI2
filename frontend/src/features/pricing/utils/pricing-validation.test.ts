@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { currentMonth, validateDeregistrationThreshold, validateProration, validateTariffForm, validateTiers } from './pricing-validation';
+import { currentMonth, validateClassPass, validateDeregistrationThreshold, validateProration, validateTariffForm, validateTiers } from './pricing-validation';
 
-const amounts = { enrollment: '20000', socialFee: '15000', activityFee: '18000', carnetReplacement: '13000' };
+const amounts = { enrollment: '20000', socialFee: '15000', activityFee: '18000', carnetReplacement: '13000', classPrice: '' };
 const WHOLE_NUMBERS = 'Complete cada tramo con números enteros, sin decimales.';
 const ASCENDING = 'Los días deben ir en orden estrictamente creciente.';
 
@@ -79,5 +79,22 @@ describe('validateTariffForm', () => {
 
   it('asks for a month when none is chosen', () => {
     expect(validateTariffForm({ effectiveFrom: '', ...amounts }, '2026-10').errors.effectiveFrom).toBe('Elija el mes desde el cual rige la tarifa.');
+  });
+});
+
+describe('enrolling by class', () => {
+  it('accepts whole days and a percentage, and points at each wrong value', () => {
+    expect(validateClassPass({ lastDays: '5', disciplinePercent: '50' })).toEqual({ errors: {}, rule: { lastDays: 5, disciplinePercent: 50 } });
+    expect(validateClassPass({ lastDays: '0', disciplinePercent: '101' })).toEqual({
+      errors: { lastDays: 'Ingrese una cantidad entera de días entre 1 y 31.', disciplinePercent: 'Ingrese un porcentaje entero entre 0 y 100.' },
+    });
+    expect(validateClassPass({ lastDays: '', disciplinePercent: '' }).rule).toBeUndefined();
+  });
+
+  it('leaves the class price out of a tariff when empty, keeps it when set, and refuses a free class', () => {
+    const values = { ...amounts, effectiveFrom: '2026-12' };
+    expect(validateTariffForm(values, '2026-12').tariff).not.toHaveProperty('classPrice');
+    expect(validateTariffForm({ ...values, classPrice: '10000' }, '2026-12').tariff).toHaveProperty('classPrice', 10000);
+    expect(validateTariffForm({ ...values, classPrice: '0' }, '2026-12').errors.classPrice).toBe('Ingrese un monto mayor a cero, o deje el campo vacío.');
   });
 });

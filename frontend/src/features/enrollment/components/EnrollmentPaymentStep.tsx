@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { previewEnrollment } from '../../payments/services/payments-api';
-import type { Charge, PaymentMethod } from '../../payments/types/payment';
+import type { Charge, ClassSelection, EnrollmentPreview, PaymentMethod } from '../../payments/types/payment';
+import { ClassPassOption } from './ClassPassOption';
 import { describePaymentError, lineLabel, PAYMENT_METHODS } from '../../payments/utils/payment-format';
 
 interface EnrollmentPaymentStepProps {
@@ -16,6 +17,12 @@ interface EnrollmentPaymentStepProps {
   onConfirm: (method: PaymentMethod, charge: Charge) => void;
 }
 
+/** What is being priced: the month of the chosen disciplines, or `classes` of each instead. */
+interface Selection {
+  disciplineIds: string[];
+  classes?: ClassSelection[];
+}
+
 /** Last step: what the secretary must collect, the payment method and the button that creates the member. */
 export function EnrollmentPaymentStep({
   disciplineIds,
@@ -27,22 +34,41 @@ export function EnrollmentPaymentStep({
   onCancel,
   onConfirm,
 }: EnrollmentPaymentStepProps) {
-  const [charge, setCharge] = useState<Charge>();
-  const [previewError, setPreviewError] = useState<string>();
+  // Undefined while the month is charged. By class, every chosen discipline starts at one class and never goes below.
+  const [quantities, setQuantities] = useState<Record<string, number>>();
+  const selection = useMemo<Selection>(
+    () => ({
+      disciplineIds,
+      ...(quantities ? { classes: disciplineIds.map((disciplineId) => ({ disciplineId, quantity: quantities[disciplineId] ?? 1 })) } : {}),
+    }),
+    [disciplineIds, quantities],
+  );
+  const [preview, setPreview] = useState<EnrollmentPreview>();
+  // The answer names the selection it belongs to: until the current one is priced nothing can be collected, so the
+  // secretary never confirms a total that is not the one on screen.
+  const [answered, setAnswered] = useState<{ selection: Selection; error?: string }>();
   const [method, setMethod] = useState<PaymentMethod | ''>('');
 
   useEffect(() => {
     const controller = new AbortController();
-    previewEnrollment(disciplineIds, controller.signal).then(
+    previewEnrollment(selection.disciplineIds, controller.signal, selection.classes).then(
       (result) => {
-        if (!controller.signal.aborted) setCharge(result);
+        if (controller.signal.aborted) return;
+        setPreview(result);
+        setAnswered({ selection });
       },
       (caught: unknown) => {
-        if (!controller.signal.aborted) setPreviewError(describePaymentError(caught));
+        if (!controller.signal.aborted) setAnswered({ selection, error: describePaymentError(caught) });
       },
     );
     return () => controller.abort();
-  }, [disciplineIds]);
+  }, [selection]);
+
+  const current = answered?.selection === selection ? answered : undefined;
+  const previewError = current?.error;
+  // The last total stays on screen while a new one is computed, marked as busy, so the page does not jump.
+  const charge = previewError ? undefined : preview;
+  const ready = current !== undefined && !previewError;
 
   return (
     <div className="member-form member-form--desk">
@@ -56,9 +82,21 @@ export function EnrollmentPaymentStep({
       {previewError ? <p className="form-alert" role="alert">{previewError}</p> : null}
       {!charge && !previewError ? <p className="members-page__notice" role="status">Calculando el total…</p> : null}
 
+      {/* Also kept while it is chosen: if the offer ended meanwhile, unticking it is the way back to the month. */}
+      {preview?.classPrice !== undefined || quantities ? (
+        <ClassPassOption
+          disciplineIds={disciplineIds}
+          disciplines={disciplines}
+          price={preview?.classPrice}
+          quantities={quantities}
+          disabled={saving}
+          onChange={setQuantities}
+        />
+      ) : null}
+
       {charge ? (
         <>
-          <table className="members-table payments-preview">
+          <table className="members-table payments-preview" aria-busy={!ready}>
             <caption className="visually-hidden">Detalle del cobro</caption>
             <thead>
               <tr className="table-head">
@@ -98,7 +136,7 @@ export function EnrollmentPaymentStep({
         <button type="button" className="button button--secondary" disabled={saving} onClick={onBack}>
           Volver
         </button>
-        <button type="button" className="button button--primary" disabled={!charge || !method || saving} onClick={() => charge && method && onConfirm(method, charge)}>
+        <button type="button" className="button button--primary" disabled={!ready || !method || saving} onClick={() => ready && charge && method && onConfirm(method, charge)}>
           {saving ? 'Guardando…' : 'Crear socio'}
         </button>
       </div>

@@ -45,6 +45,9 @@ export function conceptKey(concept: ChargeConcept): string {
       return `socialFee:${concept.period}`;
     case 'activityFee':
       return `activityFee:${concept.period}:${concept.disciplineId}`;
+    // The quantity is part of it: a retry asking for another number of classes is a different request.
+    case 'classPass':
+      return `classPass:${concept.period}:${concept.disciplineId}:${concept.quantity}`;
     default:
       return concept.kind;
   }
@@ -59,16 +62,21 @@ export function pausedKeys(pauses: OwedInput['activityPauses'], memberId: string
   return keys;
 }
 
-/** Keys of the social and activity fees settled by the member's non-annulled payments. */
+/**
+ * Keys of the social and activity fees settled by the member's non-annulled payments. Classes settle the month they
+ * replace: each class line settles its own discipline's activity fee, and the registration made by class settles the
+ * social fee. Without this the member would show up owing a month the club already charged.
+ */
 export function settledKeys(payments: readonly Payment[], memberId: string): Set<string> {
   const keys = new Set<string>();
   for (const payment of payments) {
     if (payment.memberId !== memberId || payment.annulment) continue;
+    if (payment.registration?.byClass) keys.add(conceptKey({ kind: 'socialFee', period: payment.registration.enrollmentDate.slice(0, 7) }));
     // Built through conceptKey, the single definition of a concept's identity, so settled and owed keys always match.
     for (const line of payment.lines) {
       if (line.kind === 'socialFee') keys.add(conceptKey({ kind: 'socialFee', period: line.period }));
       // The line type allows no disciplineId, but the repository rejects stored activity lines without one, so a valid file never skips here.
-      else if (line.kind === 'activityFee' && line.disciplineId) {
+      else if ((line.kind === 'activityFee' || line.kind === 'classPass') && line.disciplineId) {
         keys.add(conceptKey({ kind: 'activityFee', period: line.period, disciplineId: line.disciplineId }));
       }
     }

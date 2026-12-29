@@ -276,8 +276,8 @@ describe('discipline income', () => {
       months: ['2026-09', '2026-10'],
       total: 10500,
       disciplines: [
-        { id: 'basket', name: 'Básquet', total: 6500, fees: 6000, surcharges: 500, byMonth: [3000, 3500] },
-        { id: 'judo', name: 'Judo', total: 4000, fees: 4000, surcharges: 0, byMonth: [0, 4000] },
+        { id: 'basket', name: 'Básquet', total: 6500, fees: 6000, surcharges: 500, classes: 0, byMonth: [3000, 3500] },
+        { id: 'judo', name: 'Judo', total: 4000, fees: 4000, surcharges: 0, classes: 0, byMonth: [0, 4000] },
       ],
     });
   });
@@ -297,7 +297,7 @@ describe('discipline income', () => {
   it('keeps the money of a discipline that no longer exists, without guessing its name', async () => {
     const report = await serviceWith([fee({ disciplineId: 'chess', amount: 900 })]).disciplineIncome({ from: '2026-10', to: '2026-10' });
 
-    expect(report.disciplines).toEqual([{ id: 'chess', name: 'Disciplina eliminada', total: 900, fees: 900, surcharges: 0, byMonth: [900] }]);
+    expect(report.disciplines).toEqual([{ id: 'chess', name: 'Disciplina eliminada', total: 900, fees: 900, surcharges: 0, classes: 0, byMonth: [900] }]);
   });
 
   it('rejects a month that is not valid, a range that runs backwards and a range over 24 months', async () => {
@@ -307,5 +307,41 @@ describe('discipline income', () => {
     await expect(service.disciplineIncome({ from: '2026-10', to: '2026-09' })).rejects.toBeInstanceOf(ValidationError);
     await expect(service.disciplineIncome({ from: '2024-10', to: '2026-10' })).rejects.toBeInstanceOf(ValidationError);
     await expect(service.disciplineIncome({ from: '2024-11', to: '2026-10' })).resolves.toMatchObject({ months: expect.any(Array) });
+  });
+});
+
+describe('members who enrolled by class', () => {
+  const byClass = (overrides: Partial<IncomeEntry> = {}) =>
+    entry({ concept: 'classPass', disciplineId: 'basket', amount: 20_000, quantity: 2, disciplineAmount: 10_000, ...overrides });
+
+  it('lists them in the settlement with their classes, apart from the fees and with the discipline\'s part', async () => {
+    const report = await serviceWith([
+      entry({ concept: 'activityFee', disciplineId: 'basket', amount: 3000, memberId: 'm2' }),
+      byClass(),
+      byClass({ memberId: 'm3', amount: 10_000, quantity: 1, disciplineAmount: 5_000 }),
+      byClass({ disciplineId: 'judo' }),
+      byClass({ annulled: true }),
+    ]).disciplineSettlement({ period: '2026-10', disciplineId: 'basket' });
+
+    expect(report.feeTotal).toBe(3000);
+    expect(report.classPasses).toEqual({ count: 3, total: 30_000, disciplineTotal: 15_000 });
+    expect(report.students).toHaveLength(3);
+    expect(report.students.find((student) => student.memberNumber === '0001')).toHaveProperty('classes', 2);
+    expect(report.students.find((student) => student.memberNumber === '0002')).not.toHaveProperty('classes');
+  });
+
+  it('counts the whole amount in the revenue and only the discipline\'s part in its income', async () => {
+    const service = serviceWith([byClass()]);
+    expect((await service.revenue({ granularity: 'daily', date: '2026-10-05' })).byConcept).toEqual([{ concept: 'classPass', total: 20_000 }]);
+    const income = await service.disciplineIncome({ from: '2026-10', to: '2026-10' });
+    expect(income).toMatchObject({ total: 10_000, disciplines: [{ id: 'basket', total: 10_000, fees: 0, surcharges: 0, classes: 10_000, byMonth: [10_000] }] });
+  });
+
+  it('carries the classes and the discipline\'s part from the receipt line', async () => {
+    const payment: Payment = {
+      id: 'p1', receiptNumber: 1, memberId: 'm1', method: 'cash', paymentDate: '2026-10-29', total: 20_000, createdBy: 'u1', createdAt: '2026-10-29T15:00:00.000Z',
+      lines: [{ kind: 'classPass', period: '2026-10', disciplineId: 'basket', amount: 20_000, quantity: 2, disciplineAmount: 10_000 }],
+    };
+    expect(await createPaymentIncomeSource({ list: async () => [payment] }).list()).toEqual([expect.objectContaining({ concept: 'classPass', amount: 20_000, quantity: 2, disciplineAmount: 10_000 })]);
   });
 });

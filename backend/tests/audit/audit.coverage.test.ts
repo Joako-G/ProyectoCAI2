@@ -325,6 +325,10 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     send: () => api.call('PUT', '/api/pricing/proration-rule', { afterDay: 20, feePercent: 50 }),
     expected: () => ({ action: 'update', entityType: 'proration_rule', entityId: 'proration_rule', changedFields: ['afterDay'] }),
   }),
+  'PUT /api/pricing/class-pass-rule': async (api) => ({
+    send: () => api.call('PUT', '/api/pricing/class-pass-rule', { lastDays: 4, disciplinePercent: 50 }),
+    expected: () => ({ action: 'update', entityType: 'class_pass_rule', entityId: 'class_pass_rule', changedFields: ['lastDays'] }),
+  }),
   'PUT /api/pricing/deregistration-threshold': async (api) => ({
     send: () => api.call('PUT', '/api/pricing/deregistration-threshold', { months: 3 }),
     expected: () => ({ action: 'update', entityType: 'deregistration_threshold', entityId: 'deregistration_threshold', changedFields: ['deregistrationThreshold'] }),

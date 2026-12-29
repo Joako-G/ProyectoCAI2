@@ -1,7 +1,9 @@
 import { NETWORK_ERROR_MESSAGE } from '../../disciplines/hooks/useDisciplinesList';
 import { ApiError } from '../../members/services/members-api';
 import { formatIsoDate } from '../../members/utils/member-format';
-import type { IncomeConcept, ReportGranularity, RevenueReport } from '../types/report';
+import { classCount } from '../../payments/utils/payment-format';
+import { formatPeriod } from '../../pricing/utils/pricing-format';
+import type { DisciplineSettlement, IncomeConcept, ReportGranularity, RevenueReport } from '../types/report';
 
 export const GRANULARITIES: ReadonlyArray<{ value: ReportGranularity; label: string }> = [
   { value: 'daily', label: 'Diario' },
@@ -22,6 +24,7 @@ const CONCEPT_LABEL: Record<IncomeConcept, string> = {
   socialFee: 'Cuotas sociales',
   activityFee: 'Cuotas de actividades',
   activitySurcharge: 'Recargos por pago tardío',
+  classPass: 'Clases sueltas',
   carnetReplacement: 'Reposición de carnet',
   trialClass: 'Clases de prueba',
   rental: 'Alquileres',
@@ -29,6 +32,10 @@ const CONCEPT_LABEL: Record<IncomeConcept, string> = {
 };
 
 export const conceptTotalLabel = (concept: IncomeConcept) => CONCEPT_LABEL[concept];
+
+/** The month a student of the settlement paid, and how many classes when they enrolled by class: `12/2026 (2 clases)`. */
+export const studentMonth = ({ period, classes }: DisciplineSettlement['students'][number]) =>
+  classes === undefined ? formatPeriod(period) : `${formatPeriod(period)} (${classCount(classes)})`;
 
 /** Today on the computer's calendar as `YYYY-MM-DD`; the club's computers run in the club's time zone. */
 export function todayDate(now: Date = new Date()): string {

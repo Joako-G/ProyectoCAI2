@@ -27,6 +27,7 @@ export function buildSettlement(overrides: Partial<DisciplineSettlement> = {}): 
     feeTotal: 3000,
     surchargeTotal: 300,
     trialClasses: { count: 2, total: 2000 },
+    classPasses: { count: 0, total: 0, disciplineTotal: 0 },
     ...overrides,
   };
 }

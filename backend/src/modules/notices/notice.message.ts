@@ -42,6 +42,8 @@ export function describeReceiptLine(line: ChargeLine, disciplineName: (id: strin
       return `Cuota de ${activity} ${monthLabel(line.period)}${line.prorated ? ' (prorrateada)' : ''}`;
     case 'activitySurcharge':
       return `Recargo por pago tardío de ${activity} ${monthLabel(line.period)}`;
+    case 'classPass':
+      return `${line.quantity} ${line.quantity === 1 ? 'clase' : 'clases'} de ${activity} ${monthLabel(line.period)}`;
     case 'carnetReplacement':
       return 'Reposición de carnet';
   }

@@ -220,7 +220,7 @@ describe('ReportsView: discipline settlement', () => {
     expect(screen.getByRole('button', { name: 'Generar reporte' })).toBeEnabled();
   });
 
-  it('lists name, member number and month, with the fee and surcharge totals and no DNI', async () => {
+  it('lists name, member number and month, with the fee total, no surcharges and no DNI', async () => {
     const fetchMock = stubApi();
     const user = userEvent.setup();
     render(<ReportsView />);
@@ -235,13 +235,35 @@ describe('ReportsView: discipline settlement', () => {
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Nombre', 'N° de socio', 'Mes']);
     expect(within(table).getAllByRole('row').slice(1).map((row) => row.textContent)).toEqual(['Lucía Ríos000110/2026']);
     expect(screen.getByTestId('settlement-fees')).toHaveTextContent('$ 3.000');
-    expect(screen.getByTestId('settlement-surcharges')).toHaveTextContent('$ 300');
-    expect(screen.getByText('Recargos por pago tardío (para el club)')).toBeInTheDocument();
+    // The club asked to leave the surcharges out of the screen and its PDF (2026-12-29).
+    expect(screen.queryByText(/Recargos/)).not.toBeInTheDocument();
     expect(screen.getByText('Clases de prueba (2), 100% para el profesor')).toBeInTheDocument();
     expect(screen.getByTestId('settlement-trial-classes')).toHaveTextContent('$ 2.000');
     expect(screen.getByText('El monto de cuotas incluye todas las cobradas, también las de socios que no figuran en la lista.')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Socios al día' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/dni/i);
+  });
+
+  it('shows the discipline\'s part of the classes, and marks who enrolled by class', async () => {
+    stubApi({
+      settlement: buildSettlement({
+        students: [{ memberNumber: '0001', fullName: 'Lucía Ríos', period: '2026-10', classes: 2 }],
+        classPasses: { count: 2, total: 20000, disciplineTotal: 12000 },
+      }),
+    });
+    const user = userEvent.setup();
+    render(<ReportsView />);
+    await openSettlement(user);
+    fireEvent.change(screen.getByLabelText('Mes'), { target: { value: '2026-10' } });
+    await user.selectOptions(screen.getByLabelText('Disciplina'), 'Básquet');
+    await user.click(screen.getByRole('button', { name: 'Generar reporte' }));
+
+    expect(await screen.findByTestId('settlement-class-passes')).toHaveTextContent('$ 12.000');
+    expect(screen.getByTestId('settlement-class-passes-club')).toHaveTextContent('$ 8.000');
+    // Printed for the teacher: the club's part is on the screen only.
+    expect(screen.getByTestId('settlement-class-passes-club').closest('p')).toHaveClass('report-result__total--screen-only');
+    expect(screen.getByTestId('settlement-class-passes').closest('p')).not.toHaveClass('report-result__total--screen-only');
+    expect(screen.getByRole('row', { name: /Lucía Ríos/ })).toHaveTextContent('10/2026 (2 clases)');
   });
 
   it('says so when no up-to-date member paid that month', async () => {

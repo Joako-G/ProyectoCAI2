@@ -4,7 +4,7 @@ import { createDeregistrationService } from '../../src/modules/payments/deregist
 import { createPgDeregistrationRepository } from '../../src/modules/payments/pg-deregistration.repository.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import { createPgStandingRepository } from '../../src/modules/standings/pg-standing.repository.js';
 import { createStandingService, type StandingMember } from '../../src/modules/standings/standing.service.js';
 import { usePostgres } from '../helpers/postgres.js';
@@ -13,7 +13,7 @@ import { usePostgres } from '../helpers/postgres.js';
 export const db = usePostgres();
 
 export function config(deregistrationThreshold = 2): PricingConfig {
-  return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold };
+  return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, classPassRule: DEFAULT_CLASS_PASS_RULE, deregistrationThreshold };
 }
 
 export function basket(memberId: string, startDate: string): Membership {

@@ -23,6 +23,7 @@ describe('pricing config importer', () => {
     tariffs: [DEFAULT_TARIFF, { ...DEFAULT_TARIFF, effectiveFrom: '2026-12', activityFee: 25_000 }],
     surchargeTiers: DEFAULT_SURCHARGE_TIERS,
     prorationRule: { afterDay: 20, feePercent: 60 },
+    classPassRule: { lastDays: 3, disciplinePercent: 40 },
     deregistrationThreshold: 3,
   };
 
@@ -42,6 +43,13 @@ describe('pricing config importer', () => {
     await writeFile(file, JSON.stringify(legacy));
     await run();
     expect((await createPgPricingConfigRepository(db.pool).read()).deregistrationThreshold).toBe(2);
+  });
+
+  it('gives a file that predates enrolling by class the default rule', async () => {
+    const { classPassRule: _rule, ...legacy } = config;
+    await writeFile(file, JSON.stringify(legacy));
+    await run();
+    expect((await createPgPricingConfigRepository(db.pool).read()).classPassRule).toEqual({ lastDays: 5, disciplinePercent: 50 });
   });
 
   it('is idempotent: a second run keeps the row it already has', async () => {

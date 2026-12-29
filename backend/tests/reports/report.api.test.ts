@@ -104,6 +104,7 @@ describe('reports API: discipline settlement', () => {
       feeTotal: 3000,
       surchargeTotal: 0,
       trialClasses: { count: 0, total: 0 },
+      classPasses: { count: 0, total: 0, disciplineTotal: 0 },
     });
     expect(JSON.stringify(body)).not.toMatch(/dni/i);
   });
@@ -126,7 +127,7 @@ describe('reports API: discipline income', () => {
       to: '2026-10',
       months: ['2026-09', '2026-10'],
       total: 3000,
-      disciplines: [{ id: 'basket', name: 'Básquet', total: 3000, fees: 3000, surcharges: 0, byMonth: [0, 3000] }],
+      disciplines: [{ id: 'basket', name: 'Básquet', total: 3000, fees: 3000, surcharges: 0, classes: 0, byMonth: [0, 3000] }],
     });
   });
 

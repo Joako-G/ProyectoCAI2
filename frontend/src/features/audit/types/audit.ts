@@ -7,6 +7,7 @@ export type AuditEntityType =
   | 'tariff'
   | 'surcharge_tiers'
   | 'proration_rule'
+  | 'class_pass_rule'
   | 'deregistration_threshold'
   | 'payment'
   | 'cash_count'

@@ -46,6 +46,7 @@ function conceptsFrom(charge: Charge): ChargeConcept[] {
     if (line.kind === 'enrollment') return [{ kind: 'enrollment' }];
     if (line.kind === 'socialFee') return [{ kind: 'socialFee', period: line.period }];
     if (line.kind === 'activityFee') return [{ kind: 'activityFee', period: line.period, disciplineId: line.disciplineId ?? '' }];
+    if (line.kind === 'classPass') return [{ kind: 'classPass', period: line.period, disciplineId: line.disciplineId ?? '', quantity: line.quantity ?? 0 }];
     return [];
   });
 }

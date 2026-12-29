@@ -3,6 +3,7 @@ import { ValidationError } from '../../src/shared/errors.js';
 import { calculateCharge } from '../../src/modules/payments/charge.js';
 import type { ChargeConcept, ChargeInput } from '../../src/modules/payments/charge.types.js';
 import {
+  DEFAULT_CLASS_PASS_RULE,
   DEFAULT_PRORATION_RULE,
   DEFAULT_SURCHARGE_TIERS,
   DEFAULT_TARIFF,
@@ -24,6 +25,7 @@ function charge(overrides: Partial<ChargeInput> & Pick<ChargeInput, 'concepts'>)
     tariffs: [DEFAULT_TARIFF],
     surchargeTiers: DEFAULT_SURCHARGE_TIERS,
     prorationRule: DEFAULT_PRORATION_RULE,
+    classPassRule: DEFAULT_CLASS_PASS_RULE,
     paymentDate: '2026-10-05',
     ...overrides,
   });

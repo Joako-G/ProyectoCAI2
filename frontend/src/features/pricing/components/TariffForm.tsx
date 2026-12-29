@@ -21,6 +21,7 @@ function initialValues(tariff?: Tariff): TariffFormValues {
     socialFee: String(tariff?.socialFee ?? ''),
     activityFee: String(tariff?.activityFee ?? ''),
     carnetReplacement: String(tariff?.carnetReplacement ?? ''),
+    classPrice: String(tariff?.classPrice ?? ''),
   };
 }
 
@@ -44,7 +45,7 @@ export function TariffForm({ tariff, month, saving, onSubmit, onCancel }: Tariff
     if (result.tariff) onSubmit(result.tariff);
   }
 
-  function field(name: keyof TariffFormValues, label: string) {
+  function field(name: keyof TariffFormValues, label: string, hint?: string) {
     const id = `${idPrefix}-${name}`;
     const error = errors[name];
     return (
@@ -57,11 +58,11 @@ export function TariffForm({ tariff, month, saving, onSubmit, onCancel }: Tariff
           autoComplete="off"
           value={values[name]}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           maxLength={name === 'effectiveFrom' ? undefined : MONEY_INPUT_MAX_LENGTH}
           onChange={(event) => change(name, name === 'effectiveFrom' ? event.target.value : moneyChars(event.target.value))}
         />
-        {error ? <p id={`${id}-error`} className="form-field__error">{error}</p> : null}
+        {error ? <p id={`${id}-error`} className="form-field__error">{error}</p> : hint ? <p id={`${id}-hint`} className="member-form__hint">{hint}</p> : null}
       </div>
     );
   }
@@ -72,7 +73,7 @@ export function TariffForm({ tariff, month, saving, onSubmit, onCancel }: Tariff
         <legend className="member-form__legend">{editing ? `Editar tarifa ${formatPeriod(tariff.effectiveFrom)}` : 'Nueva tarifa'}</legend>
         <div className="member-form__grid">
           {editing ? null : field('effectiveFrom', 'Vigente desde')}
-          {MONEY_FIELDS.map(({ name, label }) => field(name, label))}
+          {MONEY_FIELDS.map(({ name, label, hint }) => field(name, label, hint))}
         </div>
         <div className="member-form__actions">
           <button type="submit" className="button button--primary" disabled={saving}>

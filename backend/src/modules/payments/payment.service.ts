@@ -10,7 +10,7 @@ import type { ActivityPauseRepository } from './activity-pause.repository.js';
 import type { ActivityPause } from './activity-pause.types.js';
 import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
 import type { DeregistrationSource } from './deregistration.repository.js';
-import { earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
+import { classPriceOn, earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
 import { calculateCharge } from './charge.js';
 import type { Charge, ChargeConcept, FirstTimeRegistration } from './charge.types.js';
 import type { PaymentRepository } from './payment.repository.js';
@@ -18,6 +18,8 @@ import { parseRequestId } from './payment.validation.js';
 import {
   PAYMENT_METHODS,
   type AccountStanding,
+  type ClassSelection,
+  type EnrollmentPreview,
   type MemberAccount,
   type OwedPeriod,
   type Payment,
@@ -87,6 +89,8 @@ function sanitizeConcepts(concepts: readonly ChargeConcept[]): ChargeConcept[] {
         return { kind: 'socialFee', period: concept.period };
       case 'activityFee':
         return { kind: 'activityFee', period: concept.period, disciplineId: concept.disciplineId };
+      case 'classPass':
+        return { kind: 'classPass', period: concept.period, disciplineId: concept.disciplineId, quantity: concept.quantity };
       case 'enrollment':
       case 'carnetReplacement':
         return { kind: concept.kind };
@@ -105,6 +109,16 @@ function sanitizeDisciplineIds(ids: unknown): string[] {
   return cleaned;
 }
 
+// One entry per chosen discipline, no more and no less: a discipline left out would leave a brand-new member owing it.
+function sanitizeClasses(classes: unknown, disciplineIds: readonly string[]): ClassSelection[] {
+  if (!Array.isArray(classes)) throw new ValidationError({ classes: 'Must be a list' });
+  const quantities = new Map(classes.map((entry: Partial<ClassSelection> | null) => [entry?.disciplineId, entry?.quantity]));
+  if (classes.length !== disciplineIds.length || !disciplineIds.every((id) => quantities.has(id))) {
+    throw new ValidationError({ classes: 'Must name every chosen discipline once' });
+  }
+  return disciplineIds.map((disciplineId) => ({ disciplineId, quantity: quantities.get(disciplineId) as number }));
+}
+
 // The concepts a stored payment settled, compared with a new request regardless of order. Surcharge
 // lines are derived from activity fees, so they are not concepts the client asked for.
 function sameConcepts(payment: Payment, concepts: readonly ChargeConcept[]): boolean {
@@ -117,6 +131,7 @@ function sameConcepts(payment: Payment, concepts: readonly ChargeConcept[]): boo
 function lineKey(line: Payment['lines'][number]): string {
   if (line.kind === 'socialFee') return conceptKey({ kind: 'socialFee', period: line.period });
   if (line.kind === 'activityFee') return conceptKey({ kind: 'activityFee', period: line.period, disciplineId: line.disciplineId ?? '' });
+  if (line.kind === 'classPass') return conceptKey({ kind: 'classPass', period: line.period, disciplineId: line.disciplineId ?? '', quantity: line.quantity ?? 0 });
   return line.kind;
 }
 
@@ -175,6 +190,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       tariffs: config.tariffs,
       surchargeTiers: config.surchargeTiers,
       prorationRule: config.prorationRule,
+      classPassRule: config.classPassRule,
       paymentDate: today(),
       concepts,
       allowAdvance,
@@ -224,6 +240,20 @@ export function createPaymentService({ repository, members, memberships, pricing
     if (notOffered.length > 0) throw new ValidationError({ concepts: `Not owed: ${notOffered.join(', ')}` });
   }
 
+  // Enrolling by class is for new members only, and pays classes of every discipline the member owes that month and of
+  // no other: one left out would leave them owing a month they were told was covered.
+  function assertClasses(concepts: readonly ChargeConcept[], account: DerivedAccount): void {
+    const classes = concepts.filter((concept) => concept.kind === 'classPass');
+    if (classes.length === 0) return;
+    if (account.reregistering) throw new ConflictError('Only a new member can enroll by class');
+    const month = today().slice(0, 7);
+    const owed = account.owed.find((entry) => entry.period === month)?.concepts.filter((concept) => concept.kind === 'activityFee') ?? [];
+    const covered = new Set(classes.map((concept) => concept.disciplineId));
+    if (owed.length !== covered.size || !owed.every((concept) => covered.has(concept.disciplineId))) {
+      throw new ValidationError({ concepts: 'Classes must cover every discipline of the member, and no other' });
+    }
+  }
+
   // Enrollment belongs to a new member (no payment yet) or to a deregistered one who has paid the whole old debt;
   // anyone else already paid it, and a deregistered member still owing must pay that debt first.
   function enrollmentOpen(payments: readonly Payment[], memberId: string, account: DerivedAccount): boolean {
@@ -241,8 +271,9 @@ export function createPaymentService({ repository, members, memberships, pricing
 
   // A first-time registration is charged on the day it is made; a client-sent date is never trusted.
   // The one place the enrollment date is decided, used for pricing and for the stored payment.
-  function registrationFor(request: PreviewOptions['registration']): FirstTimeRegistration | undefined {
-    return request ? { enrollmentDate: today() } : undefined;
+  function registrationFor(request: PreviewOptions['registration'], concepts: readonly ChargeConcept[]): FirstTimeRegistration | undefined {
+    if (!request) return undefined;
+    return { enrollmentDate: today(), ...(concepts.some((concept) => concept.kind === 'classPass') ? { byClass: true as const } : {}) };
   }
 
   function requireActivityPauses(): ActivityPauseRepository {
@@ -261,26 +292,30 @@ export function createPaymentService({ repository, members, memberships, pricing
     async preview(memberId: string, concepts: readonly ChargeConcept[], options: PreviewOptions = {}): Promise<Charge> {
       const member = await members.getById(memberId);
       const sanitized = sanitizeConcepts(concepts);
-      const registration = registrationFor(options.registration);
+      const registration = registrationFor(options.registration, sanitized);
       const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
       const scope = await debtScopeOf(memberId, config);
       const account = standingFor(member, history, payments, config, scope, registration !== undefined);
       if (registration) assertEnrollmentOpen(payments, memberId, account);
+      assertClasses(sanitized, account);
       assertOffered(sanitized, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
       return chargeFor(config, sanitized, registration, account.standing === 'up_to_date');
     },
 
     // What a brand-new member pays today: enrollment, the month's social fee and one activity fee per chosen
-    // discipline, priced as a first-time registration. Nothing exists yet, so nothing is read or written.
-    async previewEnrollment(disciplineIds: readonly string[]): Promise<Charge> {
+    // discipline, priced as a first-time registration. With `classes` it is the enrollment and those classes instead
+    // of the month. Nothing exists yet, so nothing is read or written.
+    async previewEnrollment(disciplineIds: readonly string[], classes?: readonly ClassSelection[]): Promise<EnrollmentPreview> {
       const ids = sanitizeDisciplineIds(disciplineIds);
       const period = today().slice(0, 7);
-      const concepts: ChargeConcept[] = [
-        { kind: 'enrollment' },
-        { kind: 'socialFee', period },
-        ...ids.map((disciplineId) => ({ kind: 'activityFee' as const, period, disciplineId })),
-      ];
-      return chargeFor(await pricing.get(), concepts, registrationFor({}));
+      const month: ChargeConcept[] =
+        classes === undefined
+          ? [{ kind: 'socialFee', period }, ...ids.map((disciplineId) => ({ kind: 'activityFee' as const, period, disciplineId }))]
+          : sanitizeClasses(classes, ids).map((selection) => ({ kind: 'classPass' as const, period, ...selection }));
+      const concepts: ChargeConcept[] = [{ kind: 'enrollment' }, ...month];
+      const config = await pricing.get();
+      const classPrice = classPriceOn(config.tariffs, config.classPassRule, today());
+      return { ...chargeFor(config, concepts, registrationFor({}, concepts)), ...(classPrice === undefined ? {} : { classPrice }) };
     },
 
     // Recomputes the charge server-side and writes one payment with the next receipt number, atomically.
@@ -294,7 +329,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       const requestId = input.requestId === undefined ? undefined : parseRequestId(input.requestId);
       if (member.status !== 'active') throw new ConflictError('Inactive members cannot make payments');
       const config = await pricing.get();
-      const registration = registrationFor(input.registration);
+      const registration = registrationFor(input.registration, concepts);
       const history = await memberships.list({ memberId });
       // A member deregistered by the history but not yet recorded is recorded before this payment can change what they owe.
       await deregistrations?.evaluateMember(memberId);
@@ -325,6 +360,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         if (alreadyPaid.length > 0) throw new ConflictError(`Already paid: ${alreadyPaid.join(', ')}`);
         const account = standingFor(member, history, payments, config, scope, registration !== undefined);
         if (registration) assertEnrollmentOpen(payments, memberId, account);
+        assertClasses(concepts, account);
         assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
         const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
         const payment: Payment = {

@@ -29,6 +29,8 @@ export function conceptKey(concept: ChargeConcept): string {
       return `socialFee:${concept.period}`;
     case 'activityFee':
       return `activityFee:${concept.period}:${concept.disciplineId}`;
+    case 'classPass':
+      return `classPass:${concept.period}:${concept.disciplineId}:${concept.quantity}`;
     default:
       return concept.kind;
   }
@@ -36,12 +38,17 @@ export function conceptKey(concept: ChargeConcept): string {
 
 const nameOf = (disciplineId: string, disciplines: readonly Discipline[]) => disciplineNames([disciplineId], disciplines)[0];
 
+/** `1 clase`, `2 clases`. */
+export const classCount = (quantity: number) => `${quantity} ${quantity === 1 ? 'clase' : 'clases'}`;
+
 export function conceptLabel(concept: ChargeConcept, disciplines: readonly Discipline[]): string {
   switch (concept.kind) {
     case 'socialFee':
       return `Cuota social ${formatPeriod(concept.period)}`;
     case 'activityFee':
       return `Cuota de ${nameOf(concept.disciplineId, disciplines)} ${formatPeriod(concept.period)}`;
+    case 'classPass':
+      return `${classCount(concept.quantity)} de ${nameOf(concept.disciplineId, disciplines)} ${formatPeriod(concept.period)}`;
     case 'enrollment':
       return 'Inscripción';
     case 'carnetReplacement':
@@ -55,6 +62,9 @@ export function lineLabel(line: ChargeLine, disciplines: readonly Discipline[]):
   // otherwise); the empty fallback only satisfies the optional type and would show an empty name.
   if (line.kind === 'activitySurcharge') {
     return `Recargo por pago tardío de ${nameOf(line.disciplineId ?? '', disciplines)} ${formatPeriod(line.period)}`;
+  }
+  if (line.kind === 'classPass') {
+    return conceptLabel({ kind: 'classPass', period: line.period, disciplineId: line.disciplineId ?? '', quantity: line.quantity ?? 0 }, disciplines);
   }
   // Both monthly fees can be halved for a member who joined after the cutoff day, so both say so.
   if (line.kind === 'activityFee' || line.kind === 'socialFee') {
@@ -109,6 +119,8 @@ export function describePaymentError(error: unknown): string {
     if (/has no activity fee to waive/.test(message)) return 'Ese mes no tiene cuota de actividad para perdonar.';
     if (/already settled and the mark is not from today/.test(message)) return 'Ese mes ya está saldado y la marca no es de hoy: ya no se puede deshacer.';
     if (/No mark without activity to undo/.test(message)) return 'No había una marca sin actividad para deshacer ese mes.';
+    // Enrolling by class: the last days of the month ended, or its price was removed, after the screen offered it.
+    if (/by class is not offered/.test(message)) return 'Hoy ya no se puede inscribir por clase. Desmarcá la opción para cobrar el mes.';
     if (/^Already paid/.test(message)) return 'Alguno de los conceptos ya está pagado. La cuenta se actualizó con los datos del servidor.';
     if (/^Pay the previous debt first/.test(message)) return DEREGISTERED_DEBT_MESSAGE;
     if (/re-registration payment cannot be annulled/.test(message)) return 'El pago de una reinscripción no se puede anular.';

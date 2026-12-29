@@ -7,13 +7,13 @@ import { createWaMeSender } from '../../src/modules/notices/notice.sender.js';
 import type { DeregistrationRecord } from '../../src/modules/payments/deregistration.types.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 
 // The callers that read an account (entrance, debt notices, members screen) honour an open deregistration record.
 
 /** 2026-11-01 in the club time zone. */
 const TODAY = new Date('2026-11-01T15:00:00Z');
-const config: PricingConfig = { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold: 2 };
+const config: PricingConfig = { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, classPassRule: DEFAULT_CLASS_PASS_RULE, deregistrationThreshold: 2 };
 
 const open = (frozenThrough: string): DeregistrationRecord => ({ memberId: 'gone', deregisteredOn: `${frozenThrough}-11`, frozenThrough, recordedAt: '2026-11-01T10:00:00.000Z', closedOn: null });
 const closed = (frozenThrough: string): DeregistrationRecord => ({ ...open(frozenThrough), closedOn: '2026-10-20' });

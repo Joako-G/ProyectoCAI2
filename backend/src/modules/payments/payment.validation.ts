@@ -1,6 +1,6 @@
 import { ValidationError } from '../../shared/errors.js';
 import type { ChargeConcept } from './charge.types.js';
-import type { PaymentMethod, RegistrationRequest } from './payment.types.js';
+import type { ClassSelection, PaymentMethod, RegistrationRequest } from './payment.types.js';
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -62,8 +62,10 @@ export function parsePreviewBody(body: unknown): PreviewBody {
 }
 
 // The list is passed through; the service rejects anything that is not a list of distinct discipline ids.
-export function parseEnrollmentPreviewBody(body: unknown): { disciplineIds: string[] } {
-  return { disciplineIds: asRecord(body).disciplineIds as string[] };
+// `classes` is present when the secretary chose to charge by class instead of the month.
+export function parseEnrollmentPreviewBody(body: unknown): { disciplineIds: string[]; classes?: ClassSelection[] } {
+  const { disciplineIds, classes } = asRecord(body);
+  return { disciplineIds: disciplineIds as string[], ...(classes === undefined ? {} : { classes: classes as ClassSelection[] }) };
 }
 
 // `method` is passed through; the service rejects anything that is not a known payment method.

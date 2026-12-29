@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { formatPeriod, formatPesos } from '../../pricing/utils/pricing-format';
 import type { DisciplineSettlement } from '../types/report';
+import { studentMonth } from '../utils/report-format';
 import { SETTLEMENT_AMOUNT_NOTE } from '../utils/report-export';
 import { ReportFrame } from './ReportFrame';
 import { ReportLetterhead } from './ReportLetterhead';
 
-/** Presentational: a discipline's fees and trial classes for a month, and the up-to-date members who paid the fee. No DNI, by the club's decision. */
+/** Presentational: a discipline's fees, classes and trial classes for a month, and the up-to-date members who paid the fee. No DNI, by the club's decision. */
 export function SettlementResult({ report, issuedBy }: { report: DisciplineSettlement; issuedBy?: string }) {
   const issuedAt = useMemo(() => new Date(), [report]);
   const month = formatPeriod(report.period);
@@ -22,8 +23,14 @@ export function SettlementResult({ report, issuedBy }: { report: DisciplineSettl
           <span>Clases de prueba ({report.trialClasses.count}), 100% para el profesor</span>{' '}
           <strong data-testid="settlement-trial-classes">{formatPesos(report.trialClasses.total)}</strong>
         </p>
-        <p className="report-result__total report-result__total--secondary">
-          <span>Recargos por pago tardío (para el club)</span> <strong data-testid="settlement-surcharges">{formatPesos(report.surchargeTotal)}</strong>
+        <p className="report-result__total">
+          <span>Clases sueltas ({report.classPasses.count}), parte de la disciplina</span>{' '}
+          <strong data-testid="settlement-class-passes">{formatPesos(report.classPasses.disciplineTotal)}</strong>
+        </p>
+        {/* The PDF is handed to the teacher, so what belongs to the club stays on the screen. */}
+        <p className="report-result__total report-result__total--secondary report-result__total--screen-only">
+          <span>Clases sueltas (para el club)</span>{' '}
+          <strong data-testid="settlement-class-passes-club">{formatPesos(report.classPasses.total - report.classPasses.disciplineTotal)}</strong>
         </p>
         <p className="report-result__range">{SETTLEMENT_AMOUNT_NOTE}</p>
       </div>
@@ -43,7 +50,7 @@ export function SettlementResult({ report, issuedBy }: { report: DisciplineSettl
                 <tr key={student.memberNumber}>
                   <td><span className="members-table__name">{student.fullName}</span></td>
                   <td className="members-table__number" data-label="N° de socio">{student.memberNumber}</td>
-                  <td className="members-table__mono" data-label="Mes">{formatPeriod(student.period)}</td>
+                  <td className="members-table__mono" data-label="Mes">{studentMonth(student)}</td>
                 </tr>
               ))}
             </tbody>

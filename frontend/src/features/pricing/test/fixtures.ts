@@ -24,6 +24,7 @@ export function buildPricingConfig(overrides: Partial<PricingConfig> = {}): Pric
       { fromDay: 11, amount: 10000 },
     ],
     prorationRule: { afterDay: 15, feePercent: 50 },
+    classPassRule: { lastDays: 5, disciplinePercent: 50 },
     deregistrationThreshold: 2,
     ...overrides,
   };

@@ -63,6 +63,7 @@ export function TariffsSection({ tariffs, month, canWrite, onAdd, onReplace, onD
               <th scope="col">Cuota social</th>
               <th scope="col">Cuota por actividad</th>
               <th scope="col">Reposición de carnet</th>
+              <th scope="col">Por clase</th>
               <th scope="col">Estado</th>
               {canWrite ? <th scope="col">Acciones</th> : null}
             </tr>
@@ -78,6 +79,7 @@ export function TariffsSection({ tariffs, month, canWrite, onAdd, onReplace, onD
                   <td data-label="Cuota social">{formatPesos(tariff.socialFee)}</td>
                   <td data-label="Cuota por actividad">{formatPesos(tariff.activityFee)}</td>
                   <td data-label="Reposición de carnet">{formatPesos(tariff.carnetReplacement)}</td>
+                  <td data-label="Por clase">{tariff.classPrice === undefined ? '—' : formatPesos(tariff.classPrice)}</td>
                   <td data-label="Estado">
                     <span className={`status-chip status-chip--${status === 'Vigente' ? 'active' : 'inactive'}`}>{status}</span>
                   </td>

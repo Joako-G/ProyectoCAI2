@@ -1,4 +1,4 @@
-import type { ProrationRule, SurchargeTier, Tariff } from '../types/pricing';
+import type { ClassPassRule, ProrationRule, SurchargeTier, Tariff } from '../types/pricing';
 
 // Mirrors backend/src/modules/payments/pricing.ts and pricing-config.service.ts. The backend stays the
 // source of truth; this only gives early feedback. Messages are UI copy (Spanish).
@@ -65,19 +65,39 @@ export function validateProration(values: ProrationValues): { errors: Partial<Re
   return { errors, rule: { afterDay, feePercent } };
 }
 
+export interface ClassPassValues {
+  lastDays: string;
+  disciplinePercent: string;
+}
+
+export function validateClassPass(values: ClassPassValues): { errors: Partial<Record<keyof ClassPassValues, string>>; rule?: ClassPassRule } {
+  const lastDays = parseWhole(values.lastDays);
+  const disciplinePercent = parseWhole(values.disciplinePercent);
+  const errors: Partial<Record<keyof ClassPassValues, string>> = {};
+  if (lastDays === undefined || lastDays < 1 || lastDays > MAX_DAY) {
+    errors.lastDays = `Ingrese una cantidad entera de días entre 1 y ${MAX_DAY}.`;
+  }
+  if (disciplinePercent === undefined || disciplinePercent > 100) {
+    errors.disciplinePercent = 'Ingrese un porcentaje entero entre 0 y 100.';
+  }
+  if (lastDays === undefined || disciplinePercent === undefined || Object.keys(errors).length > 0) return { errors };
+  return { errors, rule: { lastDays, disciplinePercent } };
+}
+
 export function validateDeregistrationThreshold(text: string): { months?: number; error?: string } {
   const months = parseWhole(text);
   if (months === undefined || months < 1) return { error: 'Ingrese una cantidad entera de meses, de 1 en adelante.' };
   return { months };
 }
 
-export type MoneyField = 'enrollment' | 'socialFee' | 'activityFee' | 'carnetReplacement';
+export type MoneyField = 'enrollment' | 'socialFee' | 'activityFee' | 'carnetReplacement' | 'classPrice';
 
-export const MONEY_FIELDS: ReadonlyArray<{ name: MoneyField; label: string }> = [
+export const MONEY_FIELDS: ReadonlyArray<{ name: MoneyField; label: string; optional?: true; hint?: string }> = [
   { name: 'enrollment', label: 'Matrícula' },
   { name: 'socialFee', label: 'Cuota social' },
   { name: 'activityFee', label: 'Cuota por actividad' },
   { name: 'carnetReplacement', label: 'Reposición de carnet' },
+  { name: 'classPrice', label: 'Precio por clase (opcional)', optional: true, hint: 'Para socios nuevos que ingresan a fin de mes. Vacío: no se ofrece.' },
 ];
 
 /** Form state: every input is text. */
@@ -91,10 +111,13 @@ export function validateTariffForm(
   if (!values.effectiveFrom) errors.effectiveFrom = 'Elija el mes desde el cual rige la tarifa.';
   else if (values.effectiveFrom < month) errors.effectiveFrom = 'Elija el mes actual o uno posterior.';
 
-  const amounts = {} as Record<MoneyField, number>;
-  for (const { name } of MONEY_FIELDS) {
+  const amounts = {} as Record<Exclude<MoneyField, 'classPrice'>, number> & { classPrice?: number };
+  for (const { name, optional } of MONEY_FIELDS) {
+    if (optional && values[name].trim() === '') continue;
     const amount = parseWhole(values[name]);
     if (amount === undefined) errors[name] = MONEY_ERROR;
+    // A free class is not a price; an empty field is how the club stops offering them.
+    else if (optional && amount === 0) errors[name] = 'Ingrese un monto mayor a cero, o deje el campo vacío.';
     else amounts[name] = amount;
   }
   if (Object.keys(errors).length > 0) return { errors };
