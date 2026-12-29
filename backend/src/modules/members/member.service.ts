@@ -168,6 +168,26 @@ export function createMemberService({
       return created;
     },
 
+    /**
+     * Removes a member a request has just created and failed to collect, for the enrollment compensation ONLY.
+     * This is not a delete feature: no route reaches it, and the caller must already have read that the member has
+     * no payment. The guard here is identity, so a mistaken call cannot take someone else's member: it removes the
+     * row only while it is still exactly the one that was created — same id, and untouched since, which a stored
+     * member shows by `updatedAt` still equalling `createdAt`. Anything else is a member with a life of its own.
+     * Answers whether it removed, so the caller can say so when it did not; it never throws for a miss.
+     */
+    async removeNewlyCreated(member: Member, actorId: string): Promise<boolean> {
+      const removed = await repository.mutate((members) => {
+        const stored = members.find((candidate) => candidate.id === member.id);
+        if (!stored || stored.createdAt !== member.createdAt || stored.updatedAt !== stored.createdAt) {
+          return { members, result: false };
+        }
+        return { members: members.filter((candidate) => candidate.id !== member.id), result: true };
+      });
+      if (removed) await audit.record({ actorId, action: 'delete', entityType: 'member', entityId: member.id });
+      return removed;
+    },
+
     // Records the consent of a member that has none (stored before RNF-09). It is never overwritten; withdrawal is out of scope.
     async recordConsent(id: string, raw: unknown, actorId: string): Promise<Member> {
       const given = validateConsentInput(raw, today());

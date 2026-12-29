@@ -69,6 +69,15 @@ function requireText(value: unknown, field: string, maxLength: number): string {
   return text;
 }
 
+const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** A month named by the caller, checked before it reaches any lookup, so `2026-13` is a 400 and never a miss. */
+function requirePeriod(value: unknown): Period {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!PERIOD.test(text)) throw new ValidationError({ period: 'Must be a valid month (YYYY-MM)' });
+  return text;
+}
+
 // Copies only the fields each concept kind owns, so a client-sent amount can never reach the charge.
 function sanitizeConcepts(concepts: readonly ChargeConcept[]): ChargeConcept[] {
   if (!Array.isArray(concepts)) throw new ValidationError({ concepts: 'Must be a list of concepts' });
@@ -399,45 +408,76 @@ export function createPaymentService({ repository, members, memberships, pricing
         enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),
         ...(reregistration ? { reregistration } : {}),
-        // Only the current month's marks matter to the screen: it marks and undoes that month alone.
+        // Every month's marks, in the order they were made: the screen shows and undoes a past month's too.
         activityPauses: scope.activityPauses
-          .filter((pause) => pause.memberId === memberId && pause.period === asOf.slice(0, 7))
-          .map(({ disciplineId, period }) => ({ disciplineId, period })),
+          .filter((pause) => pause.memberId === memberId)
+          .map(({ disciplineId, period, markedAt }) => ({ disciplineId, period, markedOn: toIsoDate(new Date(markedAt)) })),
       };
     },
 
-    // Marks the current month as without activity for one of the member's disciplines: that month then owes the social
-    // fee but not that discipline's activity fee. Only the current month of the club time zone can be marked.
-    async markActivityPause(memberId: string, disciplineId: string, actorId: string): Promise<ActivityPause> {
+    /**
+     * Marks a month as without activity for one of the member's disciplines: that month then owes the social fee but
+     * not that discipline's activity fee. `period` defaults to the current month of the club time zone; an earlier
+     * month may be named while its fee is still owed, because the secretary only learns of the absence when the
+     * member comes to pay. Being owed is the whole window: a paid, future or unenrolled month is refused.
+     */
+    async markActivityPause(memberId: string, disciplineId: string, actorId: string, period?: string): Promise<ActivityPause> {
       const store = requireActivityPauses();
       const member = await members.getById(memberId);
       const discipline = requireText(disciplineId, 'disciplineId', 100);
       const actor = requireText(actorId, 'actorId', 100);
-      const period = today().slice(0, 7);
+      const month = period === undefined ? today().slice(0, 7) : requirePeriod(period);
       if (member.status !== 'active') throw new ConflictError('Inactive members have no activity fee to mark');
       const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
-      const account = standingFor(member, history, payments, config, await debtScopeOf(memberId, config));
+      const scope = await debtScopeOf(memberId, config);
+      const account = standingFor(member, history, payments, config, scope);
       if (account.standing === 'deregistered') throw new ConflictError('A deregistered member cannot be marked without activity');
-      if (!activeDisciplineIdsForPeriod(history, memberId, period).includes(discipline)) {
-        throw new ConflictError('The member has no active membership in that discipline this month');
+      if (!activeDisciplineIdsForPeriod(history, memberId, month).includes(discipline)) {
+        throw new ConflictError('The member has no active membership in that discipline that month');
       }
       // Worded apart from the payment's "Already paid: ..." so the screen can explain each case on its own.
-      if (settledKeys(payments, memberId).has(conceptKey({ kind: 'activityFee', period, disciplineId: discipline }))) {
-        throw new ConflictError('The activity fee of this month is already paid');
+      if (settledKeys(payments, memberId).has(conceptKey({ kind: 'activityFee', period: month, disciplineId: discipline }))) {
+        throw new ConflictError('The activity fee of that month is already paid');
       }
-      const pause: ActivityPause = { id: randomUUID(), memberId, disciplineId: discipline, period, markedBy: actor, markedAt: now().toISOString() };
-      if (!(await store.addIfAbsent(pause))) throw new ConflictError('That discipline is already marked without activity this month');
+      // Asked before the owed check below, because a marked fee is no longer owed and would answer the wrong case.
+      if (scope.activityPauses.some((pause) => pause.memberId === memberId && pause.disciplineId === discipline && pause.period === month)) {
+        throw new ConflictError('That discipline is already marked without activity that month');
+      }
+      // A month the member does not owe has no fee to waive: a future month, or one before their first owed month.
+      const owedThatMonth = account.owed.find((entry) => entry.period === month);
+      if (!owedThatMonth?.concepts.some((concept) => concept.kind === 'activityFee' && concept.disciplineId === discipline)) {
+        throw new ConflictError('That month has no activity fee to waive');
+      }
+      const pause: ActivityPause = { id: randomUUID(), memberId, disciplineId: discipline, period: month, markedBy: actor, markedAt: now().toISOString() };
+      if (!(await store.addIfAbsent(pause))) throw new ConflictError('That discipline is already marked without activity that month');
       await audit.record({ actorId: actor, action: 'create', entityType: 'activity_pause', entityId: memberId });
       return pause;
     },
 
-    // Undoes the current month's mark. A mark of an earlier month is history and cannot be undone.
-    async undoActivityPause(memberId: string, disciplineId: string, actorId: string): Promise<void> {
+    /**
+     * Undoes a mark while its month still owes something, or on the club day the mark was made. `period` defaults to
+     * the current month, so a caller that names no month still means today's. The window closes with the month and
+     * not with the fee itself: a marked fee is never offered, so it can never be paid, and "while unpaid" would leave
+     * the undo open forever. Once nothing of that month is owed the member has settled and gone, and bringing the fee
+     * back would hand them a debt they never saw at the counter. The day of the mark is the exception, because a mark
+     * can settle its own month on the spot (when only that fee was left), which would make a mis-click unfixable.
+     */
+    async undoActivityPause(memberId: string, disciplineId: string, actorId: string, period?: string): Promise<void> {
       const store = requireActivityPauses();
-      await members.getById(memberId);
+      const member = await members.getById(memberId);
       const discipline = requireText(disciplineId, 'disciplineId', 100);
       const actor = requireText(actorId, 'actorId', 100);
-      if (!(await store.remove(memberId, discipline, today().slice(0, 7)))) throw new ConflictError('No mark without activity to undo for that discipline this month');
+      const month = period === undefined ? today().slice(0, 7) : requirePeriod(period);
+      const [config, history, payments] = await Promise.all([pricing.get(), memberships.list({ memberId }), repository.list()]);
+      const scope = await debtScopeOf(memberId, config);
+      const mark = scope.activityPauses.find((pause) => pause.memberId === memberId && pause.disciplineId === discipline && pause.period === month);
+      if (!mark) throw new ConflictError('No mark without activity to undo for that discipline that month');
+      const account = standingFor(member, history, payments, config, scope);
+      const markedToday = toIsoDate(new Date(mark.markedAt)) === today();
+      if (!markedToday && !account.owed.some((entry) => entry.period === month)) {
+        throw new ConflictError('That month is already settled and the mark is not from today: it can no longer be undone');
+      }
+      if (!(await store.remove(memberId, discipline, month))) throw new ConflictError('No mark without activity to undo for that discipline that month');
       await audit.record({ actorId: actor, action: 'delete', entityType: 'activity_pause', entityId: memberId });
     },
   };

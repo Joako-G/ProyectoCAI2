@@ -103,10 +103,12 @@ export function describePaymentError(error: unknown): string {
     // an unknown one falls back to the generic copy below.
     // The months without activity (markActivityPause and undoActivityPause in payment.service.ts).
     if (/deregistered member cannot be marked|Inactive members have no activity fee/.test(message)) return 'El socio está dado de baja: no se puede marcar sin actividad.';
-    if (/no active membership in that discipline/.test(message)) return 'El socio no cursa esa disciplina este mes.';
-    if (/activity fee of this month is already paid/.test(message)) return 'La cuota de actividad de este mes ya está pagada: no se puede marcar sin actividad.';
-    if (/already marked without activity/.test(message)) return 'Esa disciplina ya estaba marcada sin actividad este mes.';
-    if (/No mark without activity to undo/.test(message)) return 'No había una marca sin actividad para deshacer este mes.';
+    if (/no active membership in that discipline/.test(message)) return 'El socio no cursaba esa disciplina ese mes.';
+    if (/activity fee of that month is already paid/.test(message)) return 'La cuota de actividad de ese mes ya está pagada: no se puede marcar sin actividad.';
+    if (/already marked without activity/.test(message)) return 'Esa disciplina ya estaba marcada sin actividad ese mes.';
+    if (/has no activity fee to waive/.test(message)) return 'Ese mes no tiene cuota de actividad para perdonar.';
+    if (/already settled and the mark is not from today/.test(message)) return 'Ese mes ya está saldado y la marca no es de hoy: ya no se puede deshacer.';
+    if (/No mark without activity to undo/.test(message)) return 'No había una marca sin actividad para deshacer ese mes.';
     if (/^Already paid/.test(message)) return 'Alguno de los conceptos ya está pagado. La cuenta se actualizó con los datos del servidor.';
     if (/^Pay the previous debt first/.test(message)) return DEREGISTERED_DEBT_MESSAGE;
     if (/re-registration payment cannot be annulled/.test(message)) return 'El pago de una reinscripción no se puede anular.';

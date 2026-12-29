@@ -51,14 +51,16 @@ export function createPaymentRouter(service: PaymentService, authenticate: Authe
     response.status(201).json(await service.register(memberId, input, authenticate(request)!.id));
   });
 
-  // A secretary marks the current month as without activity for one discipline, or undoes the mark. The actor is the signed-in user.
+  // A secretary marks a month as without activity for one discipline, or undoes the mark. The actor is the signed-in
+  // user. The month is optional in both and means the current one when absent; the service checks it is still owed.
   router.post('/members/:memberId/activity-pauses', collect, async (request, response) => {
-    const { disciplineId } = parseActivityPauseBody(request.body);
-    response.status(201).json(await service.markActivityPause(String(request.params.memberId), disciplineId, authenticate(request)!.id));
+    const { disciplineId, period } = parseActivityPauseBody(request.body);
+    response.status(201).json(await service.markActivityPause(String(request.params.memberId), disciplineId, authenticate(request)!.id, period));
   });
 
   router.delete('/members/:memberId/activity-pauses/:disciplineId', collect, async (request, response) => {
-    await service.undoActivityPause(String(request.params.memberId), String(request.params.disciplineId), authenticate(request)!.id);
+    const period = request.query.period === undefined ? undefined : String(request.query.period);
+    await service.undoActivityPause(String(request.params.memberId), String(request.params.disciplineId), authenticate(request)!.id, period);
     response.status(204).end();
   });
 

@@ -76,9 +76,14 @@ export function parseAnnulBody(body: unknown): { reason: string } {
   return { reason: asRecord(body).reason as string };
 }
 
-// `disciplineId` is passed through; the service requires non-blank text.
-export function parseActivityPauseBody(body: unknown): { disciplineId: string } {
-  return { disciplineId: asRecord(body).disciplineId as string };
+// `disciplineId` and `period` are passed through; the service requires non-blank text and a valid month.
+// An absent `period` means the current month, which is what the screen sends for an unmarked running month.
+export function parseActivityPauseBody(body: unknown): { disciplineId: string; period?: string } {
+  const record = asRecord(body);
+  return {
+    disciplineId: record.disciplineId as string,
+    ...(record.period === undefined ? {} : { period: record.period as string }),
+  };
 }
 
 /**

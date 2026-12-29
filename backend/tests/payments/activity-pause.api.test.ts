@@ -59,7 +59,7 @@ describe('activity pauses API: mark and undo', () => {
     const response = await send('POST', pauses, 'secretary', { disciplineId: 'basket' });
     expect(await response.json()).toMatchObject({ memberId: MEMBER_ID, disciplineId: 'basket', period: '2026-10', markedBy: 'user-secretary' });
     const account = await (await send('GET', accountPath, 'secretary')).json();
-    expect(account.activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-10' }]);
+    expect(account.activityPauses).toEqual([{ disciplineId: 'basket', period: '2026-10', markedOn: '2026-10-05' }]);
     const october = account.owed.find((entry: { period: string }) => entry.period === '2026-10');
     expect(october.concepts.map((concept: { kind: string; disciplineId?: string }) => `${concept.kind}:${concept.disciplineId ?? ''}`)).toEqual(['socialFee:', 'activityFee:volley']);
   });
