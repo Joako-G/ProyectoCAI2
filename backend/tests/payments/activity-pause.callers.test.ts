@@ -8,13 +8,13 @@ import { owedConcepts } from '../../src/modules/payments/account.js';
 import type { ActivityPause } from '../../src/modules/payments/activity-pause.types.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 
 // Every caller that derives what a member owes honours the marks, so the owed list is the same everywhere.
 
 /** 2026-11-01 in the club time zone: October is due, November is not yet. */
 const TODAY = new Date('2026-11-01T15:00:00Z');
-const config: PricingConfig = { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold: 2 };
+const config: PricingConfig = { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, classPassRule: DEFAULT_CLASS_PASS_RULE, deregistrationThreshold: 2 };
 
 const history: Membership[] = [
   { id: 'm1-basket', memberId: 'm1', disciplineId: 'basket', startDate: '2026-10-01', status: 'active', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' },

@@ -1,5 +1,5 @@
-import type { ChargeConcept, ChargeLine, ClubDate, FirstTimeRegistration } from './charge.types.js';
-import type { Period } from './pricing.types.js';
+import type { Charge, ChargeConcept, ChargeLine, ClubDate, FirstTimeRegistration } from './charge.types.js';
+import type { Money, Period } from './pricing.types.js';
 
 export const PAYMENT_METHODS = ['cash', 'debit', 'qr', 'transfer'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -39,6 +39,20 @@ export interface Payment {
 export interface OwedPeriod {
   period: Period;
   concepts: Array<Extract<ChargeConcept, { kind: 'socialFee' | 'activityFee' }>>;
+}
+
+/**
+ * What a new member would pay today. `classPrice` is present while the club offers to enroll by class: what one class
+ * costs, so the screen knows when to show the option.
+ */
+export interface EnrollmentPreview extends Charge {
+  classPrice?: Money;
+}
+
+/** The classes of one discipline a new member pays instead of the month. */
+export interface ClassSelection {
+  disciplineId: string;
+  quantity: number;
 }
 
 export type AccountStanding = 'up_to_date' | 'debtor' | 'deregistered';

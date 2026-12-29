@@ -12,14 +12,14 @@ describe('PostgreSQL pricing config repository', () => {
       repository: () => createPgPricingConfigRepository(db.pool),
       async seed(config: PricingConfig) {
         await db.pool.query(
-          `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, deregistration_threshold)
-           VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4)`,
-          [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), config.deregistrationThreshold],
+          `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, class_pass_rule, deregistration_threshold)
+           VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4::jsonb, $5)`,
+          [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), JSON.stringify(config.classPassRule), config.deregistrationThreshold],
         );
       },
       async stored() {
         const { rows } = await db.pool.query(
-          'SELECT tariffs, surcharge_tiers AS "surchargeTiers", proration_rule AS "prorationRule", deregistration_threshold AS "deregistrationThreshold" FROM pricing_config',
+          'SELECT tariffs, surcharge_tiers AS "surchargeTiers", proration_rule AS "prorationRule", class_pass_rule AS "classPassRule", deregistration_threshold AS "deregistrationThreshold" FROM pricing_config',
         );
         return rows[0] as PricingConfig | undefined;
       },

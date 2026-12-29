@@ -6,7 +6,7 @@ import type { ChargeLine } from '../../src/modules/payments/charge.types.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import { usePostgres } from '../helpers/postgres.js';
 
 /** 2026-11-28 in the club time zone. */
@@ -15,7 +15,7 @@ const TODAY = new Date('2026-11-28T15:00:00Z');
 const db = usePostgres();
 
 function config(deregistrationThreshold = 2): PricingConfig {
-  return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, deregistrationThreshold };
+  return { tariffs: [DEFAULT_TARIFF], surchargeTiers: [...DEFAULT_SURCHARGE_TIERS], prorationRule: DEFAULT_PRORATION_RULE, classPassRule: DEFAULT_CLASS_PASS_RULE, deregistrationThreshold };
 }
 
 function basket(memberId: string, startDate: string): Membership {

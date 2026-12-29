@@ -15,10 +15,10 @@ export function createPricingConfigImporter(filePath: string): StoreImporter {
       if (parsed === undefined) return { read: 0, inserted: 0, skipped: 0 };
       const config = assertPricingConfig(parsed, `file ${filePath}`);
       const result = await client.query(
-        `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, deregistration_threshold)
-         VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4)
+        `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, class_pass_rule, deregistration_threshold)
+         VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4::jsonb, $5)
          ON CONFLICT DO NOTHING`,
-        [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), config.deregistrationThreshold],
+        [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), JSON.stringify(config.classPassRule), config.deregistrationThreshold],
       );
       const inserted = result.rowCount ?? 0;
       return { read: 1, inserted, skipped: 1 - inserted };

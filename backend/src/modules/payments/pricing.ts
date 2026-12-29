@@ -1,6 +1,6 @@
 import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import type { PricingConfig } from './pricing-config.types.js';
-import type { Money, Period, ProrationContext, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
+import type { ClassPassRule, Money, Period, ProrationContext, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
 
 // Defaults mirror the owner-confirmed rules in docs/team-handoff.md. They are what the pricing
 // configuration returns until an administrator saves a change.
@@ -20,6 +20,8 @@ export const DEFAULT_SURCHARGE_TIERS: readonly SurchargeTier[] = [
 ];
 
 export const DEFAULT_PRORATION_RULE: ProrationRule = { afterDay: 15, feePercent: 50 };
+
+export const DEFAULT_CLASS_PASS_RULE: ClassPassRule = { lastDays: 5, disciplinePercent: 50 };
 
 export const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 const MAX_DAY_OF_MONTH = 31;
@@ -48,6 +50,11 @@ export function assertTariff(tariff: Tariff): void {
   assertMoney(tariff.socialFee, 'socialFee');
   assertMoney(tariff.activityFee, 'activityFee');
   assertMoney(tariff.carnetReplacement, 'carnetReplacement');
+  if (tariff.classPrice !== undefined) {
+    assertMoney(tariff.classPrice, 'classPrice');
+    // A free class is not a price: leaving it out is how the club says it does not offer them.
+    if (tariff.classPrice === 0) fail('classPrice', 'Must be at least 1 peso, or absent');
+  }
 }
 
 /** Every tariff must be valid, and no two may start the same month (the price would depend on input order). */
@@ -134,10 +141,37 @@ export function surchargeForDay(tiers: readonly SurchargeTier[], paymentDay: num
 export function lastDayWithoutSurcharge(tiers: readonly SurchargeTier[], period: Period): string {
   assertSurchargeTiers(tiers);
   assertPeriod(period, 'period');
-  const monthLength = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).getUTCDate();
+  const monthLength = daysInMonth(period);
   const charging = tiers.find((tier) => tier.amount > 0);
   const day = charging ? Math.min(Math.max(charging.fromDay - 1, 1), monthLength) : monthLength;
   return `${period}-${String(day).padStart(2, '0')}`;
+}
+
+function daysInMonth(period: Period): number {
+  return new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)).getUTCDate();
+}
+
+export function assertClassPassRule(rule: ClassPassRule): void {
+  assertDay(rule.lastDays, 'lastDays');
+  if (!Number.isInteger(rule.disciplinePercent) || rule.disciplinePercent < 0 || rule.disciplinePercent > 100) {
+    fail('disciplinePercent', 'Must be a whole percentage between 0 and 100');
+  }
+}
+
+/**
+ * What one class costs on `date` (`YYYY-MM-DD`), or undefined when enrolling by class is not offered that day: it is
+ * not one of the last `lastDays` days of the month, or the tariff in force has no class price.
+ */
+export function classPriceOn(tariffs: readonly Tariff[], rule: ClassPassRule, date: string): Money | undefined {
+  assertClassPassRule(rule);
+  const period = date.slice(0, 7);
+  if (Number(date.slice(8, 10)) <= daysInMonth(period) - rule.lastDays) return undefined;
+  return resolveTariff(tariffs, period).classPrice;
+}
+
+/** The discipline's part of an amount, rounded half up to whole pesos; the club keeps the rest. */
+export function disciplineShare(amount: Money, rule: ClassPassRule): Money {
+  return Math.floor((amount * rule.disciplinePercent + 50) / 100);
 }
 
 export function assertDeregistrationThreshold(value: number): void {

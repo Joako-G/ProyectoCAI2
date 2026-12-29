@@ -5,6 +5,7 @@ import type { AuditRecorder } from '../audit/audit.service.js';
 import type { PricingConfigRepository } from './pricing-config.repository.js';
 import type { PricingConfig, PricingForPeriod } from './pricing-config.types.js';
 import {
+  assertClassPassRule,
   assertDeregistrationThreshold,
   assertPeriod,
   assertProrationRule,
@@ -12,7 +13,7 @@ import {
   assertTariff,
   resolveTariff,
 } from './pricing.js';
-import type { Period, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
+import type { ClassPassRule, Period, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
 
 export interface PricingConfigServiceDeps {
   repository: PricingConfigRepository;
@@ -26,8 +27,8 @@ function byEffectiveFrom(a: Tariff, b: Tariff): number {
 
 // Copies only the known fields so nothing else (a discount, a typo) reaches the file.
 function copyTariff(tariff: Tariff): Tariff {
-  const { effectiveFrom, enrollment, socialFee, activityFee, carnetReplacement } = tariff;
-  return { effectiveFrom, enrollment, socialFee, activityFee, carnetReplacement };
+  const { effectiveFrom, enrollment, socialFee, activityFee, carnetReplacement, classPrice } = tariff;
+  return { effectiveFrom, enrollment, socialFee, activityFee, carnetReplacement, ...(classPrice === undefined ? {} : { classPrice }) };
 }
 
 export function createPricingConfigService({ repository, audit, now = () => new Date() }: PricingConfigServiceDeps) {
@@ -149,6 +150,24 @@ export function createPricingConfigService({ repository, audit, now = () => new 
         action: 'update',
         entityType: 'proration_rule',
         entityId: 'proration_rule',
+        changedFields: changedFields({ ...before }, { ...replaced }),
+      });
+      return replaced;
+    },
+
+    async replaceClassPassRule(input: ClassPassRule, actorId: string): Promise<ClassPassRule> {
+      assertClassPassRule(input);
+      const classPassRule = { lastDays: input.lastDays, disciplinePercent: input.disciplinePercent };
+      let before!: ClassPassRule;
+      const replaced = await repository.mutate((config) => {
+        before = config.classPassRule;
+        return { config: { ...config, classPassRule }, result: classPassRule };
+      });
+      await audit.record({
+        actorId,
+        action: 'update',
+        entityType: 'class_pass_rule',
+        entityId: 'class_pass_rule',
         changedFields: changedFields({ ...before }, { ...replaced }),
       });
       return replaced;

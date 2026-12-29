@@ -1,5 +1,5 @@
 import { ValidationError } from '../../shared/errors.js';
-import type { ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
+import type { ClassPassRule, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
 
 function asRecord(value: unknown, field: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -16,6 +16,8 @@ function pickTariff(body: Record<string, unknown>, effectiveFrom: unknown): Tari
     socialFee: body.socialFee as number,
     activityFee: body.activityFee as number,
     carnetReplacement: body.carnetReplacement as number,
+    // Optional: absent or null means the club offers no enrollment by class under this tariff.
+    ...(body.classPrice === undefined || body.classPrice === null ? {} : { classPrice: body.classPrice as number }),
   };
 }
 
@@ -42,6 +44,11 @@ export function parseSurchargeTiers(body: unknown): SurchargeTier[] {
 /** Body of PUT /deregistration-threshold: `{ months }`. */
 export function parseDeregistrationThreshold(body: unknown): number {
   return asRecord(body, 'body').months as number;
+}
+
+export function parseClassPassRule(body: unknown): ClassPassRule {
+  const rule = asRecord(body, 'classPassRule');
+  return { lastDays: rule.lastDays as number, disciplinePercent: rule.disciplinePercent as number };
 }
 
 export function parseProrationRule(body: unknown): ProrationRule {

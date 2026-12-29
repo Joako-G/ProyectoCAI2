@@ -2,9 +2,11 @@ import { ValidationError } from '../../shared/errors.js';
 import type { PricingConfig } from './pricing-config.types.js';
 import { DEFAULT_DEREGISTRATION_THRESHOLD } from './standing.js';
 import {
+  DEFAULT_CLASS_PASS_RULE,
   DEFAULT_PRORATION_RULE,
   DEFAULT_SURCHARGE_TIERS,
   DEFAULT_TARIFF,
+  assertClassPassRule,
   assertDeregistrationThreshold,
   assertProrationRule,
   assertSurchargeTiers,
@@ -17,6 +19,7 @@ export function defaultPricingConfig(): PricingConfig {
     tariffs: [DEFAULT_TARIFF],
     surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
     prorationRule: DEFAULT_PRORATION_RULE,
+    classPassRule: DEFAULT_CLASS_PASS_RULE,
     deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
   };
 }
@@ -39,15 +42,19 @@ export function assertPricingConfig(value: unknown, source: string): PricingConf
   if (!Array.isArray(surchargeTiers)) return reject('surchargeTiers must be an array');
   if (!isRecord(prorationRule)) return reject('prorationRule must be an object');
   if (!tariffs.every(isRecord) || !surchargeTiers.every(isRecord)) return reject('tariffs and tiers must be objects');
-  // A file written before the threshold existed keeps loading: the default applies until someone saves one.
+  const classPassRule = value.classPassRule ?? DEFAULT_CLASS_PASS_RULE;
+  if (!isRecord(classPassRule)) return reject('classPassRule must be an object');
+  // A file written before the threshold or the class rule existed keeps loading: the default applies until someone saves one.
   const config = {
     ...(value as unknown as PricingConfig),
+    classPassRule,
     deregistrationThreshold: value.deregistrationThreshold ?? DEFAULT_DEREGISTRATION_THRESHOLD,
-  } as PricingConfig;
+  } as unknown as PricingConfig;
   try {
     assertTariffs(config.tariffs);
     assertSurchargeTiers(config.surchargeTiers);
     assertProrationRule(config.prorationRule);
+    assertClassPassRule(config.classPassRule);
     assertDeregistrationThreshold(config.deregistrationThreshold);
   } catch (error) {
     if (error instanceof ValidationError) return reject(Object.values(error.fieldErrors).join('; '));

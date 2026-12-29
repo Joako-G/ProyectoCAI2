@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PricingConfigRepository } from '../../src/modules/payments/pricing-config.repository.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
 import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 
 const tariffFrom = (effectiveFrom: string) => ({ ...DEFAULT_TARIFF, effectiveFrom });
 
@@ -22,6 +22,7 @@ export const DEFAULT_CONFIG: PricingConfig = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  classPassRule: DEFAULT_CLASS_PASS_RULE,
   deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 

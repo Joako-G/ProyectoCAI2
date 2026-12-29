@@ -28,9 +28,9 @@ export async function createTestContext(now: () => Date = () => TODAY) {
     /** Puts this exact configuration in the table, as if the club had saved it earlier. */
     async seed(config: PricingConfig) {
       await db.pool.query(
-        `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, deregistration_threshold)
-         VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4)`,
-        [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), config.deregistrationThreshold],
+        `INSERT INTO pricing_config (tariffs, surcharge_tiers, proration_rule, class_pass_rule, deregistration_threshold)
+         VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4::jsonb, $5)`,
+        [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), JSON.stringify(config.classPassRule), config.deregistrationThreshold],
       );
     },
     /** Nothing to remove: the schema is emptied before each test. */

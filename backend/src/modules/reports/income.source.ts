@@ -17,6 +17,7 @@ export function createPaymentIncomeSource(payments: Pick<PaymentRepository, 'lis
           concept: line.kind,
           period: line.period,
           ...(line.disciplineId ? { disciplineId: line.disciplineId } : {}),
+          ...(line.kind === 'classPass' ? { quantity: line.quantity, disciplineAmount: line.disciplineAmount } : {}),
           amount: line.amount,
           annulled: payment.annulment !== undefined,
         })),

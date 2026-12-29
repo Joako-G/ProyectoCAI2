@@ -1,10 +1,13 @@
-import { ValidationError } from '../../shared/errors.js';
+import { ConflictError, ValidationError } from '../../shared/errors.js';
 import type { Charge, ChargeConcept, ChargeInput, ChargeLine, ClubDate } from './charge.types.js';
-import { nextPeriod, prorateMonthlyFee, resolveTariff, sameMonthlyFees, surchargeForDay } from './pricing.js';
+import { classPriceOn, disciplineShare, nextPeriod, prorateMonthlyFee, resolveTariff, sameMonthlyFees, surchargeForDay } from './pricing.js';
 import type { Money, Period } from './pricing.types.js';
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** A guard against a typing mistake, not a club rule: one class a day of the longest month. */
+export const MAX_CLASSES = 31;
 
 interface ParsedDate {
   period: Period;
@@ -62,6 +65,15 @@ function assertConcepts(concepts: readonly ChargeConcept[], paymentPeriod: Perio
         }
         break;
       }
+      case 'classPass':
+        if (!isFirstTime) fail('concepts', 'Classes are only charged on a first-time registration');
+        if (concept.period !== paymentPeriod) fail('period', 'Classes are only charged for the payment month');
+        if (!concept.disciplineId) fail('disciplineId', 'A class needs a discipline');
+        if (!Number.isInteger(concept.quantity) || concept.quantity < 1 || concept.quantity > MAX_CLASSES) {
+          fail('quantity', `Must be a whole number of classes between 1 and ${MAX_CLASSES}`);
+        }
+        key = `classPass:${concept.disciplineId}`;
+        break;
       default:
         return fail('concepts', 'Unknown concept');
     }
@@ -70,6 +82,11 @@ function assertConcepts(concepts: readonly ChargeConcept[], paymentPeriod: Perio
   }
   if (isFirstTime && !seen.has('enrollment')) {
     fail('concepts', 'A first-time registration must include the enrollment fee');
+  }
+  // The classes replace the month: charging both would collect the same days twice.
+  const byClass = concepts.some((concept) => concept.kind === 'classPass');
+  if (byClass && concepts.some((concept) => (concept.kind === 'socialFee' || concept.kind === 'activityFee') && concept.period === paymentPeriod)) {
+    fail('concepts', 'Classes replace the fees of the month and cannot be charged with them');
   }
 }
 
@@ -87,6 +104,10 @@ function assertConcepts(concepts: readonly ChargeConcept[], paymentPeriod: Perio
  * Surcharge: one line per activity, by the PAYMENT date's day, for any period (an overdue month adds
  * nothing for the missed month). A new member's enrollment month is never surcharged, because it had
  * no earlier due date (owner decision, 2026-10-25).
+ *
+ * Classes: a new member enrolling in the last days of the month may pay some classes instead of that month's fees
+ * (owner decision, 2026-12-29). They are priced per class, never prorated and never surcharged, and the line keeps the
+ * discipline's share as it was that day.
  */
 export function calculateCharge(input: ChargeInput): Charge {
   const payment = parseClubDate(input.paymentDate, 'paymentDate');
@@ -128,6 +149,21 @@ export function calculateCharge(input: ChargeInput): Charge {
           period: concept.period,
           amount,
           prorated: amount !== fee,
+        });
+        break;
+      }
+      case 'classPass': {
+        const price = classPriceOn(input.tariffs, input.classPassRule, input.paymentDate);
+        // Not a malformed request: the window closed or the price was removed after the screen offered it.
+        if (price === undefined) throw new ConflictError('Enrolling by class is not offered today');
+        const amount = price * concept.quantity;
+        lines.push({
+          kind: 'classPass',
+          period: concept.period,
+          disciplineId: concept.disciplineId,
+          amount,
+          quantity: concept.quantity,
+          disciplineAmount: disciplineShare(amount, input.classPassRule),
         });
         break;
       }

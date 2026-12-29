@@ -8,15 +8,16 @@ interface PricingConfigRow {
   tariffs: unknown;
   surcharge_tiers: unknown;
   proration_rule: unknown;
+  class_pass_rule: unknown;
   deregistration_threshold: number;
 }
 
-const COLUMNS = 'tariffs, surcharge_tiers, proration_rule, deregistration_threshold';
+const COLUMNS = 'tariffs, surcharge_tiers, proration_rule, class_pass_rule, deregistration_threshold';
 
 // A stored row that fails the checks is refused before anyone reads or changes it, like a wrong JSON file was.
 function toConfig(row: PricingConfigRow): PricingConfig {
   return assertPricingConfig(
-    { tariffs: row.tariffs, surchargeTiers: row.surcharge_tiers, prorationRule: row.proration_rule, deregistrationThreshold: row.deregistration_threshold },
+    { tariffs: row.tariffs, surchargeTiers: row.surcharge_tiers, prorationRule: row.proration_rule, classPassRule: row.class_pass_rule, deregistrationThreshold: row.deregistration_threshold },
     'row',
   );
 }
@@ -24,8 +25,8 @@ function toConfig(row: PricingConfigRow): PricingConfig {
 async function write(client: Queryable, config: PricingConfig): Promise<void> {
   await client.query(
     `UPDATE pricing_config
-        SET tariffs = $1::jsonb, surcharge_tiers = $2::jsonb, proration_rule = $3::jsonb, deregistration_threshold = $4`,
-    [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), config.deregistrationThreshold],
+        SET tariffs = $1::jsonb, surcharge_tiers = $2::jsonb, proration_rule = $3::jsonb, class_pass_rule = $4::jsonb, deregistration_threshold = $5`,
+    [JSON.stringify(config.tariffs), JSON.stringify(config.surchargeTiers), JSON.stringify(config.prorationRule), JSON.stringify(config.classPassRule), config.deregistrationThreshold],
   );
 }
 
@@ -42,8 +43,8 @@ export function createPgPricingConfigRepository(pool: pg.Pool): PricingConfigRep
         // second one then reads what the first wrote. If the change throws, the transaction rolls the row back too.
         const defaults = defaultPricingConfig();
         await client.query(
-          `INSERT INTO pricing_config (${COLUMNS}) VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4) ON CONFLICT DO NOTHING`,
-          [JSON.stringify(defaults.tariffs), JSON.stringify(defaults.surchargeTiers), JSON.stringify(defaults.prorationRule), defaults.deregistrationThreshold],
+          `INSERT INTO pricing_config (${COLUMNS}) VALUES ($1::jsonb, $2::jsonb, $3::jsonb, $4::jsonb, $5) ON CONFLICT DO NOTHING`,
+          [JSON.stringify(defaults.tariffs), JSON.stringify(defaults.surchargeTiers), JSON.stringify(defaults.prorationRule), JSON.stringify(defaults.classPassRule), defaults.deregistrationThreshold],
         );
         const { rows } = await client.query<PricingConfigRow>(`SELECT ${COLUMNS} FROM pricing_config FOR UPDATE`);
         const outcome = change(toConfig(rows[0]!));

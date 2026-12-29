@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Authenticator } from '../auth/auth.session.js';
 import type { PricingConfigService } from './pricing-config.service.js';
 import {
+  parseClassPassRule,
   parseDeregistrationThreshold,
   parseNewTariff,
   parseProrationRule,
@@ -37,6 +38,10 @@ export function createPricingConfigRouter(service: PricingConfigService, authent
 
   router.put('/proration-rule', async (request, response) => {
     response.json(await service.replaceProrationRule(parseProrationRule(request.body), authenticate(request)!.id));
+  });
+
+  router.put('/class-pass-rule', async (request, response) => {
+    response.json(await service.replaceClassPassRule(parseClassPassRule(request.body), authenticate(request)!.id));
   });
 
   router.put('/deregistration-threshold', async (request, response) => {

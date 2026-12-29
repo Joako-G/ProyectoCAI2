@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMemberSummaryService } from '../../src/modules/members/member-summary.service.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import type { AccountMember } from '../../src/modules/payments/account.js';
-import { DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
+import { DEFAULT_CLASS_PASS_RULE, DEFAULT_PRORATION_RULE, DEFAULT_SURCHARGE_TIERS, DEFAULT_TARIFF } from '../../src/modules/payments/pricing.js';
 import type { Payment } from '../../src/modules/payments/payment.types.js';
 import type { PricingConfig } from '../../src/modules/payments/pricing-config.types.js';
 import { DEFAULT_DEREGISTRATION_THRESHOLD } from '../../src/modules/payments/standing.js';
@@ -13,6 +13,7 @@ const config: PricingConfig = {
   tariffs: [DEFAULT_TARIFF],
   surchargeTiers: [...DEFAULT_SURCHARGE_TIERS],
   prorationRule: DEFAULT_PRORATION_RULE,
+  classPassRule: DEFAULT_CLASS_PASS_RULE,
   deregistrationThreshold: DEFAULT_DEREGISTRATION_THRESHOLD,
 };
 

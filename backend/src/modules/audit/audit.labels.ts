@@ -44,6 +44,7 @@ const kindLabels: Record<AuditEntityType, string> = {
   tariff: 'Tarifa desde',
   surcharge_tiers: 'Recargos por pago tardío',
   proration_rule: 'Prorrateo',
+  class_pass_rule: 'Inscripción por clase',
   deregistration_threshold: 'Baja por falta de pago',
   payment: 'Pago',
   cash_count: 'Arqueo',
@@ -65,7 +66,7 @@ const kindLabels: Record<AuditEntityType, string> = {
 };
 
 // A club has one of each, so the id adds nothing and only the fixed name is shown.
-const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'deregistration_threshold', 'camp_season']);
+const singletons: ReadonlySet<AuditEntityType> = new Set(['surcharge_tiers', 'proration_rule', 'class_pass_rule', 'deregistration_threshold', 'camp_season']);
 
 // The names the expenses screen shows (frontend/src/features/expenses/utils/expense-format.ts).
 const expenseCategoryLabels: Record<ExpenseCategory, string> = {

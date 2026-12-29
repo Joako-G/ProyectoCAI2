@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDebtMessage } from '../../src/modules/notices/notice.message.js';
+import { buildDebtMessage, describeReceiptLine } from '../../src/modules/notices/notice.message.js';
 
 const base = {
   clubName: 'Club Atlético Independiente',
@@ -45,5 +45,13 @@ describe('buildDebtMessage', () => {
 
   it('does not mention re-registration', () => {
     expect(buildDebtMessage({ ...base, unpaidPeriods: ['2026-05', '2026-06', '2026-07', '2026-08'] })).not.toMatch(/reinscrib|reinscrip|baja/i);
+  });
+});
+
+describe('describeReceiptLine', () => {
+  it('words the classes of a member who enrolled by class', () => {
+    const line = { kind: 'classPass' as const, period: '2026-12', disciplineId: 'basket', amount: 20000, quantity: 2, disciplineAmount: 10000 };
+    expect(describeReceiptLine(line, () => 'Básquet')).toBe('2 clases de Básquet diciembre de 2026');
+    expect(describeReceiptLine({ ...line, quantity: 1 }, () => 'Básquet')).toBe('1 clase de Básquet diciembre de 2026');
   });
 });

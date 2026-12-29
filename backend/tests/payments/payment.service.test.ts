@@ -312,7 +312,7 @@ describe('account without tariffs', () => {
       repository,
       members: { getById: async () => members[0]! },
       memberships: { list: async () => memberships },
-      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, feePercent: 50 }, deregistrationThreshold: 2 }) },
+      pricing: { get: async () => ({ tariffs: [], surchargeTiers: [], prorationRule: { afterDay: 15, feePercent: 50 }, classPassRule: { lastDays: 5, disciplinePercent: 50 }, deregistrationThreshold: 2 }) },
     });
     await expect(service.account(MEMBER_ID)).rejects.toBeInstanceOf(ConflictError);
   });

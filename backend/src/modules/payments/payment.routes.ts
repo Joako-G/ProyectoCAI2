@@ -43,7 +43,8 @@ export function createPaymentRouter(service: PaymentService, authenticate: Authe
   });
 
   router.post('/enrollment-preview', collect, async (request, response) => {
-    response.json(await service.previewEnrollment(parseEnrollmentPreviewBody(request.body).disciplineIds));
+    const { disciplineIds, classes } = parseEnrollmentPreviewBody(request.body);
+    response.json(await service.previewEnrollment(disciplineIds, classes));
   });
 
   router.post('/', collect, async (request, response) => {
