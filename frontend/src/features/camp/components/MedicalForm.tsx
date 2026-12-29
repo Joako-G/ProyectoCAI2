@@ -11,6 +11,7 @@ import {
   type MedicalFormValues,
 } from '../utils/medical-validation';
 import { CampField } from './CampField';
+import { CampSection } from './CampSection';
 
 interface MedicalFormProps {
   initialValues: MedicalFormValues;
@@ -44,18 +45,17 @@ export function MedicalForm({ initialValues, saving, serverMessage, cancelLabel 
   }
 
   return (
-    <form ref={formRef} className="member-form member-form--desk" noValidate onSubmit={handleSubmit}>
-      <p className="member-form__hint">Responda todas las preguntas. Solo son opcionales los datos que lo dicen.</p>
-      <fieldset className="member-form__section" disabled={saving}>
-        <div className="member-form__grid">
-          <CampField label="Grupo y factor sanguíneo (opcional)" value={values.bloodType} maxLength={MAX_BLOOD_TYPE_LENGTH} onChange={(value) => change('bloodType', value)} />
-          {MEDICAL_QUESTIONS.map((question) => (
-            <div key={question.answer}>
-              <fieldset className="member-form__section">
-                <legend className="form-field__label">{question.label}</legend>
-                <div className="check-group">
+    <form ref={formRef} className="member-form member-form--desk camp-form" noValidate onSubmit={handleSubmit}>
+      <CampSection title="Preguntas de salud" hint="Responda todas las preguntas. Solo son opcionales los datos que lo dicen." disabled={saving}>
+        <div className="camp-questions">
+          {MEDICAL_QUESTIONS.map((question) => {
+            const labelId = `${idPrefix}-${question.answer}-label`;
+            return (
+              <div key={question.answer} className="camp-question">
+                <span id={labelId} className="camp-question__label">{question.label}</span>
+                <div className="camp-question__answers" role="group" aria-labelledby={labelId}>
                   {[true, false].map((option) => (
-                    <label key={String(option)} className="check-group__option">
+                    <label key={String(option)} className="camp-question__option">
                       <input
                         type="radio"
                         name={`${idPrefix}-${question.answer}`}
@@ -68,20 +68,25 @@ export function MedicalForm({ initialValues, saving, serverMessage, cancelLabel 
                   ))}
                 </div>
                 {errors[question.answer] ? <p className="form-field__error">{errors[question.answer]}</p> : null}
-              </fieldset>
-              {'detail' in question && values[question.answer] === true ? (
-                <CampField label={question.detailLabel} value={values[question.detail]} maxLength={MAX_MEDICAL_TEXT_LENGTH} error={errors[question.detail]} required onChange={(value) => change(question.detail, value)} />
-              ) : null}
-            </div>
-          ))}
-          <CampField label="Recomendaciones de salud (opcional)" value={values.healthRecommendations} maxLength={MAX_MEDICAL_TEXT_LENGTH} onChange={(value) => change('healthRecommendations', value)} />
-          <CampField label="Firmado por" value={values.signedBy} maxLength={MAX_SIGNATURE_LENGTH} error={errors.signedBy} required onChange={(value) => change('signedBy', value)} />
+                {'detail' in question && values[question.answer] === true ? (
+                  <CampField wide label={question.detailLabel} value={values[question.detail]} maxLength={MAX_MEDICAL_TEXT_LENGTH} error={errors[question.detail]} required onChange={(value) => change(question.detail, value)} />
+                ) : null}
+              </div>
+            );
+          })}
         </div>
-      </fieldset>
+      </CampSection>
+      <CampSection title="Otros datos y firma" disabled={saving}>
+        <div className="camp-grid">
+          <CampField label="Grupo y factor sanguíneo (opcional)" value={values.bloodType} maxLength={MAX_BLOOD_TYPE_LENGTH} onChange={(value) => change('bloodType', value)} />
+          <CampField label="Firmado por" value={values.signedBy} maxLength={MAX_SIGNATURE_LENGTH} error={errors.signedBy} required onChange={(value) => change('signedBy', value)} />
+          <CampField wide label="Recomendaciones de salud (opcional)" value={values.healthRecommendations} maxLength={MAX_MEDICAL_TEXT_LENGTH} onChange={(value) => change('healthRecommendations', value)} />
+        </div>
+      </CampSection>
       {serverMessage ? <p className="form-alert" role="alert">{serverMessage}</p> : null}
       <div className="member-form__actions">
-        <button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar ficha médica'}</button>
         <button type="button" className="button button--secondary" disabled={saving} onClick={onCancel}>{cancelLabel}</button>
+        <button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar ficha médica'}</button>
       </div>
     </form>
   );

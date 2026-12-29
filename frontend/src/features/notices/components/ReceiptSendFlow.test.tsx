@@ -12,7 +12,7 @@ const SEND_NAME = 'Enviar bienvenida por WhatsApp a Lucía Ríos';
 
 function setup(onFinish?: () => void) {
   const user = userEvent.setup();
-  render(<ReceiptSendFlow paymentId="pay-9" whatsappLink={WHATSAPP_LINK} recipientName="Lucía Ríos" onFinish={onFinish} />);
+  render(<ReceiptSendFlow paymentId="pay-9" whatsappLink={WHATSAPP_LINK} sendName={SEND_NAME} onFinish={onFinish} />);
   return { user };
 }
 

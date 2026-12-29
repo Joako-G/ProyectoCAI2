@@ -90,6 +90,7 @@ export const routes: Array<[string, string, readonly RoleName[]]> = [
   ['GET', '/api/camp/charges', both],
   ['GET', '/api/camp/charges/missing', both],
   ['GET', '/api/camp/charges/missing/receipt.pdf', both],
+  ['GET', '/api/camp/charges/missing/whatsapp', both],
   ['POST', '/api/camp/charges', both],
   ['POST', '/api/camp/charges/missing/annul', headOnly],
   ['GET', '/api/reports/revenue', both],

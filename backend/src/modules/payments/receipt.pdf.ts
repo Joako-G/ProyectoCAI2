@@ -169,14 +169,14 @@ export interface CampReceiptDocument {
   date: string;
   childName: string;
   dni: string;
-  modality: 'fortnight' | 'month';
+  /** The name of the price that was charged. */
+  modality: string;
   turno: 'morning' | 'afternoon';
   /** `YYYY-MM-DD`, both days included. */
   startsOn: string;
   endsOn: string;
   listPrice: number;
-  discount: 'none' | 'member' | 'agreement' | 'cash';
-  discountAmount: number;
+  discount?: { name: string; amount: number };
   amount: number;
   method: PaymentMethod;
   /** Name of the user who charged it; the line is left out when unknown. */
@@ -184,13 +184,10 @@ export interface CampReceiptDocument {
   annulment?: { reason: string };
 }
 
-const CAMP_MODALITY_LABEL = { fortnight: 'Quincena', month: 'Mes completo' } as const;
 const CAMP_TURNO_LABEL = { morning: 'Mañana', afternoon: 'Tarde' } as const;
-const CAMP_DISCOUNT_LABEL = { member: 'Socio', agreement: 'Convenio Colegio de Arquitectos', cash: 'Pago en efectivo' } as const;
 
 /** Renders the receipt of a summer camp charge with the same layout as a payment receipt. */
 export function renderCampReceiptPdf(receipt: CampReceiptDocument, options: RenderOptions = {}): Promise<Buffer> {
-  const modality = CAMP_MODALITY_LABEL[receipt.modality];
   return renderLayout(
     {
       kind: 'Comprobante de colonia de vacaciones',
@@ -199,15 +196,15 @@ export function renderCampReceiptPdf(receipt: CampReceiptDocument, options: Rend
         ['Fecha', formatClubDate(receipt.date)],
         ['Nombre', receipt.childName],
         ['DNI', receipt.dni],
-        ['Modalidad', modality],
+        ['Modalidad', receipt.modality],
         ['Turno', CAMP_TURNO_LABEL[receipt.turno]],
         ['Período', `${formatClubDate(receipt.startsOn)} al ${formatClubDate(receipt.endsOn)}`],
         ['Medio de pago', METHOD_LABEL[receipt.method] ?? receipt.method],
         ...(receipt.chargedBy ? [['Cobrado por', receipt.chargedBy] as [string, string]] : []),
       ],
       lines: [
-        { label: `Colonia de vacaciones · ${modality}`, amount: receipt.listPrice },
-        ...(receipt.discount === 'none' ? [] : [{ label: `Descuento: ${CAMP_DISCOUNT_LABEL[receipt.discount]}`, amount: -receipt.discountAmount }]),
+        { label: `Colonia de vacaciones · ${receipt.modality}`, amount: receipt.listPrice },
+        ...(receipt.discount ? [{ label: `Descuento: ${receipt.discount.name}`, amount: -receipt.discount.amount }] : []),
       ],
       total: receipt.amount,
       ...(receipt.annulment ? { annulment: receipt.annulment } : {}),

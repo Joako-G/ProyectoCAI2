@@ -1,5 +1,5 @@
 import { request, sendJson } from '../../members/services/members-api';
-import type { CampCharge, ChargeCampRequest } from '../types/charge';
+import type { CampCharge, CampReceiptContact, ChargeCampRequest } from '../types/charge';
 
 const BASE = '/api/camp/charges';
 
@@ -16,6 +16,11 @@ export function chargeCamp(body: ChargeCampRequest): Promise<CampCharge> {
 
 export function annulCampCharge(id: string, reason: string): Promise<CampCharge> {
   return request<CampCharge>(`${BASE}/${encodeURIComponent(id)}/annul`, sendJson('POST', { reason }));
+}
+
+/** The links that open WhatsApp with the receipt's message; nothing is sent by the server. */
+export function fetchCampReceiptContacts(id: string, signal?: AbortSignal): Promise<{ contacts: CampReceiptContact[] }> {
+  return request<{ contacts: CampReceiptContact[] }>(`${BASE}/${encodeURIComponent(id)}/whatsapp`, { signal });
 }
 
 /** Where the browser downloads the receipt PDF; the session cookie authorizes the request. */

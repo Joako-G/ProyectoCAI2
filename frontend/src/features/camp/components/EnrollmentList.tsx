@@ -4,8 +4,7 @@ import { useRead } from '../hooks/useRead';
 import { fetchCampCharges } from '../services/camp-charge-api';
 import { fetchCampEnrollments } from '../services/camp-enrollment-api';
 import type { CampSeason } from '../types/camp';
-import { MODALITY_LABEL } from '../utils/camp-labels';
-import { countCampList, filterCampList, NO_LIST_FILTERS, seasonMark, type CampListData, type CampListFilters } from '../utils/camp-list';
+import { countCampList, filterCampList, modalityOptions, NO_LIST_FILTERS, seasonMark, type CampListData, type CampListFilters } from '../utils/camp-list';
 import { CampBoard } from './CampBoard';
 import { EnrollmentTable } from './EnrollmentTable';
 import { ReadNotice } from './ReadNotice';
@@ -22,8 +21,6 @@ interface EnrollmentListProps {
   onOpen: (id: string) => void;
 }
 
-const MODALITY_OPTIONS = [{ value: '', label: 'Todas' }, ...Object.entries(MODALITY_LABEL).map(([value, label]) => ({ value, label }))];
-
 /** One request of the enrollments and one of the charges, which say who is charged. */
 async function readList(signal: AbortSignal): Promise<CampListData> {
   const [enrollments, charges] = await Promise.all([
@@ -36,6 +33,8 @@ async function readList(signal: AbortSignal): Promise<CampListData> {
 /** Container of the enrolled children: the figures, the filters and the table. A season is small, so it filters here. */
 export function EnrollmentList({ filters, today, season, canManage, onFilter, onNew, onPrint, onOpen }: EnrollmentListProps) {
   const { state, reload } = useRead(useCallback(readList, []));
+
+  const modalities = [{ value: '', label: 'Todas' }, ...modalityOptions(state.phase === 'ready' ? state.data.enrollments : [], season)];
 
   function body() {
     if (state.phase !== 'ready') {
@@ -85,14 +84,14 @@ export function EnrollmentList({ filters, today, season, canManage, onFilter, on
             onChange={(event) => onFilter({ ...filters, text: event.target.value })}
           />
           <div className="segmented" role="radiogroup" aria-label="Modalidad">
-            {MODALITY_OPTIONS.map(({ value, label }) => (
+            {modalities.map(({ value, label }) => (
               <label key={value} className="segmented__option">
                 <input
                   type="radio"
                   name="camp-modality"
                   value={value}
                   checked={filters.modality === value}
-                  onChange={() => onFilter({ ...filters, modality: value as CampListFilters['modality'] })}
+                  onChange={() => onFilter({ ...filters, modality: value })}
                 />
                 <span>{label}</span>
               </label>

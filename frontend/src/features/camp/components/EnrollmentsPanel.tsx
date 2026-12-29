@@ -47,7 +47,8 @@ export function EnrollmentsPanel({ canManage, canReadMedical, canCollect, canAnn
         enrollment={editing?.enrollment}
         periodLocked={editing?.charged ?? false}
         medicalNext={medicalNext}
-        season={seasonData}
+        season={season.state}
+        onRetrySeason={season.reload}
         today={today}
         onSaved={(saved) => setScreen(medicalNext ? { kind: 'medical', enrollment: saved } : { kind: 'detail', id: saved.id })}
         onCancel={() => setScreen(editing ? { kind: 'detail', id: editing.enrollment.id } : { kind: 'list' })}

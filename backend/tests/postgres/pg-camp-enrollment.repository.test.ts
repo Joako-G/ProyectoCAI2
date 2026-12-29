@@ -15,6 +15,7 @@ const ENROLLMENT: CampEnrollment = {
   motherPhone: '3825550001',
   turno: 'morning',
   modality: 'fortnight',
+  modalityName: 'Quincena',
   startsOn: '2027-01-04',
   endsOn: '2027-01-18',
   pickupPersons: [{ fullName: 'Tío Uno', dni: '20111222', relationship: 'Tío' }],

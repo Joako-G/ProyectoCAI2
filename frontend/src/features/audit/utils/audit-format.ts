@@ -124,6 +124,10 @@ const fieldLabels: Record<string, string> = {
   monthlyAmount: 'Importe mensual',
   startDate: 'Inicio de temporada',
   endDate: 'Fin de temporada',
+  rates: 'Precios',
+  discounts: 'Descuentos',
+  // Fields of the season until its prices became a list; past entries still name them.
+  weekPrice: 'Precio de la semana',
   fortnightPrice: 'Precio de la quincena',
   monthPrice: 'Precio del mes completo',
   memberDiscountAmount: 'Descuento para socios',

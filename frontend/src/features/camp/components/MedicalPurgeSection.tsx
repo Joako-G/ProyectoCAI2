@@ -34,8 +34,8 @@ export function MedicalPurgeSection() {
   }
 
   return (
-    <section className="card pricing-section" aria-labelledby="camp-medical-purge-title">
-      <h2 id="camp-medical-purge-title" className="pricing-section__title">Fichas médicas</h2>
+    <section className="card camp-panel" aria-labelledby="camp-medical-purge-title">
+      <h2 id="camp-medical-purge-title" className="camp-panel__title">Fichas médicas</h2>
       <p className="member-form__hint">Las fichas médicas de la temporada se borran solas cuando termina.</p>
       {confirming ? (
         <>

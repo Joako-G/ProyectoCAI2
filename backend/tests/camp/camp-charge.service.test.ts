@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { chargeBody, createChargeContext, enrollmentBody, NOW } from './enrollment.helpers.js';
+import { chargeBody, createChargeContext, DAILY_RATE, enrollmentBody, NOW, setDiscount, setPrice } from './enrollment.helpers.js';
 
 const ACTOR = 'user-secretary';
 const MEMBER = { id: 'member-1', dni: '50111222', status: 'active' as const };
@@ -24,6 +24,7 @@ describe('camp charge service', () => {
       childName: 'Mora Sintética',
       dni: '50111222',
       modality: 'fortnight',
+      modalityName: 'Quincena',
       turno: 'morning',
       startsOn: '2027-01-04',
       endsOn: '2027-01-18',
@@ -41,6 +42,8 @@ describe('camp charge service', () => {
   });
 
   it.each([
+    ['week', 'none', 'transfer', 70_000, 0],
+    ['week', 'member', 'transfer', 70_000, 20_000],
     ['fortnight', 'member', 'transfer', 120_000, 20_000],
     ['month', 'member', 'transfer', 220_000, 20_000],
     ['month', 'agreement', 'debit', 220_000, 44_000],
@@ -51,11 +54,17 @@ describe('camp charge service', () => {
     expect(charge).toMatchObject({ listPrice, discount, discountAmount, amount: listPrice - discountAmount });
   });
 
+  it('charges the whole week to a child who starts three days before the season ends', async () => {
+    const { charges, enrollment } = await enrolled([], { modality: 'week', startsOn: '2027-02-24' });
+    expect(enrollment.endsOn).toBe('2027-02-28');
+    await expect(charges.charge(chargeBody(enrollment.id, { discount: 'none', method: 'transfer' }), ACTOR)).resolves.toMatchObject({ modality: 'week', endsOn: '2027-02-28', amount: 70_000 });
+  });
+
   // The project's percentage rounding: half a peso goes up.
   it('rounds the agreement percentage to whole pesos, half up', async () => {
     const { charges, enrollment, season } = await enrolled();
-    season.fortnightPrice = 1_005;
-    season.agreementDiscountPercent = 10;
+    setPrice(season, 'fortnight', 1_005);
+    setDiscount(season, 'agreement', 10);
     await expect(charges.charge(chargeBody(enrollment.id, { discount: 'agreement' }), ACTOR)).resolves.toMatchObject({ discountAmount: 101, amount: 904 });
   });
 
@@ -84,10 +93,35 @@ describe('camp charge service', () => {
 
   it('refuses a discount that leaves nothing to charge', async () => {
     const { charges, enrollment, season } = await enrolled();
-    season.agreementDiscountPercent = 100;
+    setDiscount(season, 'agreement', 100);
     await expect(charges.charge(chargeBody(enrollment.id, { discount: 'agreement' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
-    season.cashDiscountAmount = season.fortnightPrice - 1;
+    setDiscount(season, 'cash', 119_999);
     await expect(charges.charge(chargeBody(enrollment.id, { discount: 'cash', method: 'cash' }), ACTOR)).resolves.toMatchObject({ amount: 1 });
+  });
+
+  it('charges a price per day for the days from Monday to Friday', async () => {
+    const context = await createChargeContext();
+    context.season.rates.push({ ...DAILY_RATE });
+    // Thursday to Tuesday: the weekend between them is not charged.
+    const enrollment = await context.service.create(enrollmentBody({ modality: 'day', startsOn: '2027-01-07', endsOn: '2027-01-12' }), ACTOR);
+    await expect(context.charges.charge(chargeBody(enrollment.id), ACTOR)).resolves.toMatchObject({ modalityName: 'Día suelto', endsOn: '2027-01-12', listPrice: 60_000 });
+  });
+
+  it('keeps the names of the price and the discount after both are removed from the season', async () => {
+    const { charges, enrollment, season } = await enrolled();
+    season.discounts.push({ id: 'siblings', name: 'Hermanos', kind: 'percent', value: 10, condition: 'none' });
+    const charge = await charges.charge(chargeBody(enrollment.id, { discount: 'siblings' }), ACTOR);
+    season.rates = season.rates.filter((rate) => rate.id !== 'fortnight');
+    season.discounts = [];
+    expect(await charges.getById(charge.id)).toMatchObject({ modalityName: 'Quincena', discount: 'siblings', discountName: 'Hermanos', discountAmount: 12_000 });
+  });
+
+  it('refuses a price or a discount that is no longer in the season', async () => {
+    const { charges, enrollment, season } = await enrolled();
+    await expect(charges.charge(chargeBody(enrollment.id, { discount: 'siblings' }), ACTOR)).rejects.toThrow('discount is no longer available');
+    season.rates = season.rates.filter((rate) => rate.id !== 'fortnight');
+    await expect(charges.charge(chargeBody(enrollment.id), ACTOR)).rejects.toThrow('modality no longer has a price');
+    expect(await charges.list()).toEqual([]);
   });
 
   it('refuses an unknown enrollment', async () => {
@@ -98,7 +132,7 @@ describe('camp charge service', () => {
   it('answers a replay with the same charge, even after the tariffs changed, and refuses the key for another request', async () => {
     const { charges, enrollment, season, recorded } = await enrolled();
     const first = await charges.charge(chargeBody(enrollment.id), ACTOR);
-    season.fortnightPrice = 999_000;
+    setPrice(season, 'fortnight', 999_000);
     expect(await charges.charge(chargeBody(enrollment.id), ACTOR)).toEqual(first);
     await expect(charges.charge(chargeBody(enrollment.id, { method: 'qr' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
     expect(await charges.list()).toHaveLength(1);
@@ -115,7 +149,7 @@ describe('camp charge service', () => {
     await expect(charges.annul(first.id, 'Otra vez', 'user-head')).rejects.toBeInstanceOf(ConflictError);
     expect(recorded.at(-1)).toEqual({ actorId: 'user-head', action: 'annul', entityType: 'camp_charge', entityId: first.id });
 
-    season.fortnightPrice = 130_000;
+    setPrice(season, 'fortnight', 130_000);
     const again = await charges.charge(chargeBody(enrollment.id, { requestId: 'camp-request-2' }), ACTOR);
     expect(again).toMatchObject({ receiptNumber: 2, amount: 130_000 });
     // The old charge keeps the price it was charged at.
@@ -166,6 +200,6 @@ describe('camp enrollment with a charge (modality and dates are locked)', () => 
     const { service, charges, enrollment, charge } = await locked();
     await expect(service.update(enrollment.id, enrollmentBody({ motherPhone: '3825550009', turno: 'afternoon', address: 'Otra 1' }), ACTOR)).resolves.toMatchObject({ motherPhone: '3825550009' });
     await charges.annul(charge.id, 'Cambio de modalidad', 'user-head');
-    await expect(service.update(enrollment.id, enrollmentBody({ modality: 'month' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-02-02' });
+    await expect(service.update(enrollment.id, enrollmentBody({ modality: 'month' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-01-31' });
   });
 });

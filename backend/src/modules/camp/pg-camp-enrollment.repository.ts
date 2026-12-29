@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { withTransaction, type Queryable } from '../../database/transaction.js';
 import { withoutRowData } from './camp-database-error.js';
 import type { CampEnrollmentRepository, CampEnrollmentTransaction } from './camp-enrollment.repository.js';
-import type { CampEnrollment, CampModality, CampTurno, PickupPerson } from './camp-enrollment.types.js';
+import type { CampEnrollment, CampTurno, PickupPerson } from './camp-enrollment.types.js';
 
 interface CampEnrollmentRow {
   id: string;
@@ -16,7 +16,8 @@ interface CampEnrollmentRow {
   motherPhone: string | null;
   email: string | null;
   turno: CampTurno;
-  modality: CampModality;
+  modality: string;
+  modalityName: string;
   startsOn: string;
   endsOn: string;
   memberId: string | null;
@@ -32,7 +33,7 @@ interface CampEnrollmentRow {
 
 // Dates leave the database as text so a club date never passes through a JavaScript Date and its time zone.
 const SELECT = `SELECT id, first_name AS "firstName", last_name AS "lastName", dni, birth_date::text AS "birthDate", address,
-    own_phone AS "ownPhone", father_phone AS "fatherPhone", mother_phone AS "motherPhone", email, turno, modality,
+    own_phone AS "ownPhone", father_phone AS "fatherPhone", mother_phone AS "motherPhone", email, turno, modality, modality_name AS "modalityName",
     starts_on::text AS "startsOn", ends_on::text AS "endsOn", member_id AS "memberId", pickup_persons AS "pickupPersons",
     guardian_name AS "guardianName", consent_given_on::text AS "consentGivenOn", consent_recorded_by AS "consentRecordedBy",
     consent_recorded_at AS "consentRecordedAt", medical_purged_at AS "medicalPurgedAt", created_by AS "createdBy", created_at AS "createdAt"
@@ -57,12 +58,12 @@ function toEnrollment(row: CampEnrollmentRow): CampEnrollment {
 }
 
 // The values an update may change, in the order of DATA_COLUMNS.
-const DATA_COLUMNS = `first_name, last_name, dni, birth_date, address, own_phone, father_phone, mother_phone, email, turno, modality,
+const DATA_COLUMNS = `first_name, last_name, dni, birth_date, address, own_phone, father_phone, mother_phone, email, turno, modality, modality_name,
   starts_on, ends_on, member_id, pickup_persons`;
 
 const dataValues = (e: CampEnrollment): unknown[] => [
   e.firstName, e.lastName, e.dni, e.birthDate, e.address, e.ownPhone ?? null, e.fatherPhone ?? null, e.motherPhone ?? null,
-  e.email ?? null, e.turno, e.modality, e.startsOn, e.endsOn, e.memberId ?? null, JSON.stringify(e.pickupPersons),
+  e.email ?? null, e.turno, e.modality, e.modalityName, e.startsOn, e.endsOn, e.memberId ?? null, JSON.stringify(e.pickupPersons),
 ];
 
 /** `$from, ...` for `count` values. */
@@ -105,7 +106,7 @@ function transactionOn(client: pg.PoolClient): CampEnrollmentTransaction {
   };
 }
 
-/** Camp enrollments live in PostgreSQL (migration 210). */
+/** Camp enrollments live in PostgreSQL (migrations 210 and 214). */
 export function createPgCampEnrollmentRepository(pool: pg.Pool): CampEnrollmentRepository {
   return {
     list: () => select(pool, 'ORDER BY created_at, id'),

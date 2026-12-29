@@ -10,6 +10,7 @@ import { createAuditService } from '../../src/modules/audit/audit.service.js';
 import type { AuditEntry } from '../../src/modules/audit/audit.types.js';
 import { createBackupService } from '../../src/modules/backup/backup.service.js';
 import { createPgAuditRepository } from '../../src/modules/audit/pg-audit.repository.js';
+import { DEFAULT_CAMP_SEASON } from '../../src/modules/camp/camp-season.types.js';
 import { createCampSeasonService } from '../../src/modules/camp/camp-season.service.js';
 import { createCampEnrollmentService } from '../../src/modules/camp/camp-enrollment.service.js';
 import { createCampMedicalService } from '../../src/modules/camp/camp-medical.service.js';
@@ -449,8 +450,8 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     };
   },
   'PUT /api/camp/season': async (api) => ({
-    send: () => api.call('PUT', '/api/camp/season', { startDate: '2026-12-14', endDate: '2027-02-28', fortnightPrice: 125000, monthPrice: 220000, memberDiscountAmount: 20000, agreementDiscountPercent: 20, cashDiscountAmount: 5000 }),
-    expected: () => ({ action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['fortnightPrice'] }),
+    send: () => api.call('PUT', '/api/camp/season', { ...DEFAULT_CAMP_SEASON, discounts: [] }),
+    expected: () => ({ action: 'update', entityType: 'camp_season', entityId: 'camp_season', changedFields: ['discounts'] }),
   }),
   'POST /api/camp/enrollments': async (api) => ({
     send: () => api.call('POST', '/api/camp/enrollments', campBody()),
