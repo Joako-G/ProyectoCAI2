@@ -6,10 +6,10 @@ export const REPORT_GRANULARITIES = ['daily', 'weekly', 'monthly'] as const;
 export type ReportGranularity = (typeof REPORT_GRANULARITIES)[number];
 
 /**
- * Every concept income can have: the payment lines plus the trial class and the rental, which are separate records and
- * never payment lines. The reports and the Arqueo iterate this list so their concept rows still add up to the total.
+ * Every concept income can have: the payment lines plus the trial class, the rental and the summer camp, which are
+ * separate records and never payment lines. The reports and the Arqueo iterate this list so their concept rows still add up to the total.
  */
-export const INCOME_CONCEPTS = [...CHARGE_LINE_KINDS, 'trialClass', 'rental'] as const;
+export const INCOME_CONCEPTS = [...CHARGE_LINE_KINDS, 'trialClass', 'rental', 'camp'] as const;
 export type IncomeConcept = (typeof INCOME_CONCEPTS)[number];
 
 /**

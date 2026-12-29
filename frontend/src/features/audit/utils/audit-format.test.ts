@@ -37,6 +37,26 @@ describe('audit-format', () => {
     expect(changedFieldsLabel(['contact', 'taxId', 'monthlyAmount'])).toBe('Contacto, CUIT o DNI, Importe mensual');
   });
 
+  it('names a camp charge in the filter, and takes no member number from its label', () => {
+    expect(entityTypeLabel('camp_charge')).toBe('Cobros de colonia');
+    expect(memberNumberOf({ entityType: 'camp_charge', entityLabel: 'Cobro de colonia N.º 12' })).toBeUndefined();
+  });
+
+  it('names the camp enrollment and medical records and their changed fields', () => {
+    expect(entityTypeLabel('camp_enrollment')).toBe('Inscripciones de colonia');
+    expect(entityTypeLabel('camp_medical_record')).toBe('Fichas médicas de colonia');
+    expect(changedFieldsLabel(['address', 'ownPhone', 'fatherPhone', 'motherPhone', 'turno', 'modality', 'startsOn', 'endsOn', 'pickupPersons', 'memberId']))
+      .toBe('Domicilio, Teléfono propio, Teléfono del padre, Teléfono de la madre, Turno, Modalidad, Fecha de inicio, Fecha de finalización, Personas autorizadas a retirar, Socio vinculado');
+    expect(changedFieldsLabel(['bloodType', 'allergic', 'allergyDetail', 'asthmatic', 'epileptic', 'heartCondition', 'heartConditionDetail']))
+      .toBe('Grupo y factor sanguíneo, Alergia, Detalle de la alergia, Asma, Epilepsia, Afección cardíaca, Detalle de la afección cardíaca');
+    expect(changedFieldsLabel(['jointBoneCondition', 'jointBoneConditionDetail', 'eatingDisorder', 'eatingDisorderDetail', 'healthRecommendations', 'takesMedication', 'medicationDetail', 'signedBy']))
+      .toBe('Afección articular u ósea, Detalle de la afección articular u ósea, Trastorno alimentario, Detalle del trastorno alimentario, Recomendaciones de salud, Toma medicación, Detalle de la medicación, Firmante');
+  });
+
+  it('names a purge of camp medical records', () => {
+    expect(entityTypeLabel('camp_medical_purge')).toBe('Borrado de fichas médicas de colonia');
+  });
+
   it('lists changed fields with friendly names, keeps unknown ones as they are and shows a dash for none', () => {
     expect(changedFieldsLabel(['category', 'whatsapp'])).toBe('Categoría, WhatsApp');
     expect(changedFieldsLabel(['password'])).toBe('Contraseña');

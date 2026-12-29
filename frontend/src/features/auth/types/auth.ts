@@ -22,7 +22,10 @@ export type Capability =
   | 'audit:read'
   | 'backup:run'
   | 'standings:refresh'
-  | 'rentals:manage';
+  | 'rentals:manage'
+  | 'camp:read'
+  | 'camp:manage'
+  | 'camp:medical';
 
 /** The signed-in account as returned by `POST /auth/login`, with the capabilities of its role. */
 export interface AuthUser {

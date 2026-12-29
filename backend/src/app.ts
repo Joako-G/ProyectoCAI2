@@ -15,6 +15,15 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
+import { createCampChargeReceiptService } from './modules/camp/camp-charge.receipt.js';
+import { createCampChargeRouter } from './modules/camp/camp-charge.routes.js';
+import type { CampChargeService } from './modules/camp/camp-charge.service.js';
+import { createCampEnrollmentRouter } from './modules/camp/camp-enrollment.routes.js';
+import type { CampEnrollmentService } from './modules/camp/camp-enrollment.service.js';
+import { createCampMedicalPurgeRouter } from './modules/camp/camp-medical.routes.js';
+import type { CampMedicalService } from './modules/camp/camp-medical.service.js';
+import { createCampSeasonRouter } from './modules/camp/camp-season.routes.js';
+import type { CampSeasonService } from './modules/camp/camp-season.service.js';
 import { createCashCountRouter } from './modules/cashcount/cashcount.routes.js';
 import type { CashCountService } from './modules/cashcount/cashcount.service.js';
 import { createExpenseRouter } from './modules/expenses/expense.routes.js';
@@ -79,6 +88,13 @@ export interface AppDependencies {
   trialClassService?: TrialClassService;
   // Rentals of club spaces (RF-16), served under /api/rentals.
   rentalService?: RentalService;
+  // The summer camp season and its tariffs, served under /api/camp.
+  campSeasonService?: CampSeasonService;
+  // Summer camp enrollments and their medical records, served together under /api/camp/enrollments.
+  campEnrollmentService?: CampEnrollmentService;
+  campMedicalService?: CampMedicalService;
+  // Summer camp charges and their receipts, served under /api/camp/charges.
+  campChargeService?: CampChargeService;
   // The receipt PDF download; the route is mounted only when it is present.
   receiptPdfService?: Pick<ReceiptPdfService, 'render'>;
   reportService?: Pick<ReportService, 'revenue' | 'disciplineSettlement' | 'disciplineIncome'>;
@@ -173,6 +189,21 @@ if (options.trialClassService) {
 if (options.rentalService) {
   // Reading needs payments:read; the catalog writes add rentals:manage, a charge payments:collect and an annulment payments:annul themselves.
   app.use('/api/rentals', requireCapability(authenticate, 'payments:read'), createRentalRouter(options.rentalService, authenticate, createRentalReceiptService({ charges: options.rentalService.charges, tenants: options.rentalService.catalog, users: repository })));
+}
+if (options.campEnrollmentService && options.campMedicalService) {
+  // Mounted before the season router, which would ask for camp:manage on every write. The router adds its own capabilities.
+  app.use('/api/camp/enrollments', requireCapability(authenticate, 'camp:read'), createCampEnrollmentRouter(options.campEnrollmentService, options.campMedicalService, authenticate));
+}
+if (options.campMedicalService) {
+  // Before the season router. Deleting the health data of a whole season asks for both capabilities.
+  app.use('/api/camp/season/medical-purge', requireCapability(authenticate, 'camp:manage'), requireCapability(authenticate, 'camp:medical'), createCampMedicalPurgeRouter(options.campMedicalService, authenticate));
+}
+if (options.campChargeService) {
+  // Before the season router, like the enrollments. Charging adds payments:collect and annulling payments:annul.
+  app.use('/api/camp/charges', requireCapability(authenticate, 'camp:read'), createCampChargeRouter(options.campChargeService, authenticate, createCampChargeReceiptService({ charges: options.campChargeService, users: repository })));
+}
+if (options.campSeasonService) {
+  app.use('/api/camp', requireCapabilityByMethod(authenticate, { read: 'camp:read', write: 'camp:manage' }), createCampSeasonRouter(options.campSeasonService, authenticate));
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.

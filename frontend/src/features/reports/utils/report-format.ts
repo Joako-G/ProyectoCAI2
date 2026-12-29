@@ -25,6 +25,7 @@ const CONCEPT_LABEL: Record<IncomeConcept, string> = {
   carnetReplacement: 'Reposición de carnet',
   trialClass: 'Clases de prueba',
   rental: 'Alquileres',
+  camp: 'Colonia',
 };
 
 export const conceptTotalLabel = (concept: IncomeConcept) => CONCEPT_LABEL[concept];

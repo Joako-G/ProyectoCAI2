@@ -39,6 +39,12 @@ describe('audit service', () => {
     expect((await service.list())[0]!.changedFields).toEqual([]);
   });
 
+  it('names the system as the actor of what the server did by itself', async () => {
+    const { service } = await setup();
+    await service.record({ actorId: 'system', action: 'delete', entityType: 'camp_medical_purge', entityId: '2026-12-14_2' });
+    expect((await service.list())[0]!.actor).toEqual({ id: 'system', name: 'Sistema', role: 'system' });
+  });
+
   it('lists the newest entry first', async () => {
     let tick = 0;
     const { service } = await setup({ now: () => new Date(Date.UTC(2026, 10, 1, 12, tick++)) });

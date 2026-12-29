@@ -109,7 +109,26 @@ describe('audit labels', () => {
     expect(await labelOf(service, 'surcharge_tiers', 'surcharge_tiers')).toBe('Recargos por pago tardío');
     expect(await labelOf(service, 'proration_rule', 'proration_rule')).toBe('Prorrateo');
     expect(await labelOf(service, 'deregistration_threshold', 'deregistration_threshold')).toBe('Baja por falta de pago');
+    expect(await labelOf(service, 'camp_season', 'camp_season')).toBe('Temporada de colonia');
     for (const source of Object.values(all)) expect(source).not.toHaveBeenCalled();
+  });
+
+  it('names a camp enrollment and its medical record by kind and id only, never by the child', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'camp_enrollment', 'camp-0000-1111')).toBe('Inscripción de colonia camp-000…');
+    expect(await labelOf(service, 'camp_medical_record', 'camp-0000-1111')).toBe('Ficha médica de colonia camp-000…');
+  });
+
+  it('names a purge of medical records by its season and count, read from its id', async () => {
+    const { service } = await setup(sources());
+    expect(await labelOf(service, 'camp_medical_purge', '2026-12-14_12')).toBe('Borrado de fichas médicas de colonia (temporada desde el 14/12/2026): 12 fichas');
+    expect(await labelOf(service, 'camp_medical_purge', '2026-12-14_1')).toBe('Borrado de fichas médicas de colonia (temporada desde el 14/12/2026): 1 ficha');
+    expect(await labelOf(service, 'camp_medical_purge', 'something-else')).toBe('Borrado de fichas médicas de colonia somethin…');
+  });
+
+  it('names a camp charge by its receipt number, never by the child', async () => {
+    const { service } = await setup({ ...sources(), campCharges: async () => [{ id: 'charge-1', receiptNumber: 12 }] });
+    expect(await labelOf(service, 'camp_charge', 'charge-1')).toBe('Cobro de colonia N.º 12');
   });
 
   it('names a backup by the day it was made, read from its folder name without any source', async () => {

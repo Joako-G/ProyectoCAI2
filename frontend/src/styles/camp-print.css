@@ -1,0 +1,23 @@
+/* The turno list of the summer camp: one line per phone and person, and a ruled cell to sign at pick-up. */
+.camp-list-table__lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.camp-list-table__signature {
+  min-width: 9rem;
+  height: 2.6rem;
+  border-bottom: 1px solid currentColor;
+}
+
+@media print {
+  .camp-list-table__signature {
+    min-width: 35mm;
+    height: 11mm;
+  }
+
+  .camp-list-table tr {
+    break-inside: avoid;
+  }
+}
