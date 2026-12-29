@@ -121,7 +121,13 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
   - Rule 11 in the backend and the form. On an edit the age is checked only when the birth date changes. Names (child, authorized persons, guardian) need letters and no digits.
   - RED observed: 3 focus tests, then 4 backend and 5 frontend tests. GREEN observed: backend camp suites 13 files / 122 tests, frontend `src/features/camp` 11 files / 68 tests, both typechecks.
   - Browser check on a throwaway database: 4 years refused, exactly 5 accepted, errors on leaving a field, focus on the first error, saved enrollment opens its detail.
-  - Not done: the medical record form still has no focus on its first error.
+
+- 2026-12-29: the medical record is the second step of a new enrollment (route: inline, parent), so it no longer has to be opened from the list. Frontend only.
+  - The enrollment is saved at the end of step 1: a failed or postponed record ("Cargar después") never loses it nor enrolls twice. Both ways end in the detail, where the charge is. Without `camp:medical` there is a single step.
+  - "Firmado por" starts with the guardian of the consent and can be changed. No answer is assumed. The form uses two columns, marks the optional data and focuses its first error.
+  - RED observed: the 3 new flow tests. GREEN observed: frontend `src/features/camp` 11 files / 71 tests and typecheck.
+  - Browser check on a throwaway database: enrollment, record with an allergy (detail required), saved, shown in the detail.
+  - Not done: the list does not say which children have no medical record.
 
 ## Next step
 Feature complete on `manu`; push and PR are the user's decision.

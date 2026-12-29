@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FocusEvent, type FormEvent } from 'react';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { formatIsoDate } from '../../members/utils/member-format';
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH } from '../../members/utils/member-validation';
+import { useFocusFirstError } from '../hooks/useFocusFirstError';
 import type { CampSeason } from '../types/camp';
 import type { CampEnrollmentInput, NewCampEnrollmentInput, PickupPerson } from '../types/enrollment';
 import { MODALITY_LABEL, TURNO_LABEL } from '../utils/camp-labels';
@@ -28,6 +29,7 @@ interface EnrollmentFormProps {
   saving: boolean;
   serverErrors?: EnrollmentFormErrors;
   serverMessage?: string;
+  submitLabel: string;
   onSubmit: (input: CampEnrollmentInput | NewCampEnrollmentInput) => void;
   onCancel: () => void;
 }
@@ -66,13 +68,12 @@ function errorKeyOf(name: keyof EnrollmentFormValues): string {
 
 /** The paper form "Colonia de Vacaciones". Validates each field when it is left and all of them on submit, and reports the body through `onSubmit`. */
 export function EnrollmentForm(props: EnrollmentFormProps) {
-  const { initialValues, isNew, storedStartsOn, storedBirthDate, periodLocked, season, today, saving, serverErrors, serverMessage, onSubmit, onCancel } = props;
+  const { initialValues, isNew, storedStartsOn, storedBirthDate, periodLocked, season, today, saving, serverErrors, serverMessage, submitLabel, onSubmit, onCancel } = props;
   const [values, setValues] = useState(initialValues);
   // Error keys on show: the fields the user already left, plus the wrong ones of a refused save.
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [refused, setRefused] = useState<EnrollmentFormErrors>({});
-  const [focusRequest, setFocusRequest] = useState(0);
-  const formRef = useRef<HTMLFormElement>(null);
+  const { formRef, focusFirstError } = useFocusFirstError();
   const endDateId = useId();
   const validation = validateEnrollmentForm(values, { today, season, isNew, storedStartsOn, storedBirthDate });
   const errors: EnrollmentFormErrors = { ...refused, ...Object.fromEntries(Object.entries(validation.errors).filter(([key]) => checked.has(key))) };
@@ -81,13 +82,8 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
   useEffect(() => {
     if (!serverErrors) return;
     setRefused(serverErrors);
-    if (Object.keys(serverErrors).length > 0) setFocusRequest((current) => current + 1);
-  }, [serverErrors]);
-
-  // The form is longer than the screen, so a refused save goes to the first wrong field instead of looking like nothing happened.
-  useEffect(() => {
-    if (focusRequest > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [focusRequest]);
+    if (Object.keys(serverErrors).length > 0) focusFirstError();
+  }, [serverErrors, focusFirstError]);
 
   const check = (keys: readonly string[]) => setChecked((current) => new Set([...current, ...keys]));
 
@@ -123,7 +119,7 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
       return;
     }
     check(Object.keys(validation.errors));
-    setFocusRequest((current) => current + 1);
+    focusFirstError();
   }
 
   return (
@@ -185,7 +181,7 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
 
       {serverMessage ? <p className="form-alert" role="alert">{serverMessage}</p> : null}
       <div className="member-form__actions">
-        <button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : 'Guardar inscripción'}</button>
+        <button type="submit" className="button button--primary" disabled={saving}>{saving ? 'Guardando…' : submitLabel}</button>
         <button type="button" className="button button--secondary" disabled={saving} onClick={onCancel}>Cancelar</button>
       </div>
     </form>

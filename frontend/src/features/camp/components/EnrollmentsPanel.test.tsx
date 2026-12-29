@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../members/test/fixtures';
 import { todayInClub } from '../../members/utils/member-format';
-import { buildCampSeason, buildCharge, buildEnrollment } from '../test/fixtures';
+import { buildCampSeason, buildCharge, buildEnrollment, buildMedicalRecord } from '../test/fixtures';
 import { bodyOf, callsTo, stubCampApi, type Handler } from '../test/stub-api';
 import { EnrollmentsPanel } from './EnrollmentsPanel';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const LIST = 'GET /api/camp/enrollments';
+/** With the medical record as the next step; without `camp:medical` the button says "Guardar inscripción". */
+const SAVE = 'Guardar y continuar';
 const CREATE = 'POST /api/camp/enrollments';
 
 const mora = buildEnrollment();
@@ -128,11 +130,73 @@ describe('EnrollmentsPanel new enrollment', () => {
     });
   });
 
+  describe('medical record step', () => {
+    const created = buildEnrollment({ id: 'enr-3', firstName: 'Lia', lastName: 'Ruiz', consent: { ...mora.consent, guardianName: 'Ana Ruiz' } });
+    const MEDICAL = '/api/camp/enrollments/enr-3/medical';
+
+    async function reachMedicalStep(saveMedical: Handler) {
+      const fetchMock = stubApi({
+        [CREATE]: () => jsonResponse(created, 201),
+        'GET /api/camp/enrollments/enr-3': () => jsonResponse(created),
+        'GET /api/camp/charges?enrollmentId=enr-3': () => jsonResponse([]),
+        [`GET ${MEDICAL}`]: () => jsonResponse(buildMedicalRecord({ enrollmentId: 'enr-3' })),
+        [`PUT ${MEDICAL}`]: saveMedical,
+      });
+      const user = userEvent.setup();
+      render(<EnrollmentsPanel {...all} />);
+      await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
+      expect(screen.getByText('Paso 1 de 2 · Datos')).toBeInTheDocument();
+      await fillForm(user);
+      await user.click(screen.getByRole('button', { name: SAVE }));
+      expect(await screen.findByText('Paso 2 de 2 · Ficha médica')).toBeInTheDocument();
+      return { fetchMock, user };
+    }
+
+    async function answerAllNo(user: ReturnType<typeof userEvent.setup>) {
+      for (const no of screen.getAllByRole('radio', { name: 'No' })) await user.click(no);
+    }
+
+    it('follows the enrollment, signed by the guardian, and ends in the detail', async () => {
+      const { fetchMock, user } = await reachMedicalStep(() => jsonResponse(buildMedicalRecord({ enrollmentId: 'enr-3' })));
+      expect(screen.getByLabelText('Firmado por')).toHaveValue('Ana Ruiz');
+
+      // Health data is never assumed: every question must be answered.
+      await user.click(screen.getByRole('button', { name: 'Guardar ficha médica' }));
+      expect(screen.getAllByRole('radio', { name: 'Sí' })[0]).toHaveFocus();
+      expect(callsTo(fetchMock, `PUT ${MEDICAL}`)).toHaveLength(0);
+
+      await answerAllNo(user);
+      await user.click(screen.getByRole('button', { name: 'Guardar ficha médica' }));
+      expect(await screen.findByRole('heading', { name: 'Lia Ruiz' })).toBeInTheDocument();
+      expect(bodyOf(fetchMock, `PUT ${MEDICAL}`)).toMatchObject({ allergic: false, takesMedication: false, signedBy: 'Ana Ruiz' });
+      expect(callsTo(fetchMock, CREATE)).toHaveLength(1);
+    });
+
+    it('keeps the answers when the save fails and never enrolls twice', async () => {
+      let failed = false;
+      const { fetchMock, user } = await reachMedicalStep(() => (failed ? jsonResponse(buildMedicalRecord({ enrollmentId: 'enr-3' })) : ((failed = true), new Response('', { status: 500 }))));
+      await answerAllNo(user);
+      await user.click(screen.getByRole('button', { name: 'Guardar ficha médica' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo completar la operación. Intente de nuevo.');
+
+      await user.click(screen.getByRole('button', { name: 'Guardar ficha médica' }));
+      expect(await screen.findByRole('heading', { name: 'Lia Ruiz' })).toBeInTheDocument();
+      expect(callsTo(fetchMock, CREATE)).toHaveLength(1);
+    });
+
+    it('can be left for later', async () => {
+      const { fetchMock, user } = await reachMedicalStep(() => new Response('', { status: 500 }));
+      await user.click(screen.getByRole('button', { name: 'Cargar después' }));
+      expect(await screen.findByRole('heading', { name: 'Lia Ruiz' })).toBeInTheDocument();
+      expect(callsTo(fetchMock, `PUT ${MEDICAL}`)).toHaveLength(0);
+    });
+  });
+
   it('does not send an incomplete form', async () => {
     const fetchMock = stubApi();
     render(<EnrollmentsPanel {...all} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+    await userEvent.click(screen.getByRole('button', { name: SAVE }));
 
     expect(screen.getByLabelText('Nombre')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Ingrese el teléfono del papá o de la mamá.')).toBeInTheDocument();
@@ -178,7 +242,7 @@ describe('EnrollmentsPanel new enrollment', () => {
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
     await fillForm(user);
     await user.clear(screen.getByLabelText(missing));
-    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+    await user.click(screen.getByRole('button', { name: SAVE }));
 
     expect(screen.getByLabelText(focused)).toHaveFocus();
     expect(callsTo(fetchMock, CREATE)).toHaveLength(0);
@@ -193,7 +257,7 @@ describe('EnrollmentsPanel new enrollment', () => {
     render(<EnrollmentsPanel {...all} />);
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
     await fillForm(user);
-    await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
+    await user.click(screen.getByRole('button', { name: SAVE }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     if (status === 400) {

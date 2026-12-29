@@ -878,6 +878,11 @@
   list-style: none;
 }
 
+/* The camp enrollment card has no gap of its own. */
+.payments-section > .stepper {
+  margin: 10px 0;
+}
+
 .stepper__item {
   flex: 1 1 auto;
   display: flex;

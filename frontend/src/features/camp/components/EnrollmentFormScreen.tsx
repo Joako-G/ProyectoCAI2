@@ -10,6 +10,7 @@ import {
   translateEnrollmentFieldErrors,
   type EnrollmentFormErrors,
 } from '../utils/enrollment-validation';
+import { CampEnrollmentSteps } from './CampEnrollmentSteps';
 import { EnrollmentForm } from './EnrollmentForm';
 
 interface EnrollmentFormScreenProps {
@@ -17,6 +18,8 @@ interface EnrollmentFormScreenProps {
   enrollment?: CampEnrollment;
   /** A live charge locks the modality and the start date. */
   periodLocked: boolean;
+  /** A new enrollment goes on to the medical record, so it is the first of two steps. */
+  medicalNext: boolean;
   season?: CampSeason;
   today: string;
   onSaved: (enrollment: CampEnrollment) => void;
@@ -24,7 +27,7 @@ interface EnrollmentFormScreenProps {
 }
 
 /** Container: owns the request of the shared create / edit form. */
-export function EnrollmentFormScreen({ enrollment, periodLocked, season, today, onSaved, onCancel }: EnrollmentFormScreenProps) {
+export function EnrollmentFormScreen({ enrollment, periodLocked, medicalNext, season, today, onSaved, onCancel }: EnrollmentFormScreenProps) {
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<{ message: string; fieldErrors: EnrollmentFormErrors }>();
 
@@ -43,6 +46,7 @@ export function EnrollmentFormScreen({ enrollment, periodLocked, season, today, 
   return (
     <section className="card payments-section" aria-label={enrollment ? 'Editar inscripción' : 'Nueva inscripción'}>
       <h2 className="payments-section__title">{enrollment ? 'Editar inscripción' : 'Nueva inscripción'}</h2>
+      {medicalNext ? <CampEnrollmentSteps current={1} /> : null}
       <EnrollmentForm
         initialValues={enrollment ? toEnrollmentFormValues(enrollment) : emptyEnrollmentForm(today)}
         isNew={!enrollment}
@@ -54,6 +58,7 @@ export function EnrollmentFormScreen({ enrollment, periodLocked, season, today, 
         saving={saving}
         serverErrors={failure?.fieldErrors}
         serverMessage={failure?.message}
+        submitLabel={medicalNext ? 'Guardar y continuar' : 'Guardar inscripción'}
         onSubmit={(input) => void save(input)}
         onCancel={onCancel}
       />
