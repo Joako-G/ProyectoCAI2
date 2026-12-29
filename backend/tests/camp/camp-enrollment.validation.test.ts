@@ -21,9 +21,12 @@ describe('camp end date', () => {
   it.each([
     ['week', '2027-01-04', '2027-01-10'],
     ['fortnight', '2027-01-04', '2027-01-18'],
-    ['month', '2027-01-04', '2027-02-02'],
+    ['month', '2027-01-04', '2027-01-31'],
+    ['month', '2027-01-29', '2027-01-31'],
+    ['month', '2026-12-14', '2026-12-31'],
     ['fortnight', '2026-12-28', '2027-01-11'],
-    ['month', '2027-02-15', '2027-03-16'],
+    ['month', '2027-02-15', '2027-02-28'],
+    ['month', '2028-02-15', '2028-02-29'],
   ] as const)('gives a %s from %s the end date %s', (modality, startsOn, endsOn) => {
     expect(campEndDate(startsOn, modality, '2030-12-31')).toBe(endsOn);
   });

@@ -36,7 +36,7 @@ describe('camp enrollment service', () => {
   });
 
   it.each([
-    ['month', '2027-01-29', '2027-02-27'],
+    ['month', '2027-01-29', '2027-01-31'],
     ['month', '2027-02-15', '2027-02-28'],
     ['fortnight', '2027-02-12', '2027-02-26'],
     ['fortnight', '2027-02-15', '2027-02-28'],
@@ -111,7 +111,7 @@ describe('camp enrollment service', () => {
     expect(recorded.at(-1)).toEqual({ actorId: ACTOR, action: 'update', entityType: 'camp_enrollment', entityId: created.id, changedFields: [] });
 
     const updated = await service.update(created.id, enrollmentBody({ dni: '50111333', modality: 'month', consent: { guardianName: 'Otra', givenOn: '2026-12-01' } }), ACTOR);
-    expect(updated).toMatchObject({ dni: '50111333', memberId: 'member-1', endsOn: '2027-02-02', pickupPersons: [], consent: created.consent, createdAt: created.createdAt });
+    expect(updated).toMatchObject({ dni: '50111333', memberId: 'member-1', endsOn: '2027-01-31', pickupPersons: [], consent: created.consent, createdAt: created.createdAt });
     expect(await service.getById(created.id)).toEqual(updated);
     expect(recorded.at(-1)!.changedFields).toEqual(['dni', 'endsOn', 'memberId', 'modality', 'pickupPersons']);
   });

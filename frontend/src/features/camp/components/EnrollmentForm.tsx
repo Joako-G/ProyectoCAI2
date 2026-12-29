@@ -85,6 +85,7 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
   const periodKept = storedEndsOn !== undefined && values.startsOn === initialValues.startsOn && values.modality === initialValues.modality;
   const period = values.modality && !periodKept ? campPeriod(values.startsOn, values.modality, season?.endDate) : undefined;
   const endsOn = periodKept ? storedEndsOn : period?.endsOn;
+  const wholeMonth = values.modality === 'month';
 
   useEffect(() => {
     if (!serverErrors) return;
@@ -160,7 +161,9 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
         </div>
         {period && period.days < period.fullDays && !validation.errors.startsOn ? (
           <p className="member-form__hint" role="status">
-            {`La colonia termina el ${formatIsoDate(period.endsOn)}: ${period.days === 1 ? 'es 1 día' : `son ${period.days} días`} en lugar de ${period.fullDays}, al precio completo de la modalidad.`}
+            {wholeMonth ? 'El mes completo' : 'La colonia'}
+            {` termina el ${formatIsoDate(period.endsOn)}: ${period.days === 1 ? 'es 1 día' : `son ${period.days} días`}`}
+            {wholeMonth ? '' : ` en lugar de ${period.fullDays}`}, al precio completo de la modalidad.
           </p>
         ) : null}
         {periodLocked ? <p className="member-form__hint">Ya está cobrada: para cambiar modalidad o fechas anulá el cobro.</p> : null}

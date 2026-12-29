@@ -174,6 +174,6 @@ describe('camp enrollment with a charge (modality and dates are locked)', () => 
     const { service, charges, enrollment, charge } = await locked();
     await expect(service.update(enrollment.id, enrollmentBody({ motherPhone: '3825550009', turno: 'afternoon', address: 'Otra 1' }), ACTOR)).resolves.toMatchObject({ motherPhone: '3825550009' });
     await charges.annul(charge.id, 'Cambio de modalidad', 'user-head');
-    await expect(service.update(enrollment.id, enrollmentBody({ modality: 'month' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-02-02' });
+    await expect(service.update(enrollment.id, enrollmentBody({ modality: 'month' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-01-31' });
   });
 });

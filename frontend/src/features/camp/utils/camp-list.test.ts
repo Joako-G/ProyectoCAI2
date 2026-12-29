@@ -4,7 +4,7 @@ import { countCampList, filterCampList, NO_LIST_FILTERS, seasonMark, stayBar, st
 
 const today = '2026-12-20';
 const mora = buildEnrollment();
-const teo = buildEnrollment({ id: 'enr-2', firstName: 'Teófilo', lastName: 'Núñez', dni: '51222333', turno: 'afternoon', modality: 'month', startsOn: '2027-01-04', endsOn: '2027-02-02' });
+const teo = buildEnrollment({ id: 'enr-2', firstName: 'Teófilo', lastName: 'Núñez', dni: '51222333', turno: 'afternoon', modality: 'month', startsOn: '2027-01-04', endsOn: '2027-01-31' });
 const list = { enrollments: [mora, teo], charged: new Set(['enr-1']) };
 const idsWith = (filters: Partial<typeof NO_LIST_FILTERS>) => filterCampList(list, { ...NO_LIST_FILTERS, ...filters }, today).map(({ id }) => id);
 

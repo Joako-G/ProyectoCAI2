@@ -112,21 +112,25 @@ describe('EnrollmentsPanel list', () => {
 });
 
 describe('EnrollmentsPanel new enrollment', () => {
-  it('ends the period with the season and warns that it has fewer days at the full price', async () => {
+  it('shows when the period ends and warns that it has fewer days at the full price', async () => {
     stubApi();
     const user = userEvent.setup();
     render(<EnrollmentsPanel {...all} />);
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
 
     await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
-    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-29');
-    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('27/02/2027');
-    expect(screen.queryByText(/La colonia termina/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2027-01-20');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('31/01/2027');
+    expect(screen.getByText('El mes completo termina el 31/01/2027: son 12 días, al precio completo de la modalidad.')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Quincena');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('03/02/2027');
+    expect(screen.queryByText(/termina el/)).not.toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Fecha de inicio'));
     await user.type(screen.getByLabelText('Fecha de inicio'), '2027-02-15');
     expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('28/02/2027');
-    expect(screen.getByText('La colonia termina el 28/02/2027: son 14 días en lugar de 30, al precio completo de la modalidad.')).toBeInTheDocument();
+    expect(screen.getByText('La colonia termina el 28/02/2027: son 14 días en lugar de 15, al precio completo de la modalidad.')).toBeInTheDocument();
 
     // A Saturday is refused at once: the next control is a button, so leaving the field would not show it.
     const weekend = 'La colonia es de lunes a viernes: elija un día de semana.';
@@ -154,7 +158,7 @@ describe('EnrollmentsPanel new enrollment', () => {
     await user.click(await screen.findByRole('button', { name: 'Nueva inscripción' }));
 
     await fillForm(user);
-    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('02/02/2027');
+    expect(screen.getByLabelText('Fecha de fin')).toHaveTextContent('31/01/2027');
     expect(screen.getByText('Los padres no necesitan figurar.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Agregar persona' }));
     await user.click(screen.getByRole('button', { name: 'Agregar persona' }));

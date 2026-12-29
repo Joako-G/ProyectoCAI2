@@ -25,8 +25,9 @@ const DNI_MESSAGE = 'DNI must have 7 or 8 digits';
 const PHONE_MESSAGE = 'Phone must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 const DATE_MESSAGE = 'Must be a date as YYYY-MM-DD';
 
-// "Mes completo" covers 30 days, "quincena" 15 and "semana" 7, counting the start day as the first one.
-const MODALITY_DAYS: Record<CampModality, number> = { week: 7, fortnight: 15, month: 30 };
+// Calendar days, weekends included, counting the start day as the first one. "Mes completo" has no fixed length: it lasts
+// until the end of the calendar month it starts in (the club's answer, 2026-12-29).
+const MODALITY_DAYS: Record<Exclude<CampModality, 'month'>, number> = { week: 7, fortnight: 15 };
 
 /** The camp runs from Monday to Friday. Takes a date already checked. */
 export function weekdayError(startsOn: string): string | undefined {
@@ -37,7 +38,8 @@ export function weekdayError(startsOn: string): string | undefined {
 /** The last day of the period, inclusive, and never after the season. Takes a date already checked to be within it. */
 export function campEndDate(startsOn: string, modality: CampModality, seasonEnd: string): string {
   const date = new Date(`${startsOn}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + MODALITY_DAYS[modality] - 1);
+  if (modality === 'month') date.setUTCMonth(date.getUTCMonth() + 1, 0);
+  else date.setUTCDate(date.getUTCDate() + MODALITY_DAYS[modality] - 1);
   const endsOn = date.toISOString().slice(0, 10);
   return endsOn < seasonEnd ? endsOn : seasonEnd;
 }

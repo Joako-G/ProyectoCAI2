@@ -8,12 +8,17 @@ describe('campPeriod', () => {
   it('counts the start day as the first one', () => {
     expect(campPeriod('2026-12-14', 'week', seasonEnd)).toEqual({ endsOn: '2026-12-20', days: 7, fullDays: 7 });
     expect(campPeriod('2026-12-14', 'fortnight', seasonEnd)).toEqual({ endsOn: '2026-12-28', days: 15, fullDays: 15 });
-    expect(campPeriod('2026-12-14', 'month', seasonEnd)).toEqual({ endsOn: '2027-01-12', days: 30, fullDays: 30 });
+  });
+
+  it('ends a whole month on the last day of the month it starts in', () => {
+    expect(campPeriod('2027-01-01', 'month', seasonEnd)).toEqual({ endsOn: '2027-01-31', days: 31, fullDays: 31 });
+    expect(campPeriod('2027-01-20', 'month', seasonEnd)).toEqual({ endsOn: '2027-01-31', days: 12, fullDays: 31 });
+    expect(campPeriod('2026-12-14', 'month')).toEqual({ endsOn: '2026-12-31', days: 18, fullDays: 31 });
   });
 
   it('ends with the season at the latest', () => {
-    expect(campPeriod('2027-01-30', 'month', seasonEnd)).toEqual({ endsOn: '2027-02-28', days: 30, fullDays: 30 });
-    expect(campPeriod('2027-02-15', 'month', seasonEnd)).toEqual({ endsOn: '2027-02-28', days: 14, fullDays: 30 });
+    expect(campPeriod('2027-02-15', 'fortnight', seasonEnd)).toEqual({ endsOn: '2027-02-28', days: 14, fullDays: 15 });
+    expect(campPeriod('2027-02-01', 'month', '2027-02-19')).toEqual({ endsOn: '2027-02-19', days: 19, fullDays: 28 });
   });
 
   it('is empty without a start date or after the season', () => {

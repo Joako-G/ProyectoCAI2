@@ -27,11 +27,12 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 12. No period goes past the season end: it is cut there and keeps the full price of the modality (user's decision, 2026-12-29).
 13. Modalities: also by the week, 7 days for $70.000, charged in full even when fewer days are left (user's decision, 2026-12-29).
 14. The start date must be a day from Monday to Friday (user's decision, 2026-12-29).
+15. The quincena is 15 calendar days, weekends included; the mes completo lasts until the last day of the calendar month it starts in (the club's answer through the user, 2026-12-29).
 
 ## Proposed defaults (accepted by the user with the plan, 2026-12-22)
 - D1 — Only the medical record is deleted at season end; the enrollment and its payment stay (payments are append-only and feed the cash count and reports, RNF-08).
 - D2 — One payment at enrollment for the whole modality; no installments, no surcharge.
-- D3 — "Mes completo" covers 30 days from the start date; "quincena" covers 15 days. The secretary types the start date.
+- D3 — (replaced for the month by answer 15) "Mes completo" covers 30 days from the start date; "quincena" covers 15 days. The secretary types the start date.
 - D4 — Medical data is personal data of minors and health data (sensitive under Ley 25.326): a separate capability to read it, the guardian's consent recorded on the enrollment, never in audit entries, logs or receipts.
 - D5 — DNI uses the members rule (7–8 digits, dots and spaces stripped) and is required, as on the paper form.
 - D6 — The member discount applies only when the linked member is active at the time of the charge (accepted by the user, 2026-12-23).
@@ -151,3 +152,7 @@ Feature complete on `manu`; push and PR are the user's decision.
   - The week price is set in Temporada like the other two, and a fixed discount must be smaller than each of the three prices.
   - A start date already stored on a weekend does not block correcting other data.
   - To confirm with the club: whether the days are counted as calendar days (today: 7, 15 and 30 with weekends), camp days or by calendar month; and whether the three discounts also apply to the week (today they do).
+
+- 2026-12-29: the mes completo ends with its calendar month (route: inline, parent), no longer after 30 days. Stored enrollments keep their end date until their modality or start date changes.
+  - The form says how many days are left when a month has already begun. The price does not change.
+  - To confirm with the club: the price of a mes completo that starts late (today the full one; from day 18 of a 31-day month a quincena lasts longer and costs less), days lost to holidays or rain, discounts on the week, and whether the week is 7 days or Monday to Friday.
