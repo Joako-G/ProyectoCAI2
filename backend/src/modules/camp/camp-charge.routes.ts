@@ -1,13 +1,19 @@
 import { Router } from 'express';
 import { requireCapability } from '../../middlewares/require-role.js';
 import type { Authenticator } from '../auth/auth.session.js';
+import type { CampChargeDeliveryService } from './camp-charge.delivery.js';
 import type { CampChargeReceiptService } from './camp-charge.receipt.js';
 import type { CampChargeService } from './camp-charge.service.js';
 
 // Mounted at /api/camp/charges behind requireCapability('camp:read'). Taking money and annulling it use the same
 // capabilities as the other charges: payments:collect and payments:annul. The actor is always the signed-in user, and
 // the price and the date are decided by the service.
-export function createCampChargeRouter(service: CampChargeService, authenticate: Authenticator, receipts: Pick<CampChargeReceiptService, 'render'>): Router {
+export function createCampChargeRouter(
+  service: CampChargeService,
+  authenticate: Authenticator,
+  receipts: Pick<CampChargeReceiptService, 'render'>,
+  delivery?: CampChargeDeliveryService,
+): Router {
   const router = Router();
   const collect = requireCapability(authenticate, 'payments:collect');
   const annul = requireCapability(authenticate, 'payments:annul');
@@ -26,6 +32,14 @@ export function createCampChargeRouter(service: CampChargeService, authenticate:
     response.setHeader('Cache-Control', 'no-store');
     response.end(pdf.content);
   });
+
+  if (delivery) {
+    // The links that open WhatsApp with the message for each parent. They carry phones, so nothing may cache them.
+    router.get('/:id/whatsapp', async (request, response) => {
+      response.setHeader('Cache-Control', 'no-store');
+      response.json(await delivery.forCharge(String(request.params.id)));
+    });
+  }
 
   router.get('/:id', async (request, response) => {
     response.json(await service.getById(String(request.params.id)));

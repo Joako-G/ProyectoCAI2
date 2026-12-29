@@ -22,7 +22,7 @@ describe('CampView', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Temporada' }));
     expect(screen.getByRole('tab', { name: 'Temporada' })).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByLabelText('Quincena')).toHaveValue('120000');
+    expect(await screen.findByLabelText('Precio (precio 2)')).toHaveValue('120.000');
     expect(screen.getByRole('button', { name: 'Borrar las fichas médicas de la temporada' })).toBeInTheDocument();
   });
 

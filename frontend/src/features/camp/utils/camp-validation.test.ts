@@ -1,39 +1,63 @@
 import { describe, expect, it } from 'vitest';
-import { buildCampSeason } from '../test/fixtures';
-import { toFormValues, validateSeasonForm } from './camp-validation';
+import { buildCampSeason, DAILY_RATE } from '../test/fixtures';
+import { discountWarning, newDiscount, newRate, toFormValues, validateSeasonForm, type SeasonFormValues } from './camp-validation';
 
-const values = (overrides: Partial<ReturnType<typeof toFormValues>> = {}) => ({ ...toFormValues(buildCampSeason()), ...overrides });
+const stored = buildCampSeason({ rates: [...buildCampSeason().rates, DAILY_RATE] });
+const values = (overrides: Partial<SeasonFormValues> = {}): SeasonFormValues => ({ ...toFormValues(stored), ...overrides });
+const withRate = (change: object, index = 0) => values({ rates: values().rates.map((rate, position) => (position === index ? { ...rate, ...change } : rate)) });
+const withDiscount = (change: object, index = 0) => values({ discounts: values().discounts.map((rule, position) => (position === index ? { ...rule, ...change } : rule)) });
 
 describe('validateSeasonForm', () => {
   it('turns the typed values into a season', () => {
-    expect(validateSeasonForm(values())).toEqual({ errors: {}, season: buildCampSeason() });
+    expect(validateSeasonForm(values())).toEqual({ errors: {}, season: stored });
+    expect(validateSeasonForm(values({ discounts: [] })).season?.discounts).toEqual([]);
   });
 
   it('asks for both dates and an end after the start', () => {
-    expect(validateSeasonForm(values({ startDate: '' })).errors).toEqual({ startDate: 'Elegí la fecha de inicio.' });
-    expect(validateSeasonForm(values({ endDate: '' })).errors).toEqual({ endDate: 'Elegí la fecha de fin.' });
-    expect(validateSeasonForm(values({ endDate: '2026-12-14' })).errors)
-      .toEqual({ endDate: 'La fecha de fin debe ser posterior a la de inicio.' });
+    expect(validateSeasonForm(values({ startDate: '' })).errors).toEqual({ startDate: 'Elija la fecha de inicio.' });
+    expect(validateSeasonForm(values({ endDate: '' })).errors).toEqual({ endDate: 'Elija la fecha de fin.' });
+    expect(validateSeasonForm(values({ endDate: '2026-12-14' })).errors).toEqual({ endDate: 'La fecha de fin debe ser posterior a la de inicio.' });
   });
 
-  it('asks for whole pesos above zero and never accepts decimals', () => {
-    for (const monthPrice of ['', '0', '1500,50']) {
-      const result = validateSeasonForm(values({ monthPrice }));
-      expect(Object.keys(result.errors)).toEqual(['monthPrice']);
-      expect(result.season).toBeUndefined();
-    }
+  it.each(['', '0', '1500,50', '10000000'])('refuses "%s" as a price', (price) => {
+    const result = validateSeasonForm(withRate({ price }));
+    expect(Object.keys(result.errors)).toEqual(['rates.0.price']);
+    expect(result.season).toBeUndefined();
   });
 
-  it('keeps the fixed discounts below each price', () => {
-    const message = 'El descuento debe ser menor que los dos precios.';
-    expect(validateSeasonForm(values({ memberDiscountAmount: '120000' })).errors).toEqual({ memberDiscountAmount: message });
-    expect(validateSeasonForm(values({ cashDiscountAmount: '5000', monthPrice: '5000' })).errors.cashDiscountAmount).toBe(message);
+  it('needs the days only of a price by days', () => {
+    expect(Object.keys(validateSeasonForm(withRate({ days: '' })).errors)).toEqual(['rates.0.days']);
+    expect(Object.keys(validateSeasonForm(withRate({ days: '366' })).errors)).toEqual(['rates.0.days']);
+    expect(validateSeasonForm(withRate({ days: '', unit: 'daily' })).season?.rates[0]).toEqual({ id: 'week', name: 'Semana', price: 70000, unit: 'daily' });
   });
 
-  it('keeps the agreement discount between 1 and 100', () => {
-    for (const agreementDiscountPercent of ['', '0', '101']) {
-      expect(validateSeasonForm(values({ agreementDiscountPercent })).errors)
-        .toEqual({ agreementDiscountPercent: 'Ingresá un porcentaje entero entre 1 y 100.' });
-    }
+  it('needs a name no other entry of the list has', () => {
+    expect(validateSeasonForm(withRate({ name: ' ' })).errors).toEqual({ 'rates.0.name': 'Ingrese un nombre.' });
+    expect(validateSeasonForm(withRate({ name: 'semana ' }, 1)).errors).toEqual({ 'rates.1.name': 'Ya hay otro con ese nombre.' });
+    expect(validateSeasonForm(withDiscount({ name: 'SOCIO' }, 2)).errors).toEqual({ 'discounts.2.name': 'Ya hay otro con ese nombre.' });
+  });
+
+  it('takes a percentage from 1 to 100 and a larger amount in pesos', () => {
+    expect(validateSeasonForm(withDiscount({ value: '101' }, 1)).errors).toEqual({ 'discounts.1.value': 'Ingrese un porcentaje entero de 1 a 100.' });
+    expect(validateSeasonForm(withDiscount({ value: '101', kind: 'amount' }, 1)).errors).toEqual({});
+    expect(Object.keys(validateSeasonForm(withDiscount({ value: '0' })).errors)).toEqual(['discounts.0.value']);
+  });
+
+  it('starts a new price and a new discount empty, each with an id of its own', () => {
+    const [first, second] = [newRate(), newRate()];
+    expect(first).toMatchObject({ name: '', price: '', unit: 'daily' });
+    expect(first.id).not.toBe(second.id);
+    expect(newDiscount()).toMatchObject({ name: '', value: '', kind: 'amount', condition: 'none' });
+  });
+});
+
+describe('discountWarning', () => {
+  it('names the prices a discount would leave with nothing to charge', () => {
+    const { rates, discounts } = values();
+    expect(discountWarning(discounts[0]!, rates)).toBe('No se puede usar en: Por día (un solo día).');
+    expect(discountWarning({ ...discounts[0]!, value: '70000' }, rates)).toBe('No se puede usar en: Semana, Por día (un solo día).');
+    expect(discountWarning(discounts[1]!, rates)).toBeUndefined();
+    expect(discountWarning({ ...discounts[1]!, value: '100' }, rates)).toBe('Con el 100 % no queda importe para cobrar.');
+    expect(discountWarning({ ...discounts[0]!, value: '' }, rates)).toBeUndefined();
   });
 });

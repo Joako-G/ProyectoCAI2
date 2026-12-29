@@ -1,14 +1,15 @@
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PaymentMethod } from '../../payments/types/payment';
 import { methodLabel, newRequestId, PAYMENT_METHODS } from '../../payments/utils/payment-format';
 import { isDefinitiveRefusal } from '../../payments/utils/trial-class-format';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { chargeCamp } from '../services/camp-charge-api';
 import type { CampSeason } from '../types/camp';
-import type { CampCharge, CampDiscount } from '../types/charge';
+import { NO_DISCOUNT, type CampCharge } from '../types/charge';
 import type { CampEnrollment } from '../types/enrollment';
-import { describeCampError, DISCOUNT_LABEL, MODALITY_LABEL } from '../utils/camp-labels';
-import { campChargeAmount } from '../utils/camp-rules';
+import { describeCampError } from '../utils/camp-labels';
+import { campChargeAmount, discountAmountOf } from '../utils/camp-rules';
+import { CampChoice } from './CampChoice';
 
 interface ChargeFormProps {
   enrollment: CampEnrollment;
@@ -18,24 +19,38 @@ interface ChargeFormProps {
 
 /** One discount, the method, the amount they give and a confirmation before charging. */
 export function ChargeForm({ enrollment, season, onCharged }: ChargeFormProps) {
-  const [discount, setDiscount] = useState<CampDiscount>('none');
+  const [discount, setDiscount] = useState(NO_DISCOUNT);
   const [method, setMethod] = useState<PaymentMethod | ''>('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const discountId = useId();
   // The idempotency key of the charge being prepared. It survives a failed attempt, so retrying the same
   // charge after a network error reuses it and can never charge twice; a stored or refused charge drops it.
   const pending = useRef<{ signature: string; requestId: string } | undefined>(undefined);
 
-  const { listPrice, discountAmount, amount } = campChargeAmount(season, enrollment.modality, discount);
-  // The member discount needs a linked member; the server also checks that it is active.
-  const discounts = (Object.keys(DISCOUNT_LABEL) as CampDiscount[]).filter((option) => option !== 'member' || enrollment.memberId);
+  const amounts = campChargeAmount(season, enrollment, discount);
+  if (!amounts) {
+    return (
+      <p className="camp-note">
+        {`«${enrollment.modalityName}» ya no tiene precio en la temporada. Para cobrar, edite la inscripción y elija otra modalidad.`}
+      </p>
+    );
+  }
+  const { listPrice, discountAmount, amount } = amounts;
+  const needsCash = (id: string) => season.discounts.some((rule) => rule.id === id && rule.condition === 'cash');
+  // A discount for members needs a linked member; the server also checks that it is active.
+  const discounts = season.discounts
+    .filter(({ condition }) => condition !== 'member' || enrollment.memberId)
+    .map((rule) => {
+      const saving = discountAmountOf(rule, listPrice);
+      const usable = saving < listPrice;
+      return { value: rule.id, title: rule.name, amount: usable ? `− ${formatPesos(saving)}` : 'Supera el precio', disabled: !usable };
+    });
 
-  function chooseDiscount(next: CampDiscount) {
+  function chooseDiscount(next: string) {
     setFailure(undefined);
     setDiscount(next);
-    if (next === 'cash') setMethod('cash');
+    if (needsCash(next)) setMethod('cash');
   }
 
   async function handleConfirm() {
@@ -58,12 +73,10 @@ export function ChargeForm({ enrollment, season, onCharged }: ChargeFormProps) {
   return (
     <>
       <fieldset className="payments-controls" disabled={confirming || busy}>
-        <div className="form-field">
-          <label htmlFor={discountId} className="form-field__label">Descuento</label>
-          <select id={discountId} value={discount} onChange={(event) => chooseDiscount(event.target.value as CampDiscount)}>
-            {discounts.map((option) => <option key={option} value={option}>{DISCOUNT_LABEL[option]}</option>)}
-          </select>
-        </div>
+        {discounts.length > 0 ? (
+          <CampChoice label="Descuento" options={[{ value: NO_DISCOUNT, title: 'Sin descuento' }, ...discounts]} value={discount} onChange={chooseDiscount} />
+        ) : null}
+        <p className="form-field__label" aria-hidden="true">Medio de pago</p>
         <div className="segmented" role="radiogroup" aria-label="Medio de pago">
           {PAYMENT_METHODS.map((option) => (
             <label key={option.value} className="segmented__option">
@@ -71,7 +84,7 @@ export function ChargeForm({ enrollment, season, onCharged }: ChargeFormProps) {
                 type="radio"
                 name="camp-method"
                 checked={method === option.value}
-                disabled={discount === 'cash' && option.value !== 'cash'}
+                disabled={needsCash(discount) && option.value !== 'cash'}
                 onChange={() => {
                   setFailure(undefined);
                   setMethod(option.value);
@@ -82,30 +95,31 @@ export function ChargeForm({ enrollment, season, onCharged }: ChargeFormProps) {
           ))}
         </div>
       </fieldset>
-      <dl className="detail-facts">
-        <div className="detail-fact"><dt>Precio de lista</dt><dd data-testid="list-price">{formatPesos(listPrice)}</dd></div>
-        <div className="detail-fact"><dt>Descuento</dt><dd data-testid="discount-amount">{formatPesos(discountAmount)}</dd></div>
-        <div className="detail-fact"><dt>Total</dt><dd data-testid="total">{formatPesos(amount)}</dd></div>
+      <dl className="camp-bill">
+        <div><dt>{enrollment.modalityName}</dt><dd data-testid="list-price">{formatPesos(listPrice)}</dd></div>
+        <div><dt>Descuento</dt><dd data-testid="discount-amount">{discountAmount > 0 ? `− ${formatPesos(discountAmount)}` : formatPesos(0)}</dd></div>
+        <div className="camp-bill__total"><dt>Total</dt><dd data-testid="total">{formatPesos(amount)}</dd></div>
       </dl>
       {confirming && method !== '' ? (
-        <p className="members-page__notice">
+        <p className="camp-note">
           Se cobrarán {formatPesos(amount)} a {enrollment.firstName} {enrollment.lastName} (DNI {enrollment.dni}) por la colonia,{' '}
-          {MODALITY_LABEL[enrollment.modality].toLowerCase()}, en {methodLabel(method)}.
+          {enrollment.modalityName.toLowerCase()}, en {methodLabel(method)}.
         </p>
       ) : null}
       {failure ? <p className="form-alert" role="alert">{failure}</p> : null}
-      <div className="member-form__actions">
+      <div className="camp-pay">
         {confirming ? (
           <>
             <button type="button" className="button button--primary" disabled={busy} onClick={handleConfirm}>{busy ? 'Cobrando…' : 'Confirmar cobro'}</button>
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => setConfirming(false)}>Volver</button>
           </>
         ) : (
-          <button type="button" className="button button--primary" disabled={method === '' || amount < 1} onClick={() => { setFailure(undefined); setConfirming(true); }}>
+          <button type="button" className="button button--primary" aria-describedby={method === '' ? 'camp-method-hint' : undefined} disabled={method === '' || amount < 1} onClick={() => { setFailure(undefined); setConfirming(true); }}>
             Cobrar
           </button>
         )}
       </div>
+      {method === '' ? <p id="camp-method-hint" className="camp-section__hint">Elija el medio de pago para cobrar.</p> : null}
     </>
   );
 }

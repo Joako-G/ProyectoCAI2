@@ -4,15 +4,14 @@ import { isRealDate } from '../expenses/expense.validation.js';
 import { ageOn } from '../members/member.age-category.js';
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, normalizeDni, normalizePhone } from '../members/member.validation.js';
 import {
-  CAMP_MODALITIES,
   CAMP_TURNOS,
   type CampEnrollmentInput,
   type CampEnrollmentQuery,
-  type CampModality,
   type CampTurno,
   type NewCampEnrollmentInput,
   type PickupPerson,
 } from './camp-enrollment.types.js';
+import type { CampRate } from './camp-season.types.js';
 
 export const MAX_ADDRESS_LENGTH = 200;
 /** A technical bound of the list, not a club rule. */
@@ -25,14 +24,34 @@ const DNI_MESSAGE = 'DNI must have 7 or 8 digits';
 const PHONE_MESSAGE = 'Phone must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 const DATE_MESSAGE = 'Must be a date as YYYY-MM-DD';
 
-// "Mes completo" covers 30 days and "quincena" 15, counting the start day as the first one.
-const MODALITY_DAYS: Record<CampModality, number> = { fortnight: 15, month: 30 };
+const DAY_MS = 86_400_000;
+const MAX_ID_LENGTH = 50;
 
-/** The last day of the period, inclusive. Takes a date already checked. */
-export function campEndDate(startsOn: string, modality: CampModality): string {
+const isWeekend = (time: number) => [0, 6].includes(new Date(time).getUTCDay());
+
+/** The camp runs from Monday to Friday. Takes a date already checked. */
+export function weekdayError(date: string): string | undefined {
+  return isWeekend(Date.parse(date)) ? 'Must be a day from Monday to Friday' : undefined;
+}
+
+/** The days from Monday to Friday between two checked dates, both included: what a price per day charges. */
+export function campDays(startsOn: string, endsOn: string): number {
+  let days = 0;
+  for (let time = Date.parse(startsOn); time <= Date.parse(endsOn); time += DAY_MS) if (!isWeekend(time)) days += 1;
+  return days;
+}
+
+/**
+ * The last day of a price with a fixed length, inclusive, and never after the season. The days are calendar days, weekends
+ * included, and the start day is the first one; a whole month lasts until the end of the calendar month it starts in
+ * (the club's answer, 2026-12-29). Takes a date already checked to be within the season.
+ */
+export function campEndDate(startsOn: string, rate: Pick<CampRate, 'unit' | 'days'>, seasonEnd: string): string {
   const date = new Date(`${startsOn}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + MODALITY_DAYS[modality] - 1);
-  return date.toISOString().slice(0, 10);
+  if (rate.unit === 'month') date.setUTCMonth(date.getUTCMonth() + 1, 0);
+  else date.setUTCDate(date.getUTCDate() + (rate.days ?? 1) - 1);
+  const endsOn = date.toISOString().slice(0, 10);
+  return endsOn < seasonEnd ? endsOn : seasonEnd;
 }
 
 type Errors = Record<string, string>;
@@ -100,15 +119,17 @@ function enrollmentOf(body: unknown, today: string, errors: Errors): CampEnrollm
 
   const turno = record.turno as CampTurno;
   if (!CAMP_TURNOS.includes(turno)) errors.turno = `Must be one of ${CAMP_TURNOS.join(', ')}`;
-  const modality = record.modality as CampModality;
-  if (!CAMP_MODALITIES.includes(modality)) errors.modality = `Must be one of ${CAMP_MODALITIES.join(', ')}`;
+  // Whether the season has this price is the service's to check.
+  const modality = requiredText(record.modality, 'modality', MAX_ID_LENGTH, errors);
 
   const startsOn = text(record.startsOn);
   if (!isRealDate(startsOn)) errors.startsOn = DATE_MESSAGE;
+  const endsOn = text(record.endsOn);
+  if (endsOn !== '' && !isRealDate(endsOn)) errors.endsOn = DATE_MESSAGE;
 
   const pickupPersons = pickupPersonsOf(record.pickupPersons, errors);
 
-  return { firstName, lastName, dni: dni ?? '', birthDate, address, ...phones, ...(email && { email }), turno, modality, startsOn, pickupPersons };
+  return { firstName, lastName, dni: dni ?? '', birthDate, address, ...phones, ...(email && { email }), turno, modality, startsOn, ...(endsOn && { endsOn }), pickupPersons };
 }
 
 function consentOf(body: unknown, today: string, errors: Errors): NewCampEnrollmentInput['consent'] {
@@ -158,10 +179,8 @@ export function parseEnrollmentQuery(query: unknown): CampEnrollmentQuery {
       else errors.turno = `Must be one of ${CAMP_TURNOS.join(', ')}`;
     }
     const modality = text(record.modality);
-    if (modality !== '') {
-      if (CAMP_MODALITIES.includes(modality as CampModality)) result.modality = modality as CampModality;
-      else errors.modality = `Must be one of ${CAMP_MODALITIES.join(', ')}`;
-    }
+    // Any id: an enrollment may keep a price that is no longer in the season.
+    if (modality !== '') result.modality = modality;
     for (const field of ['date', 'from', 'to'] as const) {
       const value = text(record[field]);
       if (value === '') continue;

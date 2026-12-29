@@ -1,9 +1,6 @@
 export const CAMP_TURNOS = ['morning', 'afternoon'] as const;
 export type CampTurno = (typeof CAMP_TURNOS)[number];
 
-export const CAMP_MODALITIES = ['fortnight', 'month'] as const;
-export type CampModality = (typeof CAMP_MODALITIES)[number];
-
 /** A person other than the parents who may pick the child up. */
 export interface PickupPerson {
   fullName: string;
@@ -35,8 +32,11 @@ export interface CampEnrollmentInput {
   motherPhone?: string;
   email?: string;
   turno: CampTurno;
-  modality: CampModality;
+  /** The id of one of the season's prices. */
+  modality: string;
   startsOn: string;
+  /** The last day, only read for a price per day; every other price decides it. */
+  endsOn?: string;
   /** Empty when only the parents may pick the child up. */
   pickupPersons: PickupPerson[];
 }
@@ -48,6 +48,8 @@ export interface NewCampEnrollmentInput extends CampEnrollmentInput {
 /** One child enrolled for one period of the summer camp. The medical record is a separate record. */
 export interface CampEnrollment extends CampEnrollmentInput {
   id: string;
+  /** The name the price had when the modality was chosen. */
+  modalityName: string;
   /** The last day of the period, inclusive. */
   endsOn: string;
   /** The member that had the same DNI when the enrollment was recorded. */
@@ -63,7 +65,7 @@ export interface CampEnrollment extends CampEnrollmentInput {
 /** Optional filters of the list, combinable. `date`, `from` and `to` select by the enrolled days; `dni` matches a part. */
 export interface CampEnrollmentQuery {
   turno?: CampTurno;
-  modality?: CampModality;
+  modality?: string;
   date?: string;
   from?: string;
   to?: string;

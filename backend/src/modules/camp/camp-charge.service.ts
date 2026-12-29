@@ -4,10 +4,11 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 import type { AuditRecorder } from '../audit/audit.service.js';
 import { parseAnnulReason } from '../trialclasses/trial-class.validation.js';
 import type { CampChargeRepository } from './camp-charge.repository.js';
-import type { CampCharge, CampChargeQuery, ChargeCampInput } from './camp-charge.types.js';
+import { NO_DISCOUNT, type CampCharge, type CampChargeQuery, type ChargeCampInput } from './camp-charge.types.js';
 import { parseCampCharge, parseCampChargeQuery } from './camp-charge.validation.js';
 import type { CampEnrollment } from './camp-enrollment.types.js';
-import type { CampSeason } from './camp-season.types.js';
+import { campDays } from './camp-enrollment.validation.js';
+import type { CampDiscountRule, CampSeason } from './camp-season.types.js';
 
 /** What the module reads from the enrollments, the season and the members; their repository and services satisfy these ports. */
 export interface CampChargeServiceDeps {
@@ -30,12 +31,16 @@ export function createCampChargeService({ repository, enrollments, seasons, memb
     return (await members.list()).find((member) => member.id === memberId && member.status === 'active')?.id;
   }
 
-  // The agreement percentage is rounded to whole pesos with half going up, like the enrollment month's proration.
-  function discountOf(input: ChargeCampInput, season: CampSeason, listPrice: number): number {
-    if (input.discount === 'member') return season.memberDiscountAmount;
-    if (input.discount === 'agreement') return Math.floor((listPrice * season.agreementDiscountPercent + 50) / 100);
-    if (input.discount === 'cash') return season.cashDiscountAmount;
-    return 0;
+  // A percentage is rounded to whole pesos with half going up, like the enrollment month's proration.
+  function discountAmountOf(rule: CampDiscountRule | undefined, listPrice: number): number {
+    if (!rule) return 0;
+    return rule.kind === 'amount' ? rule.value : Math.floor((listPrice * rule.value + 50) / 100);
+  }
+
+  function listPriceOf({ modality, startsOn, endsOn }: CampEnrollment, season: CampSeason): number {
+    const rate = season.rates.find(({ id }) => id === modality);
+    if (!rate) throw new ConflictError('This modality no longer has a price in the season');
+    return rate.unit === 'daily' ? rate.price * campDays(startsOn, endsOn) : rate.price;
   }
 
   return {
@@ -66,7 +71,8 @@ export function createCampChargeService({ repository, enrollments, seasons, memb
       if (typeof actorId !== 'string' || actorId.trim() === '') throw new ValidationError({ actorId: 'Required' });
       const season = await seasons.get();
       // Read before the transaction, so it never waits for a second connection while holding one.
-      const activeMemberId = input.discount === 'member' ? await activeMemberOf(input.enrollmentId) : undefined;
+      const rule = season.discounts.find(({ id }) => id === input.discount);
+      const activeMemberId = rule?.condition === 'member' ? await activeMemberOf(input.enrollmentId) : undefined;
       let created = false as boolean;
 
       const stored = await repository.inTransaction(async (tx) => {
@@ -80,12 +86,14 @@ export function createCampChargeService({ repository, enrollments, seasons, memb
           return previous;
         }
         if (await tx.hasLiveCharge(enrollment.id)) throw new ConflictError('This enrollment is already charged');
+        if (!rule && input.discount !== NO_DISCOUNT) throw new ConflictError('This discount is no longer available');
+        if (rule?.condition === 'cash' && input.method !== 'cash') throw new ValidationError({ discount: 'This discount needs a cash payment' });
         // The link is compared again under the lock, in case the DNI was corrected meanwhile.
-        if (input.discount === 'member' && (activeMemberId === undefined || enrollment.memberId !== activeMemberId)) {
+        if (rule?.condition === 'member' && (activeMemberId === undefined || enrollment.memberId !== activeMemberId)) {
           throw new ConflictError('The member discount needs an enrollment linked to an active member');
         }
-        const listPrice = enrollment.modality === 'fortnight' ? season.fortnightPrice : season.monthPrice;
-        const discountAmount = discountOf(input, season, listPrice);
+        const listPrice = listPriceOf(enrollment, season);
+        const discountAmount = discountAmountOf(rule, listPrice);
         const amount = listPrice - discountAmount;
         if (amount < 1) throw new ConflictError('The discount leaves nothing to charge');
         const instant = now();
@@ -98,11 +106,13 @@ export function createCampChargeService({ repository, enrollments, seasons, memb
           childName: `${enrollment.firstName} ${enrollment.lastName}`,
           dni: enrollment.dni,
           modality: enrollment.modality,
+          modalityName: enrollment.modalityName,
           turno: enrollment.turno,
           startsOn: enrollment.startsOn,
           endsOn: enrollment.endsOn,
           listPrice,
           discount: input.discount,
+          ...(rule && { discountName: rule.name }),
           discountAmount,
           amount,
           method: input.method,

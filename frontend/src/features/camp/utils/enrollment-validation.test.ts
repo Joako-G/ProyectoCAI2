@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCampSeason, buildEnrollment } from '../test/fixtures';
+import { buildCampSeason, buildEnrollment, DAILY_RATE } from '../test/fixtures';
 import { emptyEnrollmentForm, latestBirthDate, toEnrollmentFormValues, validateEnrollmentForm, type EnrollmentFormValues } from './enrollment-validation';
 
 const context = { today: '2026-12-23', season: buildCampSeason(), isNew: true };
@@ -57,7 +57,7 @@ describe('validateEnrollmentForm', () => {
 
   it('keeps a stored birth date under the minimum age on an edit', () => {
     const stored = buildEnrollment({ birthDate: '2022-06-01' });
-    const editing = { ...context, isNew: false, storedStartsOn: stored.startsOn, storedBirthDate: stored.birthDate };
+    const editing = { ...context, isNew: false, stored };
     expect(validateEnrollmentForm(toEnrollmentFormValues(stored), editing).errors).toEqual({});
     expect(Object.keys(validateEnrollmentForm({ ...toEnrollmentFormValues(stored), birthDate: '2022-07-01' }, editing).errors)).toEqual(['birthDate']);
   });
@@ -74,8 +74,42 @@ describe('validateEnrollmentForm', () => {
 
   it('asks no consent on an edit and keeps an unchanged start outside the season', () => {
     const stored = buildEnrollment({ startsOn: '2026-12-01' });
-    const { errors, input } = validateEnrollmentForm(toEnrollmentFormValues(stored), { ...context, isNew: false, storedStartsOn: '2026-12-01' });
+    const { errors, input } = validateEnrollmentForm(toEnrollmentFormValues(stored), { ...context, isNew: false, stored });
     expect(errors).toEqual({});
     expect(input).not.toHaveProperty('consent');
+  });
+
+  describe('with a price per day', () => {
+    const daily = { ...context, season: buildCampSeason({ rates: [DAILY_RATE] }) };
+    const errorOf = (endsOn: string) => validateEnrollmentForm({ ...filled, modality: 'daily', endsOn }, daily).errors.endsOn;
+
+    it('sends the last day, which only this price asks for', () => {
+      expect(validateEnrollmentForm({ ...filled, modality: 'daily', endsOn: '2027-01-06' }, daily).input).toMatchObject({ modality: 'daily', endsOn: '2027-01-06' });
+      expect(validateEnrollmentForm({ ...filled, endsOn: '2027-01-06' }, context).input).not.toHaveProperty('endsOn');
+    });
+
+    it('needs a weekday from the start date to the end of the season', () => {
+      expect(errorOf('')).toBe('Elija el último día.');
+      expect(errorOf('2027-01-01')).toBe('El último día no puede ser anterior al primero.');
+      expect(errorOf('2027-03-01')).toBe('La temporada termina el 28/02/2027.');
+      expect(errorOf('2027-01-09')).toBe('La colonia es de lunes a viernes: elija un día de semana.');
+      expect(errorOf('2027-01-04')).toBeUndefined();
+    });
+  });
+
+  it('keeps a price that is no longer in the season while the period does not change', () => {
+    const stored = buildEnrollment({ modality: 'old', modalityName: 'Vieja' });
+    const editing = { ...context, isNew: false, stored };
+    expect(validateEnrollmentForm(toEnrollmentFormValues(stored), editing).errors).toEqual({});
+    expect(Object.keys(validateEnrollmentForm({ ...toEnrollmentFormValues(stored), startsOn: '2026-12-15' }, editing).errors)).toEqual(['modality']);
+  });
+
+  it('needs a start date from Monday to Friday, unless it was already stored', () => {
+    const message = 'La colonia es de lunes a viernes: elija un día de semana.';
+    for (const startsOn of ['2027-01-09', '2027-01-10']) {
+      expect(validateEnrollmentForm({ ...filled, startsOn }, context).errors).toEqual({ startsOn: message });
+      expect(validateEnrollmentForm({ ...filled, startsOn }, { ...context, stored: buildEnrollment({ startsOn }) }).errors).toEqual({});
+    }
+    expect(validateEnrollmentForm({ ...filled, startsOn: '2027-01-08' }, context).errors).toEqual({});
   });
 });

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { createEnrollmentContext, enrollmentBody, medicalBody, NOW } from './enrollment.helpers.js';
+import { createEnrollmentContext, DAILY_RATE, enrollmentBody, medicalBody, NOW } from './enrollment.helpers.js';
 
 const ACTOR = 'user-secretary';
 
 describe('camp enrollment service', () => {
   it('computes the end date, records the consent and audits without any value', async () => {
     const { service, recorded } = await createEnrollmentContext();
-    const created = await service.create(enrollmentBody(), ACTOR);
+    // The last day of a price with a fixed length is never taken from the request.
+    const created = await service.create(enrollmentBody({ endsOn: '2027-02-28' }), ACTOR);
     expect(created).toMatchObject({
+      modalityName: 'Quincena',
       endsOn: '2027-01-18',
       createdBy: ACTOR,
       createdAt: NOW.toISOString(),
@@ -30,9 +32,91 @@ describe('camp enrollment service', () => {
     expect(recorded).toEqual([]);
   });
 
-  it.each(['2026-12-14', '2027-02-28'])('accepts a start date on the edge of the season: %s', async (startsOn) => {
+  it.each(['2026-12-14', '2027-02-26'])('accepts a start date on the edge of the season: %s', async (startsOn) => {
     const { service } = await createEnrollmentContext();
     await expect(service.create(enrollmentBody({ startsOn }), ACTOR)).resolves.toMatchObject({ startsOn });
+  });
+
+  it.each([
+    ['month', '2027-01-29', '2027-01-31'],
+    ['month', '2027-02-15', '2027-02-28'],
+    ['fortnight', '2027-02-12', '2027-02-26'],
+    ['fortnight', '2027-02-15', '2027-02-28'],
+    ['week', '2027-02-22', '2027-02-28'],
+    ['week', '2027-02-24', '2027-02-28'],
+    ['month', '2027-02-26', '2027-02-28'],
+  ])('ends a %s from %s with the season at the latest', async (modality, startsOn, endsOn) => {
+    const { service } = await createEnrollmentContext();
+    await expect(service.create(enrollmentBody({ modality, startsOn }), ACTOR)).resolves.toMatchObject({ endsOn });
+  });
+
+  it.each(['2027-01-09', '2027-01-10', '2027-02-28'])('refuses to start on a weekend: %s', async (startsOn) => {
+    const { service, recorded } = await createEnrollmentContext();
+    await expect(service.create(enrollmentBody({ startsOn }), ACTOR)).rejects.toMatchObject({ fieldErrors: { startsOn: expect.stringContaining('Monday to Friday') } });
+    expect(recorded).toEqual([]);
+  });
+
+  it('checks the weekday on an update only when the start date changes', async () => {
+    const { service, pool } = await createEnrollmentContext();
+    const created = await service.create(enrollmentBody(), ACTOR);
+    await expect(service.update(created.id, enrollmentBody({ startsOn: '2027-01-09' }), ACTOR)).rejects.toBeInstanceOf(ValidationError);
+
+    // Enrolled before the rule existed: a phone can still be corrected.
+    await pool.query("UPDATE camp_enrollments SET starts_on = '2027-01-09' WHERE id = $1", [created.id]);
+    const updated = await service.update(created.id, enrollmentBody({ startsOn: '2027-01-09', motherPhone: '3825550009' }), ACTOR);
+    expect(updated.motherPhone).toBe('3825550009');
+  });
+
+  it('cuts a changed period at the season end, and keeps the stored end when only other data changes', async () => {
+    const { service, pool } = await createEnrollmentContext();
+    const created = await service.create(enrollmentBody(), ACTOR);
+    const late = { modality: 'month', startsOn: '2027-02-10' };
+    await expect(service.update(created.id, enrollmentBody(late), ACTOR)).resolves.toMatchObject({ endsOn: '2027-02-28' });
+
+    // Agreed with another season end: correcting a phone must not move it.
+    await pool.query("UPDATE camp_enrollments SET ends_on = '2027-02-20' WHERE id = $1", [created.id]);
+    const updated = await service.update(created.id, enrollmentBody({ ...late, motherPhone: '3825550009' }), ACTOR);
+    expect(updated).toMatchObject({ motherPhone: '3825550009', endsOn: '2027-02-20' });
+  });
+
+  describe('with a price per day', () => {
+    const daily = (overrides: Record<string, unknown> = {}) => enrollmentBody({ modality: 'day', startsOn: '2027-01-07', endsOn: '2027-01-12', ...overrides });
+    const context = async () => {
+      const created = await createEnrollmentContext();
+      created.season.rates.push({ ...DAILY_RATE });
+      return created;
+    };
+
+    it('takes the last day from the request, a single day included', async () => {
+      const { service } = await context();
+      await expect(service.create(daily(), ACTOR)).resolves.toMatchObject({ modalityName: 'Día suelto', endsOn: '2027-01-12' });
+      await expect(service.create(daily({ dni: '50111333', endsOn: '2027-01-07' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-01-07' });
+    });
+
+    it.each([
+      ['no last day', undefined],
+      ['a last day before the first', '2027-01-06'],
+      ['a last day after the season', '2027-03-01'],
+      ['a last day on a weekend', '2027-01-09'],
+    ])('refuses %s', async (_label, endsOn) => {
+      const { service } = await context();
+      await expect(service.create(daily({ endsOn }), ACTOR)).rejects.toMatchObject({ fieldErrors: { endsOn: expect.any(String) } });
+    });
+
+    it('changes the last day on an update, and keeps it when it is not sent', async () => {
+      const { service } = await context();
+      const { id } = await service.create(daily(), ACTOR);
+      await expect(service.update(id, daily({ endsOn: '2027-01-14' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-01-14' });
+      await expect(service.update(id, daily({ endsOn: undefined, address: 'Otra 1' }), ACTOR)).resolves.toMatchObject({ endsOn: '2027-01-14' });
+    });
+  });
+
+  it('refuses a modality without a price, but keeps the one an enrollment already had', async () => {
+    const { service, season } = await createEnrollmentContext();
+    await expect(service.create(enrollmentBody({ modality: 'year' }), ACTOR)).rejects.toMatchObject({ fieldErrors: { modality: expect.any(String) } });
+    const { id } = await service.create(enrollmentBody(), ACTOR);
+    season.rates = season.rates.filter((rate) => rate.id !== 'fortnight');
+    await expect(service.update(id, enrollmentBody({ address: 'Otra 1' }), ACTOR)).resolves.toMatchObject({ modalityName: 'Quincena', endsOn: '2027-01-18' });
   });
 
   // The first one covers 2027-01-04 to 2027-01-18, both included.
@@ -69,7 +153,7 @@ describe('camp enrollment service', () => {
     expect(recorded.at(-1)).toEqual({ actorId: ACTOR, action: 'update', entityType: 'camp_enrollment', entityId: created.id, changedFields: [] });
 
     const updated = await service.update(created.id, enrollmentBody({ dni: '50111333', modality: 'month', consent: { guardianName: 'Otra', givenOn: '2026-12-01' } }), ACTOR);
-    expect(updated).toMatchObject({ dni: '50111333', memberId: 'member-1', endsOn: '2027-02-02', pickupPersons: [], consent: created.consent, createdAt: created.createdAt });
+    expect(updated).toMatchObject({ dni: '50111333', memberId: 'member-1', endsOn: '2027-01-31', pickupPersons: [], consent: created.consent, createdAt: created.createdAt });
     expect(await service.getById(created.id)).toEqual(updated);
     expect(recorded.at(-1)!.changedFields).toEqual(['dni', 'endsOn', 'memberId', 'modality', 'pickupPersons']);
   });
@@ -78,7 +162,7 @@ describe('camp enrollment service', () => {
     const { service } = await createEnrollmentContext();
     await service.create(enrollmentBody(), ACTOR);
     const second = await service.create(enrollmentBody({ startsOn: '2027-02-01' }), ACTOR);
-    await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-01-10' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
+    await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-01-11' }), ACTOR)).rejects.toBeInstanceOf(ConflictError);
     await expect(service.update(second.id, enrollmentBody({ startsOn: '2027-03-05' }), ACTOR)).rejects.toBeInstanceOf(ValidationError);
     await expect(service.update('missing', enrollmentBody(), ACTOR)).rejects.toBeInstanceOf(NotFoundError);
     expect(await service.getById(second.id)).toEqual(second);

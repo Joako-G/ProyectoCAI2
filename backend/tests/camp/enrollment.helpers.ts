@@ -55,8 +55,8 @@ export async function createEnrollmentContext(members: Array<{ id: string; dni: 
   const repository = createPgCampEnrollmentRepository(pool);
   // Tests may move the clock and the season under the medical record service.
   const clock = { now: NOW };
-  const season: CampSeason = { ...DEFAULT_CAMP_SEASON };
-  const seasons = { get: async () => ({ ...season }) };
+  const season: CampSeason = structuredClone(DEFAULT_CAMP_SEASON);
+  const seasons = { get: async () => structuredClone(season) };
   const service = createCampEnrollmentService({
     repository,
     seasons,
@@ -67,6 +67,16 @@ export async function createEnrollmentContext(members: Array<{ id: string; dni: 
   const medical = createCampMedicalService({ repository: createPgCampMedicalRepository(pool), enrollments: repository, seasons, audit, now: () => clock.now });
   return { pool, service, medical, recorded, clock, season };
 }
+
+export function setPrice(season: CampSeason, id: string, price: number) {
+  season.rates.find((rate) => rate.id === id)!.price = price;
+}
+
+export function setDiscount(season: CampSeason, id: string, value: number) {
+  season.discounts.find((discount) => discount.id === id)!.value = value;
+}
+
+export const DAILY_RATE = { id: 'day', name: 'Día suelto', price: 15_000, unit: 'daily' } as const;
 
 export interface ChargeMember {
   id: string;
@@ -83,7 +93,7 @@ export async function createChargeContext(members: ChargeMember[] = []) {
   const charges = createCampChargeService({
     repository,
     enrollments: createPgCampEnrollmentRepository(pool),
-    seasons: { get: async () => ({ ...season }) },
+    seasons: { get: async () => structuredClone(season) },
     members: { list: async () => members },
     audit: { record: async (input) => { recorded.push(input); } },
     now: () => NOW,

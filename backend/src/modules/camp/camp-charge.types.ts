@@ -1,9 +1,8 @@
 import type { PaymentMethod } from '../payments/payment.types.js';
-import type { CampModality, CampTurno } from './camp-enrollment.types.js';
+import type { CampTurno } from './camp-enrollment.types.js';
 
-/** At most one discount per enrollment; they never stack. */
-export const CAMP_DISCOUNTS = ['none', 'member', 'agreement', 'cash'] as const;
-export type CampDiscount = (typeof CAMP_DISCOUNTS)[number];
+/** The `discount` of a charge without one. Any other value is the id of a discount of the season; they never stack. */
+export const NO_DISCOUNT = 'none';
 
 /** Recorded when a charge is annulled. The record itself is never deleted (RNF-08). */
 export interface CampChargeAnnulment {
@@ -28,13 +27,16 @@ export interface CampCharge {
   /** First and last name. */
   childName: string;
   dni: string;
-  modality: CampModality;
+  modality: string;
+  modalityName: string;
   turno: CampTurno;
   startsOn: string;
   endsOn: string;
-  /** The season's price of the modality when it was charged. */
+  /** The season's price of the modality when it was charged; for a price per day, of all its days. */
   listPrice: number;
-  discount: CampDiscount;
+  discount: string;
+  /** Absent without a discount. */
+  discountName?: string;
   discountAmount: number;
   /** `listPrice` less `discountAmount`; at least one peso. */
   amount: number;
@@ -50,7 +52,7 @@ export interface CampCharge {
 /** A validated charge request. */
 export interface ChargeCampInput {
   enrollmentId: string;
-  discount: CampDiscount;
+  discount: string;
   method: PaymentMethod;
   requestId: string;
 }

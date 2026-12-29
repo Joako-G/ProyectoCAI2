@@ -50,11 +50,11 @@ describe('camp season API', () => {
 
   it('answers 400 with one error per field and keeps the stored season', async () => {
     const before = await (await send('GET', 'secretary')).json();
-    const response = await send('PUT', 'secretary', { ...SEASON, endDate: SEASON.startDate, fortnightPrice: 0 });
+    const response = await send('PUT', 'secretary', { ...SEASON, endDate: SEASON.startDate, rates: [{ ...SEASON.rates[0], price: 0 }] });
     expect(response.status).toBe(400);
     const body = (await response.json()) as { error: string; fieldErrors: Record<string, string> };
     expect(body.error).toBe('validation_error');
-    expect(Object.keys(body.fieldErrors).sort()).toEqual(['endDate', 'fortnightPrice']);
+    expect(Object.keys(body.fieldErrors).sort()).toEqual(['endDate', 'rates.0.price']);
     expect(await (await send('GET', 'secretary')).json()).toEqual(before);
   });
 });

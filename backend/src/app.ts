@@ -15,6 +15,7 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { authenticate, createSessionMiddleware, type SessionStore } from './modules/auth/auth.session.js';
 import { createBackupRouter } from './modules/backup/backup.routes.js';
 import type { BackupService } from './modules/backup/backup.service.js';
+import { createCampChargeDeliveryService } from './modules/camp/camp-charge.delivery.js';
 import { createCampChargeReceiptService } from './modules/camp/camp-charge.receipt.js';
 import { createCampChargeRouter } from './modules/camp/camp-charge.routes.js';
 import type { CampChargeService } from './modules/camp/camp-charge.service.js';
@@ -44,6 +45,7 @@ import type { AgeCategoryService } from './modules/members/age-category.service.
 import { createMembershipsRouter } from './modules/memberships/membership.routes.js';
 import type { MembershipService } from './modules/memberships/membership.service.js';
 import { createNoticeRouter } from './modules/notices/notice.routes.js';
+import { createWaMeSender } from './modules/notices/notice.sender.js';
 import type { NoticeService } from './modules/notices/notice.service.js';
 import { createStandingRouter, type StandingApi } from './modules/standings/standing.routes.js';
 import { createEnrollmentRouter } from './modules/enrollment/enrollment.routes.js';
@@ -200,7 +202,10 @@ if (options.campMedicalService) {
 }
 if (options.campChargeService) {
   // Before the season router, like the enrollments. Charging adds payments:collect and annulling payments:annul.
-  app.use('/api/camp/charges', requireCapability(authenticate, 'camp:read'), createCampChargeRouter(options.campChargeService, authenticate, createCampChargeReceiptService({ charges: options.campChargeService, users: repository })));
+  const delivery = options.campEnrollmentService
+    ? createCampChargeDeliveryService({ charges: options.campChargeService, enrollments: options.campEnrollmentService, sender: createWaMeSender() })
+    : undefined;
+  app.use('/api/camp/charges', requireCapability(authenticate, 'camp:read'), createCampChargeRouter(options.campChargeService, authenticate, createCampChargeReceiptService({ charges: options.campChargeService, users: repository }), delivery));
 }
 if (options.campSeasonService) {
   app.use('/api/camp', requireCapabilityByMethod(authenticate, { read: 'camp:read', write: 'camp:manage' }), createCampSeasonRouter(options.campSeasonService, authenticate));

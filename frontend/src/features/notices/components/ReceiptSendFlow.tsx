@@ -3,15 +3,19 @@ import { toast } from 'sonner';
 import { ModalDialog } from '../../members/components/ModalDialog';
 import { ReceiptPdfLink } from '../../payments/components/ReceiptPdfLink';
 
-interface ReceiptSendFlowProps {
-  /** The payment whose receipt PDF is downloaded. */
-  paymentId: string;
+type ReceiptSendFlowProps = {
   /** The wa.me link that carries the message text; the PDF cannot travel in it, so the secretary attaches it by hand. */
   whatsappLink: string;
-  recipientName: string;
+  /** What the button that opens WhatsApp says. */
+  sendLabel?: string;
+  /** Its accessible name, which also says to whom. */
+  sendName: string;
   /** Called once the secretary confirms the message was sent. */
   onFinish?: () => void;
-}
+} & (
+  | { /** The payment whose receipt PDF is downloaded. */ paymentId: string; pdfHref?: never }
+  | { /** Address of a receipt that is not a payment's. */ pdfHref: string; paymentId?: never }
+);
 
 /** Where the secretary is in the flow. Each stage unlocks the next control. */
 type Stage = 'download' | 'send' | 'sent' | 'finished';
@@ -37,7 +41,7 @@ const STATE_TEXT = { done: 'hecho', current: 'paso actual', pending: 'pendiente'
  * save dialog), so clicking the link is what marks step 1 as done. The same holds for WhatsApp: opening the link
  * does not prove the message left, which is why step 3 asks the secretary to confirm it.
  */
-export function ReceiptSendFlow({ paymentId, whatsappLink, recipientName, onFinish }: ReceiptSendFlowProps) {
+export function ReceiptSendFlow({ paymentId, pdfHref, whatsappLink, sendLabel = 'Enviar bienvenida por WhatsApp', sendName, onFinish }: ReceiptSendFlowProps) {
   const [stage, setStage] = useState<Stage>('download');
   const [confirming, setConfirming] = useState(false);
   const hintId = useId();
@@ -76,17 +80,17 @@ export function ReceiptSendFlow({ paymentId, whatsappLink, recipientName, onFini
       </ol>
 
       <div className="member-detail__actions">
-        <ReceiptPdfLink paymentId={paymentId} describedBy={hintId} onDownload={handleDownload} />
+        <ReceiptPdfLink {...(pdfHref === undefined ? { paymentId } : { href: pdfHref })} describedBy={hintId} onDownload={handleDownload} />
         {sendEnabled ? (
           <a
             className="button button--secondary notice-send"
             href={whatsappLink}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={`Enviar bienvenida por WhatsApp a ${recipientName}`}
+            aria-label={sendName}
             onClick={handleSend}
           >
-            Enviar bienvenida por WhatsApp
+            {sendLabel}
           </a>
         ) : (
           // No href: the link cannot be followed until the PDF was downloaded. Stays focusable so a screen reader announces why.
@@ -95,11 +99,11 @@ export function ReceiptSendFlow({ paymentId, whatsappLink, recipientName, onFini
             tabIndex={0}
             className="button button--secondary notice-send receipt-flow__send--disabled"
             aria-disabled="true"
-            aria-label={`Enviar bienvenida por WhatsApp a ${recipientName}`}
+            aria-label={sendName}
             aria-describedby={`${hintId}-locked`}
             onClick={(event) => event.preventDefault()}
           >
-            Enviar bienvenida por WhatsApp
+            {sendLabel}
           </a>
         )}
         {stage === 'sent' ? (

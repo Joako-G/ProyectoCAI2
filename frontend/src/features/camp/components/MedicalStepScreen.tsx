@@ -35,8 +35,8 @@ export function MedicalStepScreen({ enrollment, onFinish }: MedicalStepScreenPro
   }
 
   return (
-    <section className="card payments-section" aria-label="Ficha médica">
-      <h2 ref={headingRef} tabIndex={-1} className="payments-section__title">{`Ficha médica de ${enrollment.firstName} ${enrollment.lastName}`}</h2>
+    <section className="card camp-panel camp-panel--form" aria-label="Ficha médica">
+      <h2 ref={headingRef} tabIndex={-1} className="camp-panel__title">{`Ficha médica de ${enrollment.firstName} ${enrollment.lastName}`}</h2>
       <CampEnrollmentSteps current={2} />
       <p className="payments-meta" role="status">La inscripción ya está guardada. Complete la ficha médica o cárguela después desde la inscripción.</p>
       <MedicalForm

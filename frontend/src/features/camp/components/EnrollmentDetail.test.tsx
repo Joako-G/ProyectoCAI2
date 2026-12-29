@@ -112,14 +112,28 @@ describe('medical record', () => {
 });
 
 describe('charge', () => {
-  const stored = buildCharge({ method: 'cash', discount: 'cash', discountAmount: 5000, amount: 115000 });
+  const stored = buildCharge({ method: 'cash', discount: 'cash', discountName: 'Pago en efectivo', discountAmount: 5000, amount: 115000 });
 
   it('offers the member discount only to a linked member', async () => {
     stubApi();
     await openDetail();
-    const discount = await screen.findByLabelText('Descuento');
-    expect(within(discount).queryByRole('option', { name: 'Socio' })).not.toBeInTheDocument();
-    expect(within(discount).getByRole('option', { name: 'Convenio Colegio de Arquitectos' })).toBeInTheDocument();
+    const discount = within(await screen.findByRole('radiogroup', { name: 'Descuento' }));
+    expect(discount.queryByRole('radio', { name: 'Socio' })).not.toBeInTheDocument();
+    expect(discount.getByRole('radio', { name: 'Convenio Colegio de Arquitectos' })).toHaveAccessibleDescription('− $ 24.000');
+  });
+
+  it('cannot take a discount that leaves nothing to charge, nor charge a price the season no longer has', async () => {
+    const discounts = [{ id: 'big', name: 'Beca', kind: 'amount' as const, value: 120000, condition: 'none' as const }];
+    stubApi({ 'GET /api/camp/season': () => jsonResponse(buildCampSeason({ discounts })) });
+    await openDetail();
+    expect(await screen.findByRole('radio', { name: 'Beca' })).toBeDisabled();
+  });
+
+  it('explains that a removed price cannot be charged', async () => {
+    stubApi({}, buildEnrollment({ modality: 'old', modalityName: 'Vieja' }));
+    await openDetail();
+    expect(await region('Cobro').findByText(/«Vieja» ya no tiene precio en la temporada/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cobrar' })).not.toBeInTheDocument();
   });
 
   it('shows the breakdown, forces cash for the cash discount, confirms and shows the receipt', async () => {
@@ -132,7 +146,7 @@ describe('charge', () => {
     const form = region('Cobro');
 
     await user.click(await form.findByRole('radio', { name: 'QR' }));
-    await user.selectOptions(form.getByLabelText('Descuento'), 'Pago en efectivo');
+    await user.click(form.getByRole('radio', { name: 'Pago en efectivo' }));
     expect(form.getByRole('radio', { name: 'Efectivo' })).toBeChecked();
     expect(form.getByRole('radio', { name: 'QR' })).toBeDisabled();
     expect(form.getByTestId('list-price')).toHaveTextContent('$ 120.000');
@@ -176,7 +190,7 @@ describe('charge', () => {
     const user = await openDetail();
     const form = region('Cobro');
 
-    await user.selectOptions(await form.findByLabelText('Descuento'), 'Socio');
+    await user.click(await form.findByRole('radio', { name: 'Socio' }));
     await user.click(form.getByRole('radio', { name: 'Débito' }));
     await user.click(form.getByRole('button', { name: 'Cobrar' }));
     await user.click(form.getByRole('button', { name: 'Confirmar cobro' }));
@@ -207,6 +221,69 @@ describe('charge', () => {
     expect(bodyOf(fetchMock, 'POST /api/camp/charges/charge-1/annul')).toEqual({ reason: 'Error de modalidad' });
   });
 
+  describe('receipt by WhatsApp', () => {
+    const WHATSAPP = 'GET /api/camp/charges/charge-1/whatsapp';
+    const mother = { relation: 'mother', phone: '3815550000', link: 'https://wa.me/5493815550000?text=mama' };
+    const father = { relation: 'father', phone: '3815551111', link: 'https://wa.me/5493815551111?text=papa' };
+
+    async function openSend(contacts: unknown[]) {
+      const fetchMock = stubApi({ [WHATSAPP]: () => jsonResponse({ contacts }) }, enrollment, [stored]);
+      const user = await openDetail();
+      expect(callsTo(fetchMock, WHATSAPP)).toHaveLength(0);
+      await user.click(await region('Cobro').findByRole('button', { name: 'Enviar por WhatsApp' }));
+      return { user, form: region('Cobro') };
+    }
+
+    it('downloads the PDF first and then opens the chat of the only parent with a phone', async () => {
+      const { user, form } = await openSend([mother]);
+      const pdf = await form.findByRole('link', { name: 'Descargar PDF' });
+      expect(pdf).toHaveAttribute('href', '/api/camp/charges/charge-1/receipt.pdf');
+      expect(form.getByRole('link', { name: 'Abrir WhatsApp a la mamá de Mora' })).not.toHaveAttribute('href');
+      expect(form.queryByRole('radiogroup')).not.toBeInTheDocument();
+
+      await user.click(pdf);
+      expect(form.getByRole('link', { name: 'Abrir WhatsApp a la mamá de Mora' })).toHaveAttribute('href', mother.link);
+    });
+
+    it('lets the secretary choose between the parents', async () => {
+      const { user, form } = await openSend([mother, father]);
+      await user.click(await form.findByRole('radio', { name: 'Papá' }));
+      await user.click(form.getByRole('link', { name: 'Descargar PDF' }));
+      expect(form.getByRole('link', { name: 'Abrir WhatsApp al papá de Mora' })).toHaveAttribute('href', father.link);
+    });
+
+    it('leaves with the charge when it is annulled', async () => {
+      let done = false;
+      stubApi({
+        [WHATSAPP]: () => jsonResponse({ contacts: [mother] }),
+        [CHARGES]: () => jsonResponse([done ? { ...stored, annulment: { reason: 'Error', by: 'u', at: '2026-12-11T00:00:00.000Z' } } : stored]),
+        'POST /api/camp/charges/charge-1/annul': () => ((done = true), jsonResponse(stored)),
+      });
+      const user = await openDetail();
+      const form = region('Cobro');
+      await user.click(await form.findByRole('button', { name: 'Enviar por WhatsApp' }));
+      await form.findByRole('link', { name: 'Descargar PDF' });
+      await user.click(form.getByRole('button', { name: 'Anular' }));
+      await user.type(form.getByLabelText('Motivo de la anulación'), 'Error');
+      await user.click(form.getByRole('button', { name: 'Confirmar anulación' }));
+
+      expect(await form.findByRole('button', { name: 'Cobrar' })).toBeInTheDocument();
+      expect(form.queryByRole('link', { name: 'Descargar PDF' })).not.toBeInTheDocument();
+    });
+
+    it('says when no phone can be used', async () => {
+      const { form } = await openSend([{ ...mother, link: null }]);
+      expect(await form.findByRole('alert')).toHaveTextContent('Ningún teléfono de los padres sirve para WhatsApp. Corríjalo desde Editar.');
+    });
+
+    it('offers to retry a failed request', async () => {
+      stubApi({ [WHATSAPP]: () => new Response('', { status: 500 }) }, enrollment, [stored]);
+      const user = await openDetail();
+      await user.click(await region('Cobro').findByRole('button', { name: 'Enviar por WhatsApp' }));
+      expect(await region('Cobro').findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+  });
+
   it('does not offer to annul without payments:annul', async () => {
     stubApi({}, enrollment, [stored]);
     await openDetail({ canAnnul: false });
@@ -222,9 +299,10 @@ describe('editing an enrollment', () => {
     await region('Cobro').findByText(/Comprobante N\.º 41/);
     await user.click(screen.getByRole('button', { name: 'Editar' }));
 
-    expect(screen.getByLabelText('Modalidad')).toBeDisabled();
+    expect(await screen.findByRole('radio', { name: 'Quincena' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Quincena' })).toBeChecked();
     expect(screen.getByLabelText('Fecha de inicio')).toBeDisabled();
-    expect(screen.getByText('Ya está cobrada: para cambiar modalidad o fechas anulá el cobro.')).toBeInTheDocument();
+    expect(screen.getByText('Ya está cobrada: para cambiar modalidad o fechas, anule el cobro.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Nombre del padre, madre o tutor que firmó')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Guardar inscripción' }));
 

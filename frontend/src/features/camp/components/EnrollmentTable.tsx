@@ -1,7 +1,7 @@
 import { calculateAge, formatAge, formatIsoDate } from '../../members/utils/member-format';
 import type { CampSeason } from '../types/camp';
 import type { CampEnrollment } from '../types/enrollment';
-import { formatCampPeriod, MODALITY_LABEL, TURNO_LABEL } from '../utils/camp-labels';
+import { formatCampPeriod, TURNO_LABEL } from '../utils/camp-labels';
 import { seasonMark, stayBar, stayStatus } from '../utils/camp-list';
 import { ChargeChip } from './ChargeChip';
 
@@ -68,7 +68,7 @@ export function EnrollmentTable({ enrollments, charged, season, today, onOpen }:
               {season ? <SeasonBar enrollment={enrollment} season={season} today={today} /> : null}
               <span className="camp-stay__dates">{formatCampPeriod(enrollment)}</span>
               <span className="camp-stay__facts">
-                <span>{MODALITY_LABEL[enrollment.modality]}</span>
+                <span>{enrollment.modalityName}</span>
                 <span>{stayStatus(enrollment, today)}</span>
               </span>
             </td>
