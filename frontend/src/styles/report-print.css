@@ -343,6 +343,11 @@
     gap: 8pt;
   }
 
+  /* The printed settlement is for the teacher: the club's part is not theirs to see. */
+  .report-sheet .report-result__total--screen-only {
+    display: none;
+  }
+
   .report-title--screen-only {
     display: none;
   }

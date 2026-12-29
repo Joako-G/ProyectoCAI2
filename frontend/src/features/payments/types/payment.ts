@@ -9,11 +9,13 @@ export type ChargeConcept =
   | { kind: 'enrollment' }
   | { kind: 'socialFee'; period: Period }
   | { kind: 'activityFee'; period: Period; disciplineId: string }
+  /** Classes of one discipline, charged on enrolling instead of the month's fees. */
+  | { kind: 'classPass'; period: Period; disciplineId: string; quantity: number }
   | { kind: 'carnetReplacement' };
 
 export type OwedConcept = Extract<ChargeConcept, { kind: 'socialFee' | 'activityFee' }>;
 
-export type ChargeLineKind = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement';
+export type ChargeLineKind = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'classPass' | 'carnetReplacement';
 
 export interface ChargeLine {
   kind: ChargeLineKind;
@@ -22,11 +24,24 @@ export interface ChargeLine {
   /** Whole pesos. */
   amount: number;
   prorated?: boolean;
+  /** How many classes a `classPass` line pays for. */
+  quantity?: number;
 }
 
 export interface Charge {
   lines: ChargeLine[];
   total: number;
+}
+
+/** The classes of one discipline a new member pays instead of the month. */
+export interface ClassSelection {
+  disciplineId: string;
+  quantity: number;
+}
+
+/** What a new member would pay. `classPrice` (one class) is present only on the days the club offers to enroll by class. */
+export interface EnrollmentPreview extends Charge {
+  classPrice?: number;
 }
 
 export interface PaymentAnnulment {

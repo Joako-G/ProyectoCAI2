@@ -86,7 +86,7 @@ describe('role-based navigation', () => {
   });
 
   it('shows Configuración to config:read holders, editable only with config:manage', async () => {
-    const config = { tariffs: [{ effectiveFrom: '2026-10', enrollment: 1, socialFee: 1, activityFee: 1, carnetReplacement: 1 }], surchargeTiers: [{ fromDay: 1, amount: 0 }], prorationRule: { afterDay: 15, feePercent: 50 }, deregistrationThreshold: 2 };
+    const config = { tariffs: [{ effectiveFrom: '2026-10', enrollment: 1, socialFee: 1, activityFee: 1, carnetReplacement: 1 }], surchargeTiers: [{ fromDay: 1, amount: 0 }], prorationRule: { afterDay: 15, feePercent: 50 }, classPassRule: { lastDays: 5, disciplinePercent: 50 }, deregistrationThreshold: 2 };
     const stub = (capabilities: Capability[]) => {
       stubSession('secretary', capabilities);
       const base = fetch as unknown as (input: RequestInfo | URL) => Promise<Response>;

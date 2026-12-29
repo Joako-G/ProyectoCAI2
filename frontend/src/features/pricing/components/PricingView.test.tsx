@@ -46,11 +46,11 @@ describe('PricingView', () => {
 
     const table = await within(await screen.findByRole('region', { name: 'Tarifas' })).findByRole('table');
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent))
-      .toEqual(['Vigente desde', 'Matrícula', 'Cuota social', 'Cuota por actividad', 'Reposición de carnet', 'Estado', 'Acciones']);
+      .toEqual(['Vigente desde', 'Matrícula', 'Cuota social', 'Cuota por actividad', 'Reposición de carnet', 'Por clase', 'Estado', 'Acciones']);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual(['01/2026', '10/2026', '12/2026']);
-    expect(within(rows[1]).getAllByRole('cell').slice(1, 6).map((cell) => cell.textContent))
-      .toEqual(['$ 20.000', '$ 15.000', '$ 18.000', '$ 13.000', 'Vigente']);
+    expect(within(rows[1]).getAllByRole('cell').slice(1, 7).map((cell) => cell.textContent))
+      .toEqual(['$ 20.000', '$ 15.000', '$ 18.000', '$ 13.000', '—', 'Vigente']);
     expect(within(rows[0]).getByText('Anterior')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Próxima')).toBeInTheDocument();
     expect(within(table).getAllByText('Vigente')).toHaveLength(1);
@@ -465,5 +465,34 @@ describe('PricingView', () => {
     stubApi(buildPricingConfig({ tariffs: [] }));
     render(<PricingView canWrite={false} />);
     expect(await screen.findByText('Todavía no hay tarifas cargadas.')).toBeInTheDocument();
+  });
+
+  it('sets when enrolling by class is offered and how it is split', async () => {
+    const fetchMock = stubApi();
+    const user = userEvent.setup();
+    render(<PricingView canWrite />);
+    const section = within(await screen.findByRole('region', { name: 'Inscripción por clase' }));
+
+    const days = section.getByLabelText('Últimos días del mes en que se ofrece');
+    expect(days).toHaveValue('5');
+    await user.clear(days);
+    await user.type(days, '4');
+    await user.click(section.getByRole('button', { name: 'Guardar inscripción por clase' }));
+
+    expect(await section.findByRole('status')).toHaveTextContent('Inscripción por clase guardada.');
+    expect(fetchMock).toHaveBeenCalledWith('/api/pricing/class-pass-rule', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ lastDays: 4, disciplinePercent: 50 }) }));
+  });
+
+  it('keeps the class price when a tariff is edited', async () => {
+    const fetchMock = stubApi(buildPricingConfig({ tariffs: [buildTariff({ effectiveFrom: '2026-10', classPrice: 10000 })] }));
+    const user = userEvent.setup();
+    render(<PricingView canWrite />);
+    await user.click(await screen.findByRole('button', { name: 'Editar tarifa 10/2026' }));
+    const price = screen.getByLabelText('Precio por clase (opcional)');
+    expect(price).toHaveValue('10000');
+    await user.click(screen.getByRole('button', { name: 'Guardar tarifa' }));
+
+    await waitFor(() => expect(writesMade(fetchMock)).toHaveLength(1));
+    expect(JSON.parse(String(writesMade(fetchMock)[0]![1]!.body))).toMatchObject({ classPrice: 10000 });
   });
 });

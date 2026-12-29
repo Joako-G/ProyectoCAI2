@@ -3,7 +3,7 @@ import { methodLabel } from '../../payments/utils/payment-format';
 import { formatPeriod } from '../../pricing/utils/pricing-format';
 import type { Cell as LibCell, SheetOptions } from 'write-excel-file/universal';
 import type { DisciplineSettlement, RevenueReport } from '../types/report';
-import { conceptTotalLabel, revenueTitle, todayDate } from './report-format';
+import { conceptTotalLabel, revenueTitle, todayDate, studentMonth } from './report-format';
 
 export type Cell = LibCell;
 // No images are exported, so the library's image option is left out of the sheet type.
@@ -121,8 +121,11 @@ export function settlementExport(report: DisciplineSettlement, issuedAt: Date = 
     headline('CUOTAS DE LA DISCIPLINA', report.feeTotal),
     blank(),
     [text('Clases de prueba (100% para el profesor)', LINE), money(report.trialClasses.total, LINE)],
+    [text('Clases sueltas (para la disciplina)', LINE), money(report.classPasses.disciplineTotal, LINE)],
+    [text('Clases sueltas (para el club)', LINE), money(report.classPasses.total - report.classPasses.disciplineTotal, LINE)],
     [text('Recargos por pago tardío (para el club)', LINE), money(report.surchargeTotal, LINE)],
     [text('Clases de prueba cobradas', LINE), count(report.trialClasses.count, LINE)],
+    [text('Clases sueltas cobradas', LINE), count(report.classPasses.count, LINE)],
     [text('Socios al día', LINE), count(report.students.length, LINE)],
     blank(),
     [text(SETTLEMENT_AMOUNT_NOTE, { columnSpan: 2, wrap: true, textColor: MUTED, fontStyle: 'italic', height: 32 }), null],
@@ -132,14 +135,14 @@ export function settlementExport(report: DisciplineSettlement, issuedAt: Date = 
     ...report.students.map((student, index): Cell[] => [
       text(student.fullName, stripe(index)),
       text(student.memberNumber, { align: 'center', ...stripe(index) }),
-      text(formatPeriod(student.period), { align: 'center', ...stripe(index) }),
+      text(studentMonth(student), { align: 'center', ...stripe(index) }),
     ]),
   ];
   return {
     fileName: `liquidacion-${slug(report.discipline.name)}-${report.period}.xlsx`,
     sheets: [
       { sheet: 'Resumen', data: summary, showGridLines: false, columns: [{ width: 42 }, { width: 24 }] },
-      { sheet: 'Socios', data: students, showGridLines: false, stickyRowsCount: 1, columns: [{ width: 36 }, { width: 16 }, { width: 14 }] },
+      { sheet: 'Socios', data: students, showGridLines: false, stickyRowsCount: 1, columns: [{ width: 36 }, { width: 16 }, { width: 22 }] },
     ],
   };
 }

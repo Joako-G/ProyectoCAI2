@@ -1,5 +1,5 @@
 import { ApiError, request, sendJson } from '../../members/services/members-api';
-import type { ActivityPause, Charge, MemberAccount, Payment, PreviewRequest, RegisterRequest } from '../types/payment';
+import type { ActivityPause, Charge, ClassSelection, EnrollmentPreview, MemberAccount, Payment, PreviewRequest, RegisterRequest } from '../types/payment';
 
 // The HTTP plumbing and error contract are shared with the members client.
 export { ApiError };
@@ -21,9 +21,12 @@ export function previewCharge(body: PreviewRequest): Promise<Charge> {
   return request<Charge>(`${BASE}/preview`, sendJson('POST', body));
 }
 
-/** What a member who does not exist yet pays for the chosen disciplines; nothing is read or written. */
-export function previewEnrollment(disciplineIds: string[], signal?: AbortSignal): Promise<Charge> {
-  return request<Charge>(`${BASE}/enrollment-preview`, { ...sendJson('POST', { disciplineIds }), signal });
+/**
+ * What a member who does not exist yet pays for the chosen disciplines: the month, or only `classes` of each when
+ * they enroll by class. Nothing is read or written.
+ */
+export function previewEnrollment(disciplineIds: string[], signal?: AbortSignal, classes?: ClassSelection[]): Promise<EnrollmentPreview> {
+  return request<EnrollmentPreview>(`${BASE}/enrollment-preview`, { ...sendJson('POST', { disciplineIds, ...(classes ? { classes } : {}) }), signal });
 }
 
 /** Registers a payment; the server recomputes every amount and allocates the receipt number. */

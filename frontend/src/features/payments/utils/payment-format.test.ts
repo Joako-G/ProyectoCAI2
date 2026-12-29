@@ -25,6 +25,8 @@ describe('labels', () => {
     expect(lineLabel({ kind: 'socialFee', period: '2026-10', amount: 1, prorated: true }, disciplines)).toBe('Cuota social 10/2026 (prorrateada)');
     expect(lineLabel({ kind: 'socialFee', period: '2026-10', amount: 1, prorated: false }, disciplines)).toBe('Cuota social 10/2026');
     expect(lineLabel({ kind: 'enrollment', period: '2026-10', amount: 1 }, disciplines)).toBe('Inscripción');
+    expect(lineLabel({ kind: 'classPass', period: '2026-12', disciplineId: 'disc-1', quantity: 1, amount: 1 }, disciplines)).toBe('1 clase de Básquet 12/2026');
+    expect(lineLabel({ kind: 'classPass', period: '2026-12', disciplineId: 'disc-1', quantity: 2, amount: 1 }, disciplines)).toBe('2 clases de Básquet 12/2026');
     expect(lineLabel({ kind: 'carnetReplacement', period: '2026-10', amount: 1 }, disciplines)).toBe('Reposición de carnet');
   });
 

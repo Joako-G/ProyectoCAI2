@@ -2,7 +2,7 @@ import type { PaymentMethod } from '../../payments/types/payment';
 
 export type ReportGranularity = 'daily' | 'weekly' | 'monthly';
 
-export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'carnetReplacement' | 'trialClass' | 'rental' | 'camp';
+export type IncomeConcept = 'enrollment' | 'socialFee' | 'activityFee' | 'activitySurcharge' | 'classPass' | 'carnetReplacement' | 'trialClass' | 'rental' | 'camp';
 
 /** Mirrors `RevenueReport` in backend/src/modules/reports/report.types.ts. */
 export interface RevenueReport {
@@ -34,11 +34,14 @@ export interface RevenueReport {
 export interface DisciplineSettlement {
   period: string;
   discipline: { id: string; name: string };
-  students: Array<{ memberNumber: string; fullName: string; period: string }>;
+  /** `classes` is present for a member who enrolled by class: how many they paid instead of the month. */
+  students: Array<{ memberNumber: string; fullName: string; period: string; classes?: number }>;
   feeTotal: number;
   surchargeTotal: number;
   /** Trial classes of the month, all of it for the teacher. */
   trialClasses: { count: number; total: number };
+  /** Classes of members who enrolled by class: what they paid, and the discipline's part of it (the rest is the club's). */
+  classPasses: { count: number; total: number; disciplineTotal: number };
 }
 
 /** Mirrors `DisciplineIncome` in backend/src/modules/reports/report.types.ts. */
@@ -48,5 +51,5 @@ export interface DisciplineIncome {
   /** Every month of the range, oldest first; each discipline's `byMonth` lines up with it. */
   months: string[];
   total: number;
-  disciplines: Array<{ id: string; name: string; total: number; fees: number; surcharges: number; byMonth: number[] }>;
+  disciplines: Array<{ id: string; name: string; total: number; fees: number; surcharges: number; classes: number; byMonth: number[] }>;
 }

@@ -1245,6 +1245,25 @@ legend.discipline-form__step-title {
   color: var(--color-success);
 }
 
+/* The tariffs have eight columns: amounts stay on one line, and the cells give up room so the actions still fit. */
+@media (min-width: 641px) {
+  .pricing-section .members-table :is(th, td) {
+    padding-inline: 8px;
+  }
+
+  .pricing-section .members-table td {
+    white-space: nowrap;
+  }
+
+  .pricing-section .disciplines-table__actions {
+    flex-wrap: wrap;
+  }
+}
+
+.pricing-section .form-field .member-form__hint {
+  margin: 0;
+}
+
 .pricing-section .members-table input {
   width: 100%;
   max-width: 10rem;

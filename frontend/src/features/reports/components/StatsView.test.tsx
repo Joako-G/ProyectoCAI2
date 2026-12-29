@@ -19,8 +19,8 @@ const INCOME = {
   months: ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'],
   total: 10000,
   disciplines: [
-    { id: 'basket', name: 'Básquet', total: 7000, fees: 6000, surcharges: 1000, byMonth: [0, 0, 1000, 2000, 2000, 2000] },
-    { id: 'judo', name: 'Judo', total: 3000, fees: 3000, surcharges: 0, byMonth: [0, 0, 1000, 1000, 500, 500] },
+    { id: 'basket', name: 'Básquet', total: 7000, fees: 6000, surcharges: 1000, classes: 500, byMonth: [0, 0, 1000, 2000, 2000, 2000] },
+    { id: 'judo', name: 'Judo', total: 3000, fees: 3000, surcharges: 0, classes: 0, byMonth: [0, 0, 1000, 1000, 500, 500] },
   ],
 };
 

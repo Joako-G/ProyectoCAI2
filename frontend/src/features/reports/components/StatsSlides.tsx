@@ -173,11 +173,11 @@ export function DisciplinesSlide({ income, retry }: { income: LoadState<Discipli
                 onSelect={setChosen}
                 items={data.disciplines.map(({ id, name, total }) => ({ key: id, label: name, value: total }))}
               />
-              <p className="stats__note">Tocá una disciplina de la lista para ver sus meses abajo. Se cuentan las cuotas de actividades y sus recargos el día en que se cobraron; los pagos anulados no se cuentan.</p>
+              <p className="stats__note">Tocá una disciplina de la lista para ver sus meses abajo. Se cuentan las cuotas de actividades, sus recargos y la parte de la disciplina de las clases sueltas, el día en que se cobraron; los pagos anulados no se cuentan.</p>
             </section>
             <section className="stats__card" aria-label={`Detalle de ${selected.name}`}>
               <h3 className="stats__title">{selected.name}, mes por mes</h3>
-              <p className="stats__note">Cuotas: {formatAmount(selected.fees)} · Recargos: {formatAmount(selected.surcharges)}</p>
+              <p className="stats__note">Cuotas: {formatAmount(selected.fees)} · Recargos: {formatAmount(selected.surcharges)}{selected.classes > 0 ? ` · Clases sueltas: ${formatAmount(selected.classes)}` : ''}</p>
               <MonthRows label={`Ingresos de ${selected.name} de cada mes`} months={data.months} columns={[{ name: 'Recaudó', color: INCOME_COLOR, values: selected.byMonth }]} />
             </section>
           </>
