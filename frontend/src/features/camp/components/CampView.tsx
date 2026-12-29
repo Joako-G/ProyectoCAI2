@@ -19,8 +19,8 @@ export function CampView(props: EnrollmentsPanelProps) {
   }
 
   return (
-    <div className="pricing-view">
-      <div className="member-form__actions" role="tablist" aria-label="Secciones de la colonia">
+    <div className="camp-view">
+      <div className="report-tabs" role="tablist" aria-label="Secciones de la colonia">
         {TABS.map(({ id, label }) => (
           <button
             key={id}
@@ -29,14 +29,14 @@ export function CampView(props: EnrollmentsPanelProps) {
             id={`camp-tab-${id}`}
             aria-selected={tab === id}
             aria-controls="camp-tabpanel"
-            className={`button ${tab === id ? 'button--primary' : 'button--secondary'}`}
+            className="report-tabs__tab"
             onClick={() => open(id)}
           >
             {label}
           </button>
         ))}
       </div>
-      <div id="camp-tabpanel" role="tabpanel" aria-labelledby={`camp-tab-${tab}`} className="pricing-view">
+      <div id="camp-tabpanel" role="tabpanel" aria-labelledby={`camp-tab-${tab}`} className="camp-view">
         {tab === 'enrollments' ? <EnrollmentsPanel key={restart} {...props} /> : <SeasonPanel key={restart} canManage={props.canManage} canReadMedical={props.canReadMedical} />}
       </div>
     </div>

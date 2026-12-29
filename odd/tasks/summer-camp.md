@@ -131,3 +131,10 @@ Today the camp lives in the seasonal Excel (sheet and column COLONIA) and was le
 
 ## Next step
 Feature complete on `manu`; push and PR are the user's decision.
+
+- 2026-12-29: redesign of the Colonia screens (route: inline, parent). Frontend only.
+  - List: four figures that are also filters (today, each turno, not charged), search by name or DNI as it is typed, and each stay drawn over the season with a mark on today. It loads once and filters in the browser.
+  - Below 680px of card width each row becomes a tile (container query, since the sidebar takes room on a tablet).
+  - Detail: data in groups with the charge beside it. The forms use the same desk style as the member enrollment.
+  - RED observed: 3 list tests, 2 view tests and the missing `camp-list` module. GREEN observed: camp and App navigation 13 files / 98 tests, and typecheck.
+  - Browser check at 1440, 1024, 768, 375 and 320px without sideways scroll. The full frontend suite was not rerun.

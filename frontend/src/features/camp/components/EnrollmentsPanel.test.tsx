@@ -44,41 +44,54 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('EnrollmentsPanel list', () => {
-  it('lists each child with the membership and whether it has a live charge', async () => {
+  it('lists each child with the stay, the membership and whether it has a live charge', async () => {
     const fetchMock = stubApi();
     render(<EnrollmentsPanel {...all} />);
 
     const first = within(await rowOf('Mora Paz'));
     ['50111222', 'Mañana', 'Quincena', '14/12/2026 al 28/12/2026'].forEach((text) => expect(first.getByText(text)).toBeInTheDocument());
     expect(first.getByTestId('member')).toHaveTextContent('No');
-    expect(first.getByTestId('charged')).toHaveTextContent('Sí');
+    expect(first.getByTestId('charged')).toHaveTextContent('Cobrado');
     const second = within(await rowOf('Teo Sosa'));
     expect(second.getByTestId('member')).toHaveTextContent('Sí');
-    expect(second.getByTestId('charged')).toHaveTextContent('No');
+    expect(second.getByTestId('charged')).toHaveTextContent('Sin cobrar');
     expect(callsTo(fetchMock, 'GET /api/camp/charges')).toHaveLength(1);
   });
 
-  it('asks the server for the chosen filters', async () => {
-    const today = todayInClub();
-    const filtered = `${LIST}?turno=afternoon&modality=month&date=${today}&dni=512`;
-    const fetchMock = stubApi({
-      [`${LIST}?turno=afternoon`]: () => jsonResponse([teo]),
-      [`${LIST}?turno=afternoon&modality=month`]: () => jsonResponse([teo]),
-      [`${LIST}?turno=afternoon&modality=month&date=${today}`]: () => jsonResponse([teo]),
-      [filtered]: () => jsonResponse([]),
-    });
+  it('filters with the counters without asking the server again, and pressing one again clears it', async () => {
+    const fetchMock = stubApi();
     const user = userEvent.setup();
     render(<EnrollmentsPanel {...all} />);
     await rowOf('Mora Paz');
 
-    await user.selectOptions(screen.getByLabelText('Turno'), 'Tarde');
-    await user.selectOptions(screen.getByLabelText('Modalidad'), 'Mes completo');
-    await user.click(screen.getByLabelText('Activos hoy'));
-    await user.type(screen.getByLabelText('Buscar por DNI'), '512');
-    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    const unpaid = screen.getByRole('button', { name: '1 Sin cobrar' });
+    await user.click(unpaid);
+    expect(unpaid).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Mora Paz' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Teo Sosa' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('1 de 2 chicos');
 
-    expect(await screen.findByText('No hay inscripciones para mostrar.')).toBeInTheDocument();
-    expect(callsTo(fetchMock, filtered)).toHaveLength(1);
+    await user.click(unpaid);
+    await user.click(screen.getByRole('button', { name: '1 Turno mañana' }));
+    expect(screen.getByRole('button', { name: 'Mora Paz' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Teo Sosa' })).not.toBeInTheDocument();
+    expect(callsTo(fetchMock, LIST)).toHaveLength(1);
+  });
+
+  it('searches as it is typed, and offers to clear the filters when nobody matches', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    render(<EnrollmentsPanel {...all} />);
+    await rowOf('Mora Paz');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar por nombre o DNI' }), '512');
+    expect(screen.queryByRole('button', { name: 'Mora Paz' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Quincena' }));
+    expect(screen.getByText('Ningún chico coincide con la búsqueda o los filtros.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+    expect(screen.getByRole('button', { name: 'Mora Paz' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('');
   });
 
   it('offers to retry when the list cannot be loaded', async () => {

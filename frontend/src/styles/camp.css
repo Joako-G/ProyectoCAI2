@@ -1,0 +1,472 @@
+/*
+ * Colonia: the figures, the list and the record of one child.
+ *
+ * Same calm look as Socios. The one bold element is the season bar: every stay is drawn over the same season, so the
+ * mark of today lines up down the list. Morning is amber and afternoon is the club's blue, always next to the word.
+ *
+ * The list and the record answer to the width of their own card (container queries), not of the window: the sidebar
+ * takes 232px until 860px, so a tablet has less room than its screen says.
+ */
+
+.camp-view {
+  --camp-morning: #d9982b;
+  --camp-afternoon: var(--color-accent);
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.camp-view .report-tabs {
+  margin-bottom: 0;
+}
+
+.camp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Figures */
+
+.camp-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+
+.camp-board__figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.camp-board__figure:hover:not(:disabled) {
+  background: #f2f6fb;
+}
+
+.camp-board__figure:disabled {
+  cursor: default;
+}
+
+.camp-board__figure:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+.camp-board__figure[aria-pressed='true'] {
+  background: #e8f0f9;
+  box-shadow: inset 0 -3px 0 var(--color-accent);
+}
+
+.camp-board__value {
+  font: 700 28px/1.1 var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-board__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 13px var(--font-sans);
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* The colour of each turno, the same as its bars in the list. */
+.camp-board__figure--morning .camp-board__label::before,
+.camp-board__figure--afternoon .camp-board__label::before,
+.camp-turno::before {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--camp-afternoon);
+  content: '';
+}
+
+.camp-board__figure--morning .camp-board__label::before,
+.camp-turno--morning::before {
+  background: var(--camp-morning);
+}
+
+/* Filters */
+
+.camp-list {
+  container: camp-list / inline-size;
+  overflow: hidden;
+}
+
+.members-filters.camp-filters {
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.camp-filters .members-filters__input {
+  flex: 1 1 260px;
+}
+
+.camp-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 4px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.camp-count p {
+  margin: 0;
+}
+
+/* The key of the mark drawn across the bars. */
+.camp-count__today {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.camp-count__today::before {
+  width: 2px;
+  height: 14px;
+  background: var(--color-text);
+  content: '';
+}
+
+.camp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.camp-empty p {
+  margin: 0;
+}
+
+/* Table */
+
+.members-table.camp-register th {
+  vertical-align: bottom;
+}
+
+.members-table.camp-register td {
+  padding-block: 14px;
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.members-table.camp-register tbody tr:focus-within {
+  background: #f2f6fb;
+}
+
+.camp-register .members-table__name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.camp-register__stay {
+  width: 42%;
+}
+
+.camp-register__meta,
+.camp-stay__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.camp-register__dni,
+.camp-stay__dates {
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-register__inline-label {
+  display: none;
+}
+
+.camp-turno {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.camp-stay__scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  letter-spacing: 0;
+}
+
+.camp-stay__track {
+  position: relative;
+  display: block;
+  height: 8px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: #e6eaef;
+}
+
+.camp-stay__bar {
+  position: absolute;
+  inset-block: 0;
+  min-width: 6px;
+  border-radius: 4px;
+  background: var(--camp-afternoon);
+}
+
+.camp-stay__bar--morning {
+  background: var(--camp-morning);
+}
+
+.camp-stay__today {
+  position: absolute;
+  inset-block: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-text);
+}
+
+.camp-stay__dates {
+  display: block;
+}
+
+/* One tile per child: name and charge on top, the stay across, the rest below. */
+@container camp-list (max-width: 680px) {
+  .camp-register,
+  .camp-register tbody {
+    display: block;
+  }
+
+  .camp-register thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .camp-register tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'child charge'
+      'stay stay'
+      'turno member';
+    gap: 14px 12px;
+    padding: 16px 20px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .members-table.camp-register td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .camp-register__child {
+    grid-area: child;
+  }
+
+  .camp-register__charge {
+    grid-area: charge;
+  }
+
+  .camp-register__stay {
+    grid-area: stay;
+  }
+
+  .camp-register__turno {
+    grid-area: turno;
+  }
+
+  .camp-register__member {
+    grid-area: member;
+    text-align: right;
+  }
+
+  .camp-register__inline-label {
+    display: inline;
+  }
+
+  .camp-register .members-table__name {
+    font-size: 15px;
+  }
+}
+
+/* Forms */
+
+.camp-view .pricing-section__title {
+  margin-bottom: 18px;
+}
+
+/* The buttons of one authorized person belong to the section: only the form's own actions close with a line. */
+.camp-view .member-form--desk .member-form__section .member-form__actions {
+  align-self: end;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.camp-view .member-form--desk .member-form__section > .member-form__actions {
+  padding-top: 14px;
+}
+
+/* Record of one child */
+
+.camp-record {
+  container: camp-record / inline-size;
+}
+
+.camp-record__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.camp-record__main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.camp-record__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.camp-record__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.camp-record .member-detail__name {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.camp-record__group {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-record__group h3 {
+  margin: 0 0 12px;
+  font: 600 14px var(--font-sans);
+}
+
+.camp-record__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.camp-record__facts dt {
+  font-size: 12.5px;
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.camp-record__facts dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Medical record and charge: the shared pieces come with no space between them. */
+.camp-record .payments-section > .payments-section__title {
+  margin-bottom: 14px;
+}
+
+.camp-record .payments-section > .detail-facts {
+  margin-block: 16px;
+}
+
+.camp-record .payments-section > .payments-meta,
+.camp-record .payments-section > .form-alert {
+  margin-block: 0 14px;
+}
+
+.camp-record .detail-fact dt {
+  font-size: 13px;
+}
+
+.camp-record .detail-fact dd {
+  font: 500 14px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-record .detail-fact:has([data-testid='total']) {
+  align-items: baseline;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.camp-record .detail-fact dd[data-testid='total'] {
+  font: 700 22px var(--font-serif);
+}
+
+.camp-record .segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.camp-record .payments-controls .segmented__option {
+  padding-block: 12px;
+  text-align: center;
+}
+
+@container camp-record (max-width: 760px) {
+  .camp-record__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .camp-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .camp-board__figure {
+    padding: 14px 16px;
+  }
+
+  .camp-actions .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .camp-filters .segmented {
+    flex-basis: 100%;
+  }
+
+  .camp-filters .segmented__option {
+    padding-block: 12px;
+  }
+}

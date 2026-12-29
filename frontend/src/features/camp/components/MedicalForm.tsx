@@ -44,7 +44,7 @@ export function MedicalForm({ initialValues, saving, serverMessage, cancelLabel 
   }
 
   return (
-    <form ref={formRef} className="member-form" noValidate onSubmit={handleSubmit}>
+    <form ref={formRef} className="member-form member-form--desk" noValidate onSubmit={handleSubmit}>
       <p className="member-form__hint">Responda todas las preguntas. Solo son opcionales los datos que lo dicen.</p>
       <fieldset className="member-form__section" disabled={saving}>
         <div className="member-form__grid">

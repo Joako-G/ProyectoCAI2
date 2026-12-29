@@ -123,7 +123,7 @@ export function EnrollmentForm(props: EnrollmentFormProps) {
   }
 
   return (
-    <form ref={formRef} className="member-form" noValidate onSubmit={handleSubmit}>
+    <form ref={formRef} className="member-form member-form--desk" noValidate onSubmit={handleSubmit}>
       <p className="member-form__hint">Todos los datos son obligatorios, salvo los que dicen (opcional). Complete el teléfono del papá o el de la mamá: alcanza con uno.</p>
       <fieldset className="member-form__section" disabled={saving}>
         <legend className="member-form__legend">Datos personales</legend>

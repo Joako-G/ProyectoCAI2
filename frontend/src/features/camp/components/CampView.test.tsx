@@ -18,7 +18,7 @@ describe('CampView', () => {
     render(<CampView canManage canReadMedical canCollect canAnnul />);
 
     expect(screen.getByRole('tab', { name: 'Inscriptos' })).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByText('No hay inscripciones para mostrar.')).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay chicos inscriptos.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Temporada' }));
     expect(screen.getByRole('tab', { name: 'Temporada' })).toHaveAttribute('aria-selected', 'true');
@@ -34,13 +34,13 @@ describe('CampView', () => {
     });
     const user = userEvent.setup();
     render(<CampView canManage canReadMedical canCollect canAnnul />);
-    await screen.findByText('No hay inscripciones para mostrar.');
+    await screen.findByText('Todavía no hay chicos inscriptos.');
 
     await user.click(screen.getByRole('button', { name: 'Nueva inscripción' }));
     expect(screen.getByLabelText('Nombre')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Inscriptos' }));
-    expect(await screen.findByText('No hay inscripciones para mostrar.')).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay chicos inscriptos.')).toBeInTheDocument();
     expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument();
   });
 });

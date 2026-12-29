@@ -64,7 +64,7 @@ export function SeasonForm({ season, canManage, save, onSubmit }: SeasonFormProp
   }
 
   return (
-    <form className="member-form" noValidate onSubmit={handleSubmit}>
+    <form className="member-form member-form--desk" noValidate onSubmit={handleSubmit}>
       {GROUPS.map(({ legend, fields }) => (
         <fieldset key={legend} className="member-form__section" disabled={!canManage}>
           <legend className="member-form__legend">{legend}</legend>
