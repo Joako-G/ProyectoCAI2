@@ -30,8 +30,13 @@ function dayLabel(date: ClubDate): string {
   return `${day}/${month}/${year}`;
 }
 
-/** A receipt line worded for a message, e.g. "Cuota de Básquet octubre de 2026". */
+/** A receipt line worded for a message, e.g. "Cuota de Básquet octubre de 2026", with the scholarship that reduced it. */
 export function describeReceiptLine(line: ChargeLine, disciplineName: (id: string) => string): string {
+  const concept = describeConcept(line, disciplineName);
+  return line.scholarship ? `${concept} (${line.scholarship})` : concept;
+}
+
+function describeConcept(line: ChargeLine, disciplineName: (id: string) => string): string {
   const activity = disciplineName(line.disciplineId ?? '');
   switch (line.kind) {
     case 'enrollment':

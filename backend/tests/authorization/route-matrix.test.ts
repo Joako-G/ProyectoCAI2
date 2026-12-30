@@ -24,6 +24,7 @@ import { roles, type Role as RoleName } from '../../src/modules/users/user.types
 import { createTestContext as createAudit } from '../audit/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestUsers, signIn } from './helpers.js';
+import { createScholarshipService } from '../../src/modules/scholarships/scholarship.service.js';
 import { routes } from './routes.js';
 
 let baseUrl: string;
@@ -55,6 +56,7 @@ beforeAll(async () => {
     membershipService: memberships.service,
     pricingConfigService: pricing.service,
     paymentService: payments.service,
+    scholarshipService: createScholarshipService({ repository: payments.scholarships, members: members.service, pricing: payments.pricing, audit: { record: async () => undefined } }),
     trialClassService: trialClasses.service,
     rentalService: rentals.service,
     campSeasonService: createCamp().service,

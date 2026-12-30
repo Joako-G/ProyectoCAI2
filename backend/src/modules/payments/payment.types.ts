@@ -78,6 +78,8 @@ export interface MemberAccount {
    * `markedOn` is the club day the mark was made, which is what decides the same-day undo of a settled month.
    */
   activityPauses: Array<{ disciplineId: string; period: Period; markedOn: ClubDate }>;
+  /** The scholarship in force this month and its last month (null: no expiry). Absent when the member holds none. */
+  scholarship?: { name: string; through: Period | null };
   /** The next month's fees, offered only to an up-to-date member while that month costs the same. */
   advance?: OwedPeriod;
 }

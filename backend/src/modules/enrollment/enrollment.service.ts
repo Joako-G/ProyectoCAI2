@@ -1,6 +1,11 @@
-import { EnrollmentCollectionError } from '../../shared/errors.js';
+import { toIsoDate } from '../../shared/date.js';
+import { ConflictError, EnrollmentCollectionError } from '../../shared/errors.js';
 import type { Member, MemberCreateInput } from '../members/member.types.js';
 import type { Payment, RegisterPaymentInput } from '../payments/payment.types.js';
+import type { ScholarshipGrantInput } from '../scholarships/scholarship.types.js';
+
+/** The scholarship a new member is taken on with. It always starts the month they enroll. */
+export type EnrollmentScholarship = Omit<ScholarshipGrantInput, 'from'>;
 
 /**
  * What registering a new member answers: the member and the enrollment payment that paid for them, which are
@@ -25,6 +30,12 @@ export interface EnrollmentServiceDeps {
     register(memberId: string, input: RegisterPaymentInput, actorId: string): Promise<Payment>;
     listForMember(memberId: string): Promise<Payment[]>;
   };
+  /** Optional: without it nobody can be taken on with a scholarship. */
+  scholarships?: {
+    grant(memberId: string, input: ScholarshipGrantInput, actorId: string): Promise<unknown>;
+    removeForMember(memberId: string, actorId: string): Promise<void>;
+  };
+  now?: () => Date;
 }
 
 /**
@@ -38,7 +49,7 @@ export interface EnrollmentServiceDeps {
  * both was considered and rejected; the reasoning, and what this leaves uncovered, is in
  * `odd/tasks/atomic-member-enrollment.md`.
  */
-export function createEnrollmentService({ members, memberships, payments }: EnrollmentServiceDeps) {
+export function createEnrollmentService({ members, memberships, payments, scholarships, now = () => new Date() }: EnrollmentServiceDeps) {
   /**
    * Undoes the member of a collection that failed. It never throws and never replaces the failure the caller is
    * about to report: a compensation that cannot run leaves a member the detection read will show, which is worse
@@ -58,6 +69,7 @@ export function createEnrollmentService({ members, memberships, payments }: Enro
       }
       // Only after the member is gone: this is the row that made the member reachable, and nothing links back to it.
       await memberships.removeForMember(member.id);
+      await scholarships?.removeForMember(member.id, actorId);
     } catch (error) {
       console.error('Enrollment compensation failed for member', member.id, error);
     }
@@ -67,11 +79,16 @@ export function createEnrollmentService({ members, memberships, payments }: Enro
     /**
      * Creates the member and collects their enrollment. A failure in either leaves nothing behind: a member whose
      * collection fails is removed before the error is reported, so the secretary simply registers them again.
+     * A scholarship is granted before collecting, because it decides what is collected, and is undone with the member.
      */
-    async registerNewMember(input: MemberCreateInput, payment: RegisterPaymentInput, actorId: string): Promise<Enrollment> {
+    async registerNewMember(input: MemberCreateInput, payment: RegisterPaymentInput, actorId: string, scholarship?: EnrollmentScholarship): Promise<Enrollment> {
       // Outside the try on purpose: a refusal here created nothing, and it is a data error, not a collection one.
       const member = await members.create(input, actorId);
       try {
+        if (scholarship) {
+          if (!scholarships) throw new ConflictError('Scholarships are not available');
+          await scholarships.grant(member.id, { ...scholarship, from: toIsoDate(now()).slice(0, 7) }, actorId);
+        }
         return { member, payment: await payments.register(member.id, payment, actorId) };
       } catch (error) {
         await undoMember(member, actorId);

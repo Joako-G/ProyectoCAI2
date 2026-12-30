@@ -1,13 +1,20 @@
 import { Router } from 'express';
 import { requireCapability } from '../../middlewares/require-role.js';
 import type { Authenticator } from '../auth/auth.session.js';
+import { NotFoundError } from '../../shared/errors.js';
+import type { FeeBenefit } from './fee-benefit.js';
 import type { PaymentService } from './payment.service.js';
 import type { ReceiptPdfService } from './receipt.service.js';
 import { parseActivityPauseBody, parseAnnulBody, parseEnrollmentPreviewBody, parsePreviewBody, parseReceiptNumber, parseRegisterBody } from './payment.validation.js';
 
+/** The scholarships port: what a kind of scholarship would cover for someone who is not a member yet. */
+export interface NewMemberBenefits {
+  benefitForNewMember(typeId: string): Promise<FeeBenefit>;
+}
+
 // Mounted behind requireCapability('payments:read'); each write route adds its own capability.
 // The actor of a payment or annulment is always the signed-in user, never a value from the request body.
-export function createPaymentRouter(service: PaymentService, authenticate: Authenticator, receipts?: Pick<ReceiptPdfService, 'render'>): Router {
+export function createPaymentRouter(service: PaymentService, authenticate: Authenticator, receipts?: Pick<ReceiptPdfService, 'render'>, scholarships?: NewMemberBenefits): Router {
   const router = Router();
   const collect = requireCapability(authenticate, 'payments:collect');
   const annul = requireCapability(authenticate, 'payments:annul');
@@ -43,8 +50,10 @@ export function createPaymentRouter(service: PaymentService, authenticate: Authe
   });
 
   router.post('/enrollment-preview', collect, async (request, response) => {
-    const { disciplineIds, classes } = parseEnrollmentPreviewBody(request.body);
-    response.json(await service.previewEnrollment(disciplineIds, classes));
+    const { disciplineIds, classes, scholarshipTypeId } = parseEnrollmentPreviewBody(request.body);
+    if (scholarshipTypeId !== undefined && !scholarships) throw new NotFoundError('Scholarship type not found');
+    const benefit = scholarshipTypeId === undefined ? undefined : await scholarships!.benefitForNewMember(scholarshipTypeId);
+    response.json(await service.previewEnrollment(disciplineIds, classes, benefit));
   });
 
   router.post('/', collect, async (request, response) => {

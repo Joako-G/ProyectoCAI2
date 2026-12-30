@@ -3,6 +3,7 @@ import type { Membership } from '../memberships/membership.types.js';
 import type { DebtNotice } from '../notices/notice.types.js';
 import type { AccountMember } from '../payments/account.js';
 import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
+import type { FeeBenefitSource } from '../payments/fee-benefit.js';
 import type { ClubDate } from '../payments/charge.types.js';
 import { dueDateOf } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
@@ -32,6 +33,8 @@ export interface StandingServiceDeps {
   deregistrations: DeregistrationSource;
   /** The marks of months without activity. Optional: without it every activity fee of an active discipline is owed. */
   activityPauses?: ActivityPauseSource;
+  /** The scholarships granted. Optional: without it every member owes every fee. */
+  benefits?: FeeBenefitSource;
   /** Where the amount owed and the WhatsApp link come from, so the section prices and links exactly like Avisos. Optional: without it both are empty. */
   notices?: { debtNotices(): Promise<{ rows: readonly DebtNotice[] }> };
   now?: () => Date;
@@ -55,7 +58,7 @@ function lastPaymentDates(payments: readonly Payment[]): Map<string, ClubDate> {
  * shared `deriveMemberAccount`, the same one the debt notices use, so the two never diverge.
  * Not audited: the audit log has no system actor, and a stored standing is derived state, not a decision by a user.
  */
-export function createStandingService({ repository, members, memberships, payments, pricing, deregistrations, activityPauses, notices, now = () => new Date() }: StandingServiceDeps) {
+export function createStandingService({ repository, members, memberships, payments, pricing, deregistrations, activityPauses, benefits, notices, now = () => new Date() }: StandingServiceDeps) {
   return {
     /**
      * One pass over every active member. The deregistration records are read here, after the deregistration step of the
@@ -65,7 +68,7 @@ export function createStandingService({ repository, members, memberships, paymen
     async evaluate(): Promise<{ evaluatedAt: string; changed: number }> {
       const instant = now();
       const asOf = toIsoDate(instant);
-      const [allMembers, history, paid, config, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations.list(), activityPauses?.list() ?? []]);
+      const [allMembers, history, paid, config, records, pauses, granted] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations.list(), activityPauses?.list() ?? [], benefits?.list() ?? []]);
       const tariffFloor = earliestTariffPeriod(config);
       const lastPaid = lastPaymentDates(paid);
 
@@ -73,7 +76,7 @@ export function createStandingService({ repository, members, memberships, paymen
       for (const member of allMembers) {
         // An inactive member is out of scope: no entry and no history.
         if (member.status !== 'active') continue;
-        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, rules: config, tariffFloor, asOf });
+        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, benefits: granted, rules: config, tariffFloor, asOf });
         const dueMonths = dueOwedPeriods(owed, asOf, config.surchargeTiers);
         const openRecord = records.find((record) => record.memberId === member.id && !record.closedOn);
         let since: ClubDate = asOf;

@@ -1,6 +1,7 @@
 import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { ActivityPause } from './activity-pause.types.js';
+import { benefitIn, benefitsOf, type FeeBenefit } from './fee-benefit.js';
 import type { ChargeConcept, ClubDate } from './charge.types.js';
 import type { AccountStanding, OwedPeriod, Payment } from './payment.types.js';
 import { nextPeriod } from './pricing.js';
@@ -36,6 +37,11 @@ export interface OwedInput {
    * and month owes no activity fee, and the social fee is unaffected. Absent leaves the account derived without marks.
    */
   activityPauses?: readonly Pick<ActivityPause, 'memberId' | 'disciplineId' | 'period'>[];
+  /**
+   * The scholarships granted (any member; only this member's matter). A fee one covers in full is not owed in its
+   * months; a fee covered in part still is, and the charge reduces it. Absent leaves the account derived without them.
+   */
+  benefits?: readonly FeeBenefit[];
 }
 
 /** Stable identity of a concept, used to match what a payment settled against what is owed. */
@@ -88,9 +94,10 @@ export function settledKeys(payments: readonly Payment[], memberId: string): Set
  * Unpaid concepts per month, oldest first. A month owes one social fee when the member had at least one
  * active discipline in it, plus one activity fee per such discipline. Months before `firstPeriod`, after
  * the as-of month, after the frozen month or after an inactive member's deactivation month are not owed.
- * An activity fee marked as a month without activity is not owed; its social fee still is. Pure; no I/O.
+ * An activity fee marked as a month without activity is not owed; its social fee still is. A fee a scholarship covers in
+ * full is not owed either. Pure; no I/O.
  */
-export function owedConcepts({ member, memberships, payments, firstPeriod, asOf, frozenThrough, activityPauses }: OwedInput): OwedPeriod[] {
+export function owedConcepts({ member, memberships, payments, firstPeriod, asOf, frozenThrough, activityPauses, benefits }: OwedInput): OwedPeriod[] {
   let lastPeriod = asOf.slice(0, 7);
   if (frozenThrough !== undefined && frozenThrough < lastPeriod) lastPeriod = frozenThrough;
   // Only a currently inactive member is capped: a reactivated one may still carry the old deactivation.
@@ -100,15 +107,17 @@ export function owedConcepts({ member, memberships, payments, firstPeriod, asOf,
   }
   const settled = settledKeys(payments, member.id);
   const paused = pausedKeys(activityPauses, member.id);
+  const own = benefitsOf(benefits ?? [], member.id);
   const owed: OwedPeriod[] = [];
   for (let period = firstPeriod; period <= lastPeriod; period = nextPeriod(period)) {
     const disciplineIds = activeDisciplineIdsForPeriod(memberships, member.id, period);
     if (disciplineIds.length === 0) continue;
+    const waives = benefitIn(own, period)?.waives;
     const due: OwedPeriod['concepts'] = [
       { kind: 'socialFee', period },
       ...disciplineIds.map((disciplineId) => ({ kind: 'activityFee' as const, period, disciplineId })),
     ];
-    const concepts = due.filter((concept) => !settled.has(conceptKey(concept)) && !paused.has(conceptKey(concept)));
+    const concepts = due.filter((concept) => !waives?.[concept.kind] && !settled.has(conceptKey(concept)) && !paused.has(conceptKey(concept)));
     if (concepts.length > 0) owed.push({ period, concepts });
   }
   return owed;

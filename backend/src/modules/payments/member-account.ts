@@ -1,6 +1,7 @@
 import type { Membership } from '../memberships/membership.types.js';
 import { accountStanding, owedConcepts, type AccountMember, type StandingRules } from './account.js';
 import type { ActivityPause } from './activity-pause.types.js';
+import type { FeeBenefit } from './fee-benefit.js';
 import type { ClubDate } from './charge.types.js';
 import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
 import type { DeregistrationRecord } from './deregistration.types.js';
@@ -15,6 +16,8 @@ export interface AccountSources {
   /** The deregistration records, open and closed. */
   records: readonly DeregistrationRecord[];
   activityPauses: readonly ActivityPause[];
+  /** The scholarships granted, any member's. */
+  benefits: readonly FeeBenefit[];
   rules: StandingRules;
   /** The earliest tariff month: the technical floor of what can be owed. */
   tariffFloor: Period;
@@ -33,7 +36,7 @@ export interface DerivedAccount {
  * notices derive them: the deregistration records give the freeze and the first month that can be owed again.
  * Shared so the stored standing of RF-26 and the live standings never diverge. Pure; no I/O.
  */
-export function deriveMemberAccount(member: AccountMember, { memberships, payments, records, activityPauses, rules, tariffFloor, asOf }: AccountSources): DerivedAccount {
+export function deriveMemberAccount(member: AccountMember, { memberships, payments, records, activityPauses, benefits, rules, tariffFloor, asOf }: AccountSources): DerivedAccount {
   const frozenThrough = frozenThroughFor(records, member.id);
   const owed = owedConcepts({
     member,
@@ -42,6 +45,7 @@ export function deriveMemberAccount(member: AccountMember, { memberships, paymen
     firstPeriod: firstPeriodFor(records, member.id, tariffFloor),
     asOf,
     activityPauses,
+    benefits,
     ...(frozenThrough ? { frozenThrough } : {}),
   });
   return { owed, standing: accountStanding(owed, asOf, rules, frozenThrough !== undefined), frozenThrough };

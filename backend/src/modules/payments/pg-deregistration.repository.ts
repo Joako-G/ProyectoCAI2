@@ -39,5 +39,9 @@ export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationR
       const result = await client.query('UPDATE deregistrations SET closed_on = $2 WHERE member_id = $1 AND closed_on IS NULL', [memberId, closedOn]);
       return (result.rowCount ?? 0) > 0;
     },
+    async discardOpen(memberId) {
+      const result = await pool.query('DELETE FROM deregistrations WHERE member_id = $1 AND closed_on IS NULL', [memberId]);
+      return (result.rowCount ?? 0) > 0;
+    },
   };
 }

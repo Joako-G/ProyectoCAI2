@@ -80,6 +80,9 @@ import { createPgHistoryRepository } from './modules/history/pg-history.reposito
 import { createReportService } from './modules/reports/report.service.js';
 import { createAccountStandingSource } from './modules/reports/standing.source.js';
 import { createPadronService } from './modules/padron/padron.service.js';
+import { createPgScholarshipRepository } from './modules/scholarships/pg-scholarship.repository.js';
+import { createScholarshipService } from './modules/scholarships/scholarship.service.js';
+import { createFeeBenefitSource } from './modules/scholarships/scholarship.source.js';
 import { createRosterService } from './modules/roster/roster.service.js';
 import { createMemberSummaryService } from './modules/members/member-summary.service.js';
 import { createMemberService } from './modules/members/member.service.js';
@@ -170,6 +173,9 @@ const campChargeService = createCampChargeService({ repository: campChargeReposi
 const paymentRepository = createPgPaymentRepository(pool);
 // A secretary's marks of months without activity are read by every service that derives what a member owes. Audited by the payment service.
 const activityPauseRepository = createPgActivityPauseRepository(pool);
+// The scholarships granted reduce what a member owes and pays, so every service that derives an account reads them too.
+const scholarshipRepository = createPgScholarshipRepository(pool);
+const feeBenefits = createFeeBenefitSource({ repository: scholarshipRepository, pricing: pricingConfigService });
 // A member who reaches deregistration is recorded and the debt stays frozen from then on. The record is derived state, so it is not audited.
 const deregistrationService = createDeregistrationService({
   repository: createPgDeregistrationRepository(pool),
@@ -178,6 +184,14 @@ const deregistrationService = createDeregistrationService({
   payments: paymentRepository,
   pricing: pricingConfigService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
+});
+const scholarshipService = createScholarshipService({
+  repository: scholarshipRepository,
+  members: memberService,
+  pricing: pricingConfigService,
+  audit: auditService,
+  deregistrations: deregistrationService,
 });
 // Trial classes are charged to people who need not be members, so they have their own table. They share one receipt series
 // with the payments and the rentals: the counter in PostgreSQL, taken inside each charge's transaction.
@@ -192,6 +206,7 @@ const trialClassSource: TrialClassSource = trialClassRepository;
 const paymentService = createPaymentService({
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
   repository: paymentRepository,
   members: memberService,
   memberships: membershipService,
@@ -209,6 +224,7 @@ const enrollmentService = createEnrollmentService({
     register: (memberId, input, actorId) => paymentService.register(memberId, input, actorId),
     listForMember: async (memberId) => (await paymentRepository.list()).filter((payment) => payment.memberId === memberId),
   },
+  scholarships: scholarshipService,
 });
 // Trial classes read the discipline as the API shows it: price, limit and lead teacher with their current names.
 const trialClassService = createTrialClassService({
@@ -227,6 +243,7 @@ const accountStanding = createAccountStandingSource({
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
 });
 // Reports read income through their own port; the daily cash count takes its expected totals from the reports.
 const reportService = createReportService({
@@ -258,6 +275,7 @@ const noticeService = createNoticeService({
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
   disciplines: disciplineService,
   sender: createWaMeSender(),
   mailer: mail.state === 'configured' ? createMailer(mail.config.from, createSmtpTransport(mail.config)) : undefined,
@@ -275,6 +293,7 @@ const standingService = createStandingService({
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
   notices: noticeService,
 });
 const standingApi = {
@@ -290,6 +309,7 @@ const memberSummaryService = createMemberSummaryService({
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
 });
 // Identified checks are logged in PostgreSQL. The repository exists only once the database is ready, so the recorder
 // reaches it late: without a database, or until it is ready, a check is simply not logged and still answers.
@@ -307,6 +327,7 @@ const accessService = createAccessService({
   pricing: pricingConfigService,
   deregistrations: deregistrationService,
   activityPauses: activityPauseRepository,
+  benefits: feeBenefits,
 });
 // The daily backup copies the data files, and the PostgreSQL dump when DATABASE_URL is set, to BACKUP_DIR (an external drive,
 // or backend/backups); see docs/backup-restore.md.
@@ -332,7 +353,7 @@ prepareDatabase({ migrate: () => runMigrations(pool), log: (message) => console.
   entryRepository = createPgEntryRepository(pool);
   const accessEntries = entryRepository ? createEntriesService({ entries: entryRepository, members: memberService }) : undefined;
   const faceEnrollment = faceService ? createFaceEnrollmentService({ members: memberService, faces: faceService, display: { publish: (event) => greetings.publishEnrollment(event), publicScreenCount: () => greetings.publicScreenCount() } }) : undefined;
-  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, memberCategoryService, disciplineService, membershipService, pricingConfigService, paymentService, enrollmentService, trialClassService, rentalService, campSeasonService, campEnrollmentService, campMedicalService, campChargeService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
+  const app = createApp({ faceService, faceEnrollment, facesUnavailable: !faceService, memberService, memberSummaryService, memberCategoryService, disciplineService, membershipService, pricingConfigService, paymentService, enrollmentService, scholarshipService, trialClassService, rentalService, campSeasonService, campEnrollmentService, campMedicalService, campChargeService, receiptPdfService, reportService, historyService, cashCountService, expenseService, rosterService, padronService, noticeService, standingService: standingApi, accessService, accessEntries, greetings, auditService, backupService, userRepository, sessions: createPgSessionStore(pool), webDir, cookieSecure: cookieSecure(), frontendOrigin: corsOrigin() });
   return bootstrap({
     memberService,
     membershipService,

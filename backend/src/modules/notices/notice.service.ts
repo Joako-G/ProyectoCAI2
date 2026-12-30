@@ -3,6 +3,7 @@ import { toIsoDate } from '../../shared/date.js';
 import { isMinor } from '../members/member.validation.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
+import { benefitsOf, type FeeBenefitSource } from '../payments/fee-benefit.js';
 import { dueSummary } from '../payments/account.js';
 import { calculateCharge } from '../payments/charge.js';
 import { deriveMemberAccount } from '../payments/member-account.js';
@@ -48,6 +49,8 @@ export interface NoticeServiceDeps {
   deregistrations?: DeregistrationSource;
   /** The marks of months without activity. Optional: without it every activity fee of an active discipline is owed. */
   activityPauses?: ActivityPauseSource;
+  /** The scholarships granted. Optional: without it every member owes every fee. */
+  benefits?: FeeBenefitSource;
   disciplines: { findByIds(ids: readonly string[]): Promise<Array<{ id: string; name: string }>> };
   sender: NoticeSender;
   /** Absent when no mailbox is configured: the welcome then offers no email. */
@@ -128,7 +131,7 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T> {
   }
 }
 
-export function createNoticeService({ members, memberships, payments, pricing, deregistrations, activityPauses, disciplines, sender, mailer, receipts, sendState = createMailSendStore(), sendTimeoutMs = MAIL_SEND_TIMEOUT_MS, now = () => new Date() }: NoticeServiceDeps) {
+export function createNoticeService({ members, memberships, payments, pricing, deregistrations, activityPauses, benefits, disciplines, sender, mailer, receipts, sendState = createMailSendStore(), sendTimeoutMs = MAIL_SEND_TIMEOUT_MS, now = () => new Date() }: NoticeServiceDeps) {
   // The payment, its member and the wording both channels share. Refuses an unknown or annulled payment.
   async function welcomeContext(paymentId: string) {
     const payment = (await payments.list()).find((current) => current.id === paymentId);
@@ -238,14 +241,14 @@ export function createNoticeService({ members, memberships, payments, pricing, d
       const open = asOf >= opensOn && asOf <= dueDate;
       if (!open) return { asOf, opensOn, dueDate, open, rows: [] };
 
-      const [allMembers, history, paid, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), deregistrations?.list() ?? [], activityPauses?.list() ?? []]);
+      const [allMembers, history, paid, records, pauses, granted] = await Promise.all([members.list(), memberships.list(), payments.list(), deregistrations?.list() ?? [], activityPauses?.list() ?? [], benefits?.list() ?? []]);
       const firstPeriod = earliestTariffPeriod(config);
       const period = asOf.slice(0, 7);
 
       const entries: Array<{ row: DueSoonNotice; order: string; number: string }> = [];
       for (const member of allMembers) {
         if (member.status !== 'active') continue;
-        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, rules: config, tariffFloor: firstPeriod, asOf });
+        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, benefits: granted, rules: config, tariffFloor: firstPeriod, asOf });
         // Up to date with something owed means the current month alone: any older one is already due.
         if (standing !== 'up_to_date' || owed.length === 0) continue;
 
@@ -256,6 +259,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
           classPassRule: config.classPassRule,
           paymentDate,
           concepts: owed.flatMap((entry) => entry.concepts),
+          benefits: benefitsOf(granted, member.id),
         }).total;
         const total = priceOn(asOf);
         const surcharged = dayAfter !== undefined && priceOn(`${period}-${String(dayAfter).padStart(2, '0')}`) > total;
@@ -291,13 +295,13 @@ export function createNoticeService({ members, memberships, payments, pricing, d
     // Each source is read once; the pure account and charge functions then run per member.
     async debtNotices(): Promise<DebtNoticeList> {
       const asOf = toIsoDate(now());
-      const [allMembers, history, paid, config, records, pauses] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? [], activityPauses?.list() ?? []]);
+      const [allMembers, history, paid, config, records, pauses, granted] = await Promise.all([members.list(), memberships.list(), payments.list(), pricing.get(), deregistrations?.list() ?? [], activityPauses?.list() ?? [], benefits?.list() ?? []]);
       const firstPeriod = earliestTariffPeriod(config);
 
       const entries: Array<{ row: DebtNotice; order: string; number: string }> = [];
       for (const member of allMembers) {
         if (member.status !== 'active') continue;
-        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, rules: config, tariffFloor: firstPeriod, asOf });
+        const { owed, standing } = deriveMemberAccount(member, { memberships: history, payments: paid, records, activityPauses: pauses, benefits: granted, rules: config, tariffFloor: firstPeriod, asOf });
         // A frozen member who has paid every old month stays deregistered but owes nothing to notify.
         if (standing === 'up_to_date' || owed.length === 0) continue;
 
@@ -309,6 +313,7 @@ export function createNoticeService({ members, memberships, payments, pricing, d
           classPassRule: config.classPassRule,
           paymentDate: asOf,
           concepts: owed.flatMap((entry) => entry.concepts),
+          benefits: benefitsOf(granted, member.id),
         });
         const name = `${member.firstName} ${member.lastName}`;
         const { recipient, recipientName, contact, number } = resolveRecipient(member, asOf);

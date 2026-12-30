@@ -5,7 +5,7 @@ import type { Authenticator } from '../auth/auth.session.js';
 import type { Member, MemberCreateInput } from '../members/member.types.js';
 import type { ChargeConcept } from '../payments/charge.types.js';
 import type { PaymentMethod } from '../payments/payment.types.js';
-import type { EnrollmentService } from './enrollment.service.js';
+import type { EnrollmentScholarship, EnrollmentService } from './enrollment.service.js';
 
 const toApi = (member: Member) => ({ ...member, consent: member.consent ?? null });
 
@@ -48,7 +48,9 @@ export function createEnrollmentRouter(service: EnrollmentService, authenticate:
   router.post('/', collect, async (request, response) => {
     const body = asRecord(request.body);
     // Handed over as it arrived, like `POST /api/members`: the member service owns every field rule.
-    const enrolled = await service.registerNewMember(body.member as MemberCreateInput, parsePayment(body), authenticate(request)!.id);
+    // The scholarship starts the month they enroll; the scholarships module owns its field rules too.
+    const scholarship = body.scholarship === undefined ? undefined : (asRecord(body.scholarship) as unknown as EnrollmentScholarship);
+    const enrolled = await service.registerNewMember(body.member as MemberCreateInput, parsePayment(body), authenticate(request)!.id, scholarship);
     response.status(201).json({ member: toApi(enrolled.member), payment: enrolled.payment });
   });
 

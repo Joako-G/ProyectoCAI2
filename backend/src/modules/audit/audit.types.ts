@@ -17,6 +17,8 @@ export const AUDIT_ENTITY_TYPES = [
   'backup',
   'face_profile',
   'activity_pause',
+  'scholarship_type',
+  'member_scholarship',
   'trial_class',
   'rental_space',
   'rental_tenant',

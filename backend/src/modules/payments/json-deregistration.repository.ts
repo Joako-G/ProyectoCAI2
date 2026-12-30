@@ -30,5 +30,15 @@ export function createJsonDeregistrationRepository(filePath: string): Deregistra
       });
       return closed;
     },
+    async discardOpen(memberId) {
+      let discarded = false;
+      await store.update((current) => {
+        const records = assertRecords(current);
+        const kept = records.filter((entry) => entry.memberId !== memberId || entry.closedOn);
+        discarded = kept.length < records.length;
+        return kept;
+      });
+      return discarded;
+    },
   };
 }

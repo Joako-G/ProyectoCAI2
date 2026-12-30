@@ -8,6 +8,7 @@ import { activeDisciplineIdsForPeriod } from '../memberships/membership.period.j
 import { accountStanding, conceptKey, dueSummary, owedConcepts, settledKeys, type AccountMember } from './account.js';
 import type { ActivityPauseRepository } from './activity-pause.repository.js';
 import type { ActivityPause } from './activity-pause.types.js';
+import { benefitIn, benefitsOf, type FeeBenefit, type FeeBenefitSource } from './fee-benefit.js';
 import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
 import type { DeregistrationSource } from './deregistration.repository.js';
 import { classPriceOn, earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
@@ -61,6 +62,8 @@ export interface PaymentServiceDeps {
    * and marking is not available.
    */
   activityPauses?: ActivityPauseRepository;
+  /** The scholarships granted. Optional: without it every member owes every fee. */
+  benefits?: FeeBenefitSource;
   now?: () => Date;
 }
 
@@ -143,10 +146,11 @@ function advanceOffer(
   config: PricingConfig,
   asOf: string,
   activityPauses: readonly ActivityPause[],
+  benefits: readonly FeeBenefit[],
 ): OwedPeriod | undefined {
   const period = nextPeriod(asOf.slice(0, 7));
   if (!sameMonthlyFees(config.tariffs, asOf.slice(0, 7), period)) return undefined;
-  const owedThrough = owedConcepts({ member, memberships: history, payments, firstPeriod: period, asOf: `${period}-01`, activityPauses });
+  const owedThrough = owedConcepts({ member, memberships: history, payments, firstPeriod: period, asOf: `${period}-01`, activityPauses, benefits });
   return owedThrough.find((entry) => entry.period === period);
 }
 
@@ -156,6 +160,8 @@ interface DebtScope {
   firstPeriod: Period;
   /** The marks of months without activity, whose fees are never owed. */
   activityPauses: ActivityPause[];
+  /** The member's own scholarships. */
+  benefits: FeeBenefit[];
 }
 
 interface DerivedAccount {
@@ -165,7 +171,7 @@ interface DerivedAccount {
   reregistering: boolean;
 }
 
-export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, now = () => new Date() }: PaymentServiceDeps) {
+export function createPaymentService({ repository, members, memberships, pricing, audit, deregistrations, activityPauses, benefits, now = () => new Date() }: PaymentServiceDeps) {
   const today = () => toIsoDate(now());
 
   // The member's records decide how far back and how far forward the debt reaches: an open record freezes it,
@@ -176,6 +182,7 @@ export function createPaymentService({ repository, members, memberships, pricing
     return {
       firstPeriod: firstPeriodFor(records, memberId, earliestTariffPeriod(config)),
       activityPauses: activityPauses ? await activityPauses.list() : [],
+      benefits: benefits ? benefitsOf(await benefits.list(), memberId) : [],
       ...(frozenThrough ? { frozenThrough } : {}),
     };
   }
@@ -184,7 +191,8 @@ export function createPaymentService({ repository, members, memberships, pricing
     config: PricingConfig,
     concepts: ChargeConcept[],
     registration: FirstTimeRegistration | undefined,
-    allowAdvance = false,
+    allowAdvance: boolean,
+    benefitsHeld: readonly FeeBenefit[],
   ): Charge {
     return calculateCharge({
       tariffs: config.tariffs,
@@ -194,6 +202,7 @@ export function createPaymentService({ repository, members, memberships, pricing
       paymentDate: today(),
       concepts,
       allowAdvance,
+      benefits: benefitsHeld,
       ...(registration ? { registration } : {}),
     });
   }
@@ -203,11 +212,11 @@ export function createPaymentService({ repository, members, memberships, pricing
   // current month as a new member would (the months spent deregistered are never owed).
   function standingFor(member: AccountMember, history: readonly Membership[], payments: readonly Payment[], config: PricingConfig, scope: DebtScope, registering = false): DerivedAccount {
     const frozen = scope.frozenThrough !== undefined;
-    const old = owedConcepts({ member, memberships: history, payments, firstPeriod: scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses, ...(scope.frozenThrough ? { frozenThrough: scope.frozenThrough } : {}) });
+    const old = owedConcepts({ member, memberships: history, payments, firstPeriod: scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses, benefits: scope.benefits, ...(scope.frozenThrough ? { frozenThrough: scope.frozenThrough } : {}) });
     const reregistering = frozen && old.length === 0;
     if (registering && reregistering) {
       const month = today().slice(0, 7);
-      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses });
+      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses, benefits: scope.benefits });
       return { owed, standing: accountStanding(owed, today(), config), reregistering };
     }
     return { owed: old, standing: accountStanding(old, today(), config, frozen), reregistering };
@@ -220,7 +229,8 @@ export function createPaymentService({ repository, members, memberships, pricing
   }
 
   // The social and activity fees a client asks for must be ones the member owes today or is offered in advance;
-  // anything else (a discipline the member is not in, a month before joining) is never charged.
+  // anything else (a discipline the member is not in, a month before joining) is never charged. A registration also
+  // offers the month's fees a scholarship covers in full: they are not owed, but the receipt states them for $0.
   function assertOffered(
     concepts: readonly ChargeConcept[],
     member: AccountMember,
@@ -229,10 +239,14 @@ export function createPaymentService({ repository, members, memberships, pricing
     config: PricingConfig,
     owed: readonly OwedPeriod[],
     standing: AccountStanding,
-    pauses: readonly ActivityPause[],
+    scope: DebtScope,
+    registering: boolean,
   ): void {
-    const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, today(), pauses) : undefined;
-    const offered = new Set([...owed, ...(advance ? [advance] : [])].flatMap((entry) => entry.concepts.map(conceptKey)));
+    const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, today(), scope.activityPauses, scope.benefits) : undefined;
+    const waived = registering
+      ? owedConcepts({ member, memberships: history, payments, firstPeriod: today().slice(0, 7), asOf: today(), activityPauses: scope.activityPauses })
+      : [];
+    const offered = new Set([...owed, ...waived, ...(advance ? [advance] : [])].flatMap((entry) => entry.concepts.map(conceptKey)));
     const notOffered = concepts
       .filter((concept) => concept.kind === 'socialFee' || concept.kind === 'activityFee')
       .map(conceptKey)
@@ -298,14 +312,15 @@ export function createPaymentService({ repository, members, memberships, pricing
       const account = standingFor(member, history, payments, config, scope, registration !== undefined);
       if (registration) assertEnrollmentOpen(payments, memberId, account);
       assertClasses(sanitized, account);
-      assertOffered(sanitized, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
-      return chargeFor(config, sanitized, registration, account.standing === 'up_to_date');
+      assertOffered(sanitized, member, history, payments, config, account.owed, account.standing, scope, registration !== undefined);
+      return chargeFor(config, sanitized, registration, account.standing === 'up_to_date', scope.benefits);
     },
 
     // What a brand-new member pays today: enrollment, the month's social fee and one activity fee per chosen
     // discipline, priced as a first-time registration. With `classes` it is the enrollment and those classes instead
-    // of the month. Nothing exists yet, so nothing is read or written.
-    async previewEnrollment(disciplineIds: readonly string[], classes?: readonly ClassSelection[]): Promise<EnrollmentPreview> {
+    // of the month. With `benefit` it is what the scholarship they are about to get leaves to pay, and classes are not
+    // offered. Nothing exists yet, so nothing is read or written.
+    async previewEnrollment(disciplineIds: readonly string[], classes?: readonly ClassSelection[], benefit?: FeeBenefit): Promise<EnrollmentPreview> {
       const ids = sanitizeDisciplineIds(disciplineIds);
       const period = today().slice(0, 7);
       const month: ChargeConcept[] =
@@ -314,8 +329,8 @@ export function createPaymentService({ repository, members, memberships, pricing
           : sanitizeClasses(classes, ids).map((selection) => ({ kind: 'classPass' as const, period, ...selection }));
       const concepts: ChargeConcept[] = [{ kind: 'enrollment' }, ...month];
       const config = await pricing.get();
-      const classPrice = classPriceOn(config.tariffs, config.classPassRule, today());
-      return { ...chargeFor(config, concepts, registrationFor({}, concepts)), ...(classPrice === undefined ? {} : { classPrice }) };
+      const classPrice = benefit ? undefined : classPriceOn(config.tariffs, config.classPassRule, today());
+      return { ...chargeFor(config, concepts, registrationFor({}, concepts), false, benefit ? [benefit] : []), ...(classPrice === undefined ? {} : { classPrice }) };
     },
 
     // Recomputes the charge server-side and writes one payment with the next receipt number, atomically.
@@ -361,8 +376,8 @@ export function createPaymentService({ repository, members, memberships, pricing
         const account = standingFor(member, history, payments, config, scope, registration !== undefined);
         if (registration) assertEnrollmentOpen(payments, memberId, account);
         assertClasses(concepts, account);
-        assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope.activityPauses);
-        const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date');
+        assertOffered(concepts, member, history, payments, config, account.owed, account.standing, scope, registration !== undefined);
+        const charge = chargeFor(config, concepts, registration, account.standing === 'up_to_date', scope.benefits);
         const payment: Payment = {
           id: randomUUID(),
           // Taken last, inside the transaction, from the series shared with trial classes and rentals.
@@ -431,7 +446,8 @@ export function createPaymentService({ repository, members, memberships, pricing
       const asOf = today();
       const scope = await debtScopeOf(memberId, config);
       const { owed, standing, reregistering } = standingFor(member, history, payments, config, scope);
-      const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf, scope.activityPauses) : undefined;
+      const advance = canOfferAdvance(member, owed, standing) ? advanceOffer(member, history, payments, config, asOf, scope.activityPauses, scope.benefits) : undefined;
+      const scholarship = benefitIn(scope.benefits, asOf.slice(0, 7));
       // The fees of the re-registration month, offered with the enrollment once the old debt is paid.
       const reregistration = reregistering ? standingFor(member, history, payments, config, scope, true).owed.find((entry) => entry.period === asOf.slice(0, 7)) : undefined;
       return {
@@ -444,6 +460,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),
         ...(reregistration ? { reregistration } : {}),
+        ...(scholarship ? { scholarship: { name: scholarship.name, through: scholarship.through } } : {}),
         // Every month's marks, in the order they were made: the screen shows and undoes a past month's too.
         activityPauses: scope.activityPauses
           .filter((pause) => pause.memberId === memberId)

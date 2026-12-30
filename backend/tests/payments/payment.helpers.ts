@@ -6,6 +6,8 @@ import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-p
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import type { AuditRecorder } from '../../src/modules/audit/audit.service.js';
 import { createPricingConfigService } from '../../src/modules/payments/pricing-config.service.js';
+import { createPgScholarshipRepository } from '../../src/modules/scholarships/pg-scholarship.repository.js';
+import { createFeeBenefitSource } from '../../src/modules/scholarships/scholarship.source.js';
 import type { Membership } from '../../src/modules/memberships/membership.types.js';
 import { NotFoundError } from '../../src/shared/errors.js';
 import { noAudit } from '../audit/helpers.js';
@@ -46,6 +48,8 @@ export async function createTestContext(
   const now = options.now ?? (() => TODAY);
   const repository = createPgPaymentRepository(db.pool);
   const pricing = createPricingConfigService({ audit: noAudit, repository: createPgPricingConfigRepository(db.pool), now });
+  const scholarships = createPgScholarshipRepository(db.pool);
+  const benefits = createFeeBenefitSource({ repository: scholarships, pricing, now });
   // Opt-in: without it a member's standing is derived, as before the debt was frozen.
   const deregistrations = options.withDeregistrations
     ? createDeregistrationService({
@@ -54,6 +58,7 @@ export async function createTestContext(
         memberships: { list: async () => memberships },
         payments: repository,
         pricing,
+        benefits,
         now,
       })
     : undefined;
@@ -61,6 +66,7 @@ export async function createTestContext(
   const service = createPaymentService({
     ...(deregistrations ? { deregistrations } : {}),
     activityPauses,
+    benefits,
     audit: options.audit ?? noAudit,
     repository,
     now,
@@ -74,7 +80,7 @@ export async function createTestContext(
     },
     memberships: { list: async ({ memberId }) => memberships.filter((entry) => entry.memberId === memberId) },
   });
-  return { service, repository, deregistrations, activityPauses, pricing, members, memberships, pool: db.pool, cleanup: async () => undefined };
+  return { service, repository, deregistrations, activityPauses, scholarships, benefits, pricing, members, memberships, pool: db.pool, cleanup: async () => undefined };
 }
 
 export function trackContexts() {
