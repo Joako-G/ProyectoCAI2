@@ -63,14 +63,8 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   const whatsapp = normalizePhone(whatsappRaw);
   if (!whatsapp) errors.whatsapp = 'WhatsApp must have exactly 10 digits (area code + number, without 0, 15 or +54)';
 
-  // Only the shape here: that the name is one the club actually has, is still offered, and fits the age is checked
-  // against the table by `assertCategoryAssignable`, exactly as the disciplines are.
-  const category = (text(input.category) ?? '') as MemberCategory;
-  if (!category) errors.category = 'Category is required';
-  else if (category.length > MAX_CATEGORY_LENGTH) errors.category = `Category must be at most ${MAX_CATEGORY_LENGTH} characters`;
-
   // Optional while the club loads members whose date nobody has (migration 207). Left out, it is unknown: the minimum
-  // age, the category-to-age check and the guardian rule below are all skipped, so the category is the one the
+  // age, the category-to-age check and the guardian rule below are all skipped, so the categories are the ones the
   // secretary chose. A date that is sent is checked exactly as before, and filling it in later restores every rule.
   const birthDate = text(input.birthDate) ?? '';
   const birthDateGiven = birthDate !== '';
@@ -93,6 +87,7 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
   if (emailRaw && (emailRaw.length > MAX_EMAIL_LENGTH || !isValidEmailFormat(emailRaw))) errors.email = 'Email is not valid';
 
   const disciplineIds = validateDisciplineIds(input.disciplineIds, errors);
+  const disciplineCategories = validateDisciplineCategories(input.disciplineCategories, disciplineIds, errors);
 
   const guardian = validateGuardian(input.guardian, birthDateValid && isMinor(birthDate, today), errors);
 
@@ -103,10 +98,10 @@ export function validateMemberInput(raw: unknown, today: string): MemberInput {
     lastName,
     dni: dni!,
     ...(birthDateGiven && { birthDate }),
-    category,
     memberSince,
     whatsapp: whatsapp!,
     disciplineIds,
+    disciplineCategories,
     ...(emailRaw && { email: emailRaw }),
     ...(guardian && { guardian }),
   };
@@ -140,14 +135,15 @@ export function validateRegistration(
   // reports all of them in one answer instead of making the secretary fix them in two rounds. Read from the body,
   // not from `input`: when another field fails there is no `input`, and the category is still worth reporting.
   const body = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const rawCategory = text(body.category) ?? '';
-  if (rawCategory && errors.category === undefined) {
+  const rawIds = Array.isArray(body.disciplineIds) ? body.disciplineIds.filter((id) => typeof id === 'string') : [];
+  const rawCategories = validateDisciplineCategories(body.disciplineCategories, rawIds, {});
+  if (Object.keys(rawCategories).length > 0) {
     const rawBirthDate = text(body.birthDate) ?? '';
     const known = rawBirthDate && isRealDate(rawBirthDate) && rawBirthDate <= today ? ageOn(rawBirthDate, today) : undefined;
     // Below the club's minimum age the birth date is the error worth reporting; adding "the category does not match
     // the age of 1 years" on top only buries it, which is how the union-based version behaved too.
     const age = known !== undefined && isBelowMinimumAge(known) ? undefined : known;
-    collect(() => assertCategoryAssignable(rawCategory, categories, age));
+    collect(() => assertCategoriesAssignable(rawCategories, categories, age));
   }
   const rawConsent = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>).consent : undefined;
   if (!(consentOptional && rawConsent === undefined)) {
@@ -184,42 +180,73 @@ function validateDisciplineIds(raw: unknown, errors: Record<string, string>): st
 }
 
 /**
- * The category must be one the club has, and only a category the member does not already hold must still be offered,
- * so a category the federation retired stays on an edited member (the owner's decision: retiring never rewrites a
- * member). When the birth date is known the range must cover the age; a member with no birth date keeps whatever the
- * secretary chose, like every other age rule.
+ * Only the shape: that each name is one its discipline has, is still offered and fits the age is checked against the
+ * table by `assertCategoriesAssignable`. Kept in the order of the disciplines, so an equal value reads equal wherever
+ * it comes from, and only for the member's own disciplines: a category means nothing without its discipline.
+ */
+function validateDisciplineCategories(raw: unknown, disciplineIds: readonly string[], errors: Record<string, string>): Record<string, MemberCategory> {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    errors.disciplineCategories = 'Categories must be an object of category names by discipline id';
+    return {};
+  }
+  const source = raw as Record<string, unknown>;
+  const result: Record<string, MemberCategory> = {};
+  for (const id of disciplineIds) {
+    if (!Object.hasOwn(source, id) || source[id] === null || source[id] === '') continue;
+    const category = text(source[id]);
+    if (!category) errors[categoryField(id)] = 'Category must be a name';
+    else if (category.length > MAX_CATEGORY_LENGTH) errors[categoryField(id)] = `Category must be at most ${MAX_CATEGORY_LENGTH} characters`;
+    else result[id] = category;
+  }
+  return result;
+}
+
+/** The key a category's error is reported under, dotted like the guardian's fields. */
+function categoryField(disciplineId: string): string {
+  return `disciplineCategories.${disciplineId}`;
+}
+
+/**
+ * Each category must be one of its discipline's, and only one the member does not already hold there must still be
+ * offered, so a category the federation retired stays on an edited member (the owner's decision: retiring never
+ * rewrites a member). When the birth date is known the range must cover the age; a member with no birth date keeps
+ * whatever the secretary chose, like every other age rule.
  *
  * Takes the categories rather than reading them, the way `assertDisciplinesAssignable` takes the disciplines: the
  * service does the lookup inside the same operation.
  */
-export function assertCategoryAssignable(
-  category: string,
+export function assertCategoriesAssignable(
+  disciplineCategories: Record<string, MemberCategory>,
   categories: readonly CategoryRef[],
   age?: number,
-  alreadyHeld?: string,
+  alreadyHeld: Record<string, MemberCategory> = {},
 ): void {
-  const keeping = category === alreadyHeld;
+  const errors: Record<string, string> = {};
+  for (const [disciplineId, category] of Object.entries(disciplineCategories)) {
+    const own = categories.filter((candidate) => candidate.disciplineId === disciplineId);
+    const problem = categoryProblem(category, own, age, category === alreadyHeld[disciplineId]);
+    if (problem) errors[categoryField(disciplineId)] = problem;
+  }
+  if (Object.keys(errors).length > 0) throw new ValidationError(errors);
+}
+
+/** Why a member of this age may not hold this category, given the categories of the discipline; nothing when they may. */
+function categoryProblem(category: string, categories: readonly CategoryRef[], age: number | undefined, keeping: boolean): string | undefined {
   const found = categories.find((candidate) => candidate.name === category);
 
-  // A member keeps a category the federation retired, and even one the secretary removed from the table
-  // altogether: editing their phone number must never force a recategorisation. Only a NEW assignment is
-  // held to the table.
+  // A member keeps a category the federation retired, and even one the discipline no longer has at all: editing their
+  // phone number must never force a recategorisation. Only a NEW assignment is held to the table.
   if (!found && !keeping) {
+    if (categories.length === 0) return 'The discipline has no categories yet: load them in Configuración';
     const offered = allowedCategoriesForAge(age ?? MIN_MEMBER_AGE, categories);
-    throw new ValidationError({
-      category: categories.length === 0
-        ? 'The club has no categories yet: load them in Configuración before registering a member'
-        : `Unknown category: ${category}${offered.length > 0 ? `. Available: ${offered.join(', ')}` : ''}`,
-    });
+    return `Unknown category: ${category}${offered.length > 0 ? `. Available: ${offered.join(', ')}` : ''}`;
   }
-  if (found && found.status !== 'active' && !keeping) {
-    throw new ValidationError({ category: `Inactive categories cannot be newly assigned: ${category}` });
-  }
+  if (found && found.status !== 'active' && !keeping) return `Inactive categories cannot be newly assigned: ${category}`;
   // The age still has to fit whenever the range is known, so changing a birth date to one the stored category does
   // not cover is still rejected. A category no longer in the table has no range, so there is nothing to check.
-  if (found && age !== undefined && !categoryCoversAge(found, age)) {
-    throw new ValidationError({ category: `Category ${category} does not match the age of ${age} years` });
-  }
+  if (found && age !== undefined && !categoryCoversAge(found, age)) return `Category ${category} does not match the age of ${age} years`;
+  return undefined;
 }
 
 // Every id must exist; only ids the member does not already have must be active, so a discipline

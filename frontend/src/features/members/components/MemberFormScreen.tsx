@@ -5,6 +5,7 @@ import { emptyConsentDraft, localizeConsentError, validateConsentDraft, type Con
 import { describeError, useMemberDetail } from '../hooks/useMemberDetail';
 import { ApiError, createMember, updateMember } from '../services/members-api';
 import type { Member, MemberInput } from '../types/member';
+import { localizeCategoryErrors } from '../utils/member-category';
 import { emptyMemberForm, memberToFormValues, type FieldErrors } from '../utils/member-validation';
 import { MemberForm } from './MemberForm';
 
@@ -32,7 +33,7 @@ function toSaveFailure(error: unknown): SaveFailure {
     return { fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` };
   }
   if (error instanceof ApiError && error.code === 'validation_error') {
-    return { fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' };
+    return { fieldErrors: localizeCategoryErrors(localizeConsentError(error.fieldErrors)), message: 'Revisá los datos ingresados.' };
   }
   return { fieldErrors: {}, message: describeError(error) };
 }

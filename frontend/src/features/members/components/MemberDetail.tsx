@@ -3,7 +3,7 @@ import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineNames } from '../../disciplines/utils/discipline-labels';
 import { describeConsent } from '../consent/consent-draft';
 import type { Member } from '../types/member';
-import { formatCategoryAndAge, formatIsoDate } from '../utils/member-format';
+import { formatCategoriesAndAge, formatDisciplinesWithCategory, formatIsoDate } from '../utils/member-format';
 
 interface MemberDetailProps {
   member: Member;
@@ -86,7 +86,7 @@ export function MemberDetail({
             <p className="member-sheet__line">
               <span className="member-sheet__number">N° {member.memberNumber}</span>
               <span>
-                {formatCategoryAndAge(member.category, member.birthDate, today)}
+                {formatCategoriesAndAge(member, today)}
               </span>
             </p>
             <span className={`status-chip status-chip--${member.status}`}>{STATUS_LABEL[member.status]}</span>
@@ -115,7 +115,7 @@ export function MemberDetail({
           <Fact term="Socio desde" figure>{formatIsoDate(member.memberSince)}</Fact>
           <Fact term="WhatsApp" figure>{member.whatsapp}</Fact>
           <Fact term="Email">{member.email ?? MISSING}</Fact>
-          <Fact term="Disciplinas">{disciplineNames(member.disciplineIds, disciplines).join(', ') || MISSING}</Fact>
+          <Fact term="Disciplinas">{formatDisciplinesWithCategory(member, disciplines) || MISSING}</Fact>
           {guardian ? <Fact term="Tutor" wide>{`${guardian.name} · ${guardian.contact}`}</Fact> : null}
           <Fact term="Consentimiento" wide>
             {consent ? (

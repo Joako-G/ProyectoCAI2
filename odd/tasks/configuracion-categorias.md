@@ -3,6 +3,8 @@
 ## Objective
 A new `Configuración` section holds two tabs: `Precios` (today's own section, moved as is) and `Categorías`, a new ABM where the secretaries create, re-range and retire the member categories the basketball federation hands down, without a developer. The club's test data is wiped first so the category table can ship empty.
 
+> **Changed 2026-12-30:** categories now belong to a discipline and a member holds one per discipline. S6 (overlapping ranges), S7 (no member without a category), S8 and the "categories per discipline" exclusion below are replaced by [`discipline-categories.md`](discipline-categories.md).
+
 ## Problem
 `MemberCategory` is a closed TypeScript union (`backend/src/modules/members/member.types.ts:1`) mirrored by hand in `frontend/src/features/members/utils/member-category.ts` and pinned by `CHECK (category IN ('Infantil', 'Cadete', 'Mayor', 'Vitalicia'))` in `200_create_members.sql:14`. The age ranges live as constants in `backend/src/modules/members/member.age-category.ts`. Every change the federation sends therefore needs a code change, a migration and a deploy, which is exactly the work the secretaries cannot do.
 

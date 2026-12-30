@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../members/test/fixtures';
 import { buildCategory } from '../../categories/test/fixtures';
+import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildPricingConfig } from '../../pricing/test/fixtures';
 import { ConfigView } from './ConfigView';
 
@@ -33,9 +34,10 @@ describe('ConfigView', () => {
 
   it('shows the categories once the secretary opens that tab', async () => {
     fetchMock.mockImplementation((url) =>
-      Promise.resolve(String(url).startsWith('/api/member-categories')
-        ? jsonResponse([buildCategory()])
-        : jsonResponse(PRICING)));
+      Promise.resolve(jsonResponse(
+        String(url).startsWith('/api/member-categories') ? [buildCategory()]
+        : String(url).startsWith('/api/disciplines') ? [buildDiscipline()]
+        : PRICING)));
     render(<ConfigView canWrite />);
 
     await userEvent.click(screen.getByRole('tab', { name: 'Categorías' }));
@@ -46,9 +48,10 @@ describe('ConfigView', () => {
 
   it('passes the write permission through to both tabs', async () => {
     fetchMock.mockImplementation((url) =>
-      Promise.resolve(String(url).startsWith('/api/member-categories')
-        ? jsonResponse([buildCategory()])
-        : jsonResponse(PRICING)));
+      Promise.resolve(jsonResponse(
+        String(url).startsWith('/api/member-categories') ? [buildCategory()]
+        : String(url).startsWith('/api/disciplines') ? [buildDiscipline()]
+        : PRICING)));
     render(<ConfigView canWrite={false} />);
 
     await userEvent.click(screen.getByRole('tab', { name: 'Categorías' }));

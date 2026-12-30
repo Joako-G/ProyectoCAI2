@@ -131,10 +131,11 @@ const disciplineService = createDisciplineService({
   repository: createPgDisciplineRepository(pool),
   audit: auditService,
 });
-// The member categories the secretaries manage (migration 209). The table ships empty: until one is loaded no
-// member can be given a category.
+// The categories of each discipline, managed by the secretaries (migrations 209 and 217). The table ships empty: until
+// one is loaded no member can be given a category.
 const memberCategoryService = createAgeCategoryService({
   repository: createPgAgeCategoryRepository(pool),
+  disciplineLookup: disciplineService,
   audit: auditService,
 });
 // Memberships are the dated history derived from each member's disciplines.

@@ -30,7 +30,7 @@ export function fakeDisciplineLookup(disciplines: DisciplineRef[] = knownDiscipl
  * production `member_categories` ships empty and the secretary loads what the federation sent. Keeping the retired
  * rule here lets every member test go on using the names and ages it always used.
  */
-export const retiredClubCategories: CategoryRef[] = [
+export const retiredClubCategories: Omit<CategoryRef, 'disciplineId'>[] = [
   { name: 'Infantil', status: 'active', minAge: 2, maxAge: 12 },
   { name: 'Cadete', status: 'active', minAge: 13, maxAge: 17 },
   { name: 'Mayor', status: 'active', minAge: 18 },
@@ -40,10 +40,15 @@ export const retiredClubCategories: CategoryRef[] = [
 /** A category the secretary has retired: members keep it, but nobody may be newly given it. */
 export const RETIRED_CATEGORY = 'Cadete Retirada';
 
-export const knownCategories: CategoryRef[] = [
-  ...retiredClubCategories,
-  { name: RETIRED_CATEGORY, status: 'inactive', minAge: 13, maxAge: 17 },
-];
+/** These categories as the ones of a discipline. */
+export function inDiscipline(disciplineId: string, categories: readonly CategoryRef[]): CategoryRef[] {
+  return categories.map((category) => ({ ...category, disciplineId }));
+}
+
+/** Every discipline the tests know has the retired rule, plus a category it retired. */
+export const knownCategories: CategoryRef[] = knownDisciplines.flatMap(({ id }) =>
+  inDiscipline(id, [...retiredClubCategories, { name: RETIRED_CATEGORY, status: 'inactive', minAge: 13, maxAge: 17 }]),
+);
 
 export function fakeCategoryLookup(categories: CategoryRef[] = knownCategories): CategoryLookup {
   return { list: async () => categories };
@@ -53,29 +58,32 @@ export function fakeCategoryLookup(categories: CategoryRef[] = knownCategories):
 export const virtualConsent = { form: 'virtual', textVersion: CURRENT_CONSENT_TEXT_VERSION, accepted: true } as const;
 export const paperConsent = { form: 'paper', givenOn: '2020-01-15' } as const;
 
-export const adultInput: MemberCreateInput = {
+/** A registration that says its categories, as the tests that store it as a member need. */
+type CategorizedInput = MemberCreateInput & Pick<Member, 'disciplineCategories'>;
+
+export const adultInput: CategorizedInput = {
   consent: virtualConsent,
   firstName: 'Lucía',
   lastName: 'Ríos',
   dni: '30.123.456',
   birthDate: '1990-03-15',
-  category: 'Mayor',
   memberSince: '2015-02-01',
   whatsapp: '1155551234',
   disciplineIds: [BASKET],
+  disciplineCategories: { [BASKET]: 'Mayor' },
 };
 
-export const minorInput: MemberCreateInput = {
+export const minorInput: CategorizedInput = {
   consent: paperConsent,
   firstName: 'Tomás',
   lastName: 'Gómez',
   dni: '50111222',
   birthDate: '2015-06-10',
-  category: 'Infantil',
   memberSince: '2022-03-01',
   whatsapp: '1155551111',
   guardian: { name: 'Ana Gómez', contact: '1155552222' },
   disciplineIds: [VOLLEY],
+  disciplineCategories: { [VOLLEY]: 'Infantil' },
 };
 
 /** The member fields of a registration, as a stored member has them (the consent is recorded separately). */

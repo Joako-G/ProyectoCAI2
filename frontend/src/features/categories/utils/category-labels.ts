@@ -1,5 +1,6 @@
 import type { Category } from '../types/category';
 
+export const NO_DISCIPLINE_LABEL = 'Sin disciplina';
 export const STATUS_LABEL = { active: 'Activa', inactive: 'Inactiva' } as const;
 
 /**

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { retiredClubCategories } from '../../categories/test/fixtures';
+import { buildCategory, retiredClubCategories } from '../../categories/test/fixtures';
 import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember } from '../test/fixtures';
 import { emptyMemberForm, memberToFormValues } from '../utils/member-validation';
@@ -35,7 +35,6 @@ async function fillAdult(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Apellido'), 'Ríos');
   await user.type(screen.getByLabelText('DNI'), '30123456');
   await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
-  await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
   await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
 }
@@ -44,7 +43,7 @@ describe('MemberForm', () => {
   it('renders the personal data fields with the member-since date defaulting to today', () => {
     renderForm();
 
-    for (const label of ['Nombre', 'Apellido', 'DNI', 'Categoría', 'WhatsApp']) {
+    for (const label of ['Nombre', 'Apellido', 'DNI', 'WhatsApp']) {
       expect(screen.getByLabelText(label)).toBeRequired();
     }
     // The birth date is optional while the club loads members whose date nobody has.
@@ -67,10 +66,10 @@ describe('MemberForm', () => {
       lastName: 'Ríos',
       dni: '30123456',
       birthDate: '1990-03-15',
-      category: 'Mayor',
       memberSince: TODAY,
       whatsapp: '1155551234',
       disciplineIds: ['disc-1'],
+      disciplineCategories: { 'disc-1': 'Mayor' },
     });
   });
 
@@ -110,7 +109,6 @@ describe('MemberForm', () => {
     await user.type(screen.getByLabelText('Apellido'), 'Quiroga');
     await user.type(screen.getByLabelText('DNI'), '57201998');
     await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'Infantil');
     await user.type(screen.getByLabelText('WhatsApp'), '(381) 612-8874');
     await user.type(screen.getByLabelText('Nombre del tutor'), 'Darío Quiroga');
     await user.type(screen.getByLabelText('Contacto del tutor'), '0381 612 8874');
@@ -156,37 +154,91 @@ describe('MemberForm', () => {
   });
 
   describe('age and category', () => {
-    const category = () => screen.getByLabelText('Categoría');
+    const category = () => screen.getByLabelText('Categoría en Básquet');
+    const withBasket = { initialValues: { ...emptyMemberForm(TODAY), disciplineIds: ['disc-1'] } };
     // Each option reads "U13 (de 12 a 13 años)": the secretary needs the bracket next to the name.
     const optionState = (name: string) =>
       screen.getByRole('option', { name: new RegExp(`^${name} \\(`) }) as HTMLOptionElement;
 
+    it('asks for a category only in the disciplines that are chosen, each with its own', async () => {
+      const u14 = buildCategory({ id: 'cat-u14', disciplineId: 'disc-3', name: 'Sub 14', minAge: 0, maxAge: undefined });
+      const { user } = renderForm({ categories: [...retiredClubCategories, u14] });
+      await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
+      expect(screen.queryByLabelText(/^Categoría/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+      await user.click(screen.getByRole('checkbox', { name: 'Fútbol' }));
+
+      expect(category()).toHaveValue('Mayor');
+      expect(category()).toHaveAccessibleDescription('Le corresponde por la edad: 36 años.');
+      expect(screen.getByLabelText('Categoría en Fútbol')).toHaveValue('Sub 14');
+
+      await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+      expect(screen.queryByLabelText('Categoría en Básquet')).not.toBeInTheDocument();
+    });
+
+    it('leaves the member with no category when none of the discipline covers the age, and says so', async () => {
+      const { user, onSubmit } = renderForm({ categories: [buildCategory({ minAge: 4, maxAge: 6 })] });
+      await fillAdult(user);
+
+      expect(category()).toHaveValue('');
+      expect(category()).toHaveAccessibleDescription('Ninguna categoría de la disciplina corresponde a 36 años: queda sin categoría.');
+      await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ disciplineCategories: {} }));
+    });
+
+    it('never offers a category that has no discipline', () => {
+      renderForm({ ...withBasket, categories: [...retiredClubCategories, buildCategory({ id: 'legacy', name: 'Becados', disciplineId: undefined })] });
+
+      expect(screen.queryByRole('option', { name: /Becados/ })).not.toBeInTheDocument();
+    });
+
     it('shows the age range of each category next to its name', () => {
-      renderForm();
+      renderForm(withBasket);
 
       expect(screen.getByRole('option', { name: 'Infantil (de 2 a 12 años)' })).toBeInTheDocument();
       expect(screen.getByRole('option', { name: 'Mayor (desde 18 años)' })).toBeInTheDocument();
     });
 
-    it('says to load the categories in Configuración while the club has none, and offers nothing', () => {
-      renderForm({ categories: [] });
+    it('says the discipline has no categories while it has none, and offers nothing', () => {
+      renderForm({ ...withBasket, categories: [] });
 
-      expect(screen.getByLabelText('Categoría')).toBeDisabled();
-      expect(screen.getByText(/Cargalas en Configuración/)).toBeInTheDocument();
+      expect(category()).toBeDisabled();
+      expect(category()).toHaveAccessibleDescription('La disciplina todavía no tiene categorías cargadas: queda sin categoría.');
       expect(screen.queryByRole('option', { name: /años/ })).not.toBeInTheDocument();
     });
 
     it('keeps offering the retired category a member already holds, marked as inactive', () => {
       const retired = [{ ...retiredClubCategories[1]!, status: 'inactive' as const }, retiredClubCategories[2]!];
-      renderForm({ categories: retired, initialValues: { ...emptyMemberForm(TODAY), category: 'Cadete' } });
+      renderForm({
+        mode: 'edit',
+        categories: retired,
+        initialValues: memberToFormValues(buildMember({ birthDate: '2012-04-01', disciplineCategories: { 'disc-1': 'Cadete' } })),
+      });
 
       expect(screen.getByRole('option', { name: /^Cadete .* — inactiva$/ })).toBeInTheDocument();
+      expect(category()).toHaveValue('Cadete');
     });
 
-    it('offers every category until the birth date is known', () => {
-      renderForm();
+    it('does not keep a retired category on a registration: nobody holds it yet', () => {
+      const retired = [{ ...retiredClubCategories[1]!, status: 'inactive' as const }];
+      renderForm({ categories: retired, initialValues: { ...withBasket.initialValues, disciplineCategories: { 'disc-1': 'Cadete' } } });
+
+      expect(screen.queryByRole('option', { name: /^Cadete/ })).not.toBeInTheDocument();
+      expect(category()).toHaveValue('');
+    });
+
+    it('lets the secretary choose any category by hand until the birth date is known', async () => {
+      const { user } = renderForm(withBasket);
 
       for (const name of ['Infantil', 'Cadete', 'Mayor', 'Vitalicia']) expect(optionState(name).disabled).toBe(false);
+      expect(category()).toHaveValue('');
+      expect(category()).toHaveAccessibleDescription('Sin fecha de nacimiento: elegila a mano, o dejala sin categoría.');
+
+      await user.selectOptions(category(), 'Cadete');
+      expect(category()).toHaveValue('Cadete');
+      await user.selectOptions(category(), 'Sin categoría');
+      expect(category()).toHaveValue('');
     });
 
     it.each([
@@ -195,7 +247,7 @@ describe('MemberForm', () => {
       ['1990-03-15', ['Mayor']],
       ['1950-03-15', ['Mayor', 'Vitalicia']],
     ])('only enables the categories that fit a birth date of %s', async (birthDate, enabled) => {
-      const { user } = renderForm();
+      const { user } = renderForm(withBasket);
 
       await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), birthDate);
 
@@ -204,20 +256,20 @@ describe('MemberForm', () => {
       }
     });
 
-    it('resets a category that no longer fits and explains why', async () => {
-      const { user } = renderForm();
+    it('replaces a category that no longer fits when the birth date changes', async () => {
+      const { user } = renderForm(withBasket);
       await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
-      await user.selectOptions(category(), 'Infantil');
+      expect(category()).toHaveValue('Infantil');
 
       await user.clear(screen.getByLabelText('Fecha de nacimiento (opcional)'));
       await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
 
-      expect(category()).toHaveValue('');
-      expect(category()).toHaveAccessibleDescription('La categoría no corresponde a la edad.');
+      expect(category()).toHaveValue('Mayor');
+      expect(category()).toHaveAccessibleDescription('Le corresponde por la edad: 36 años.');
     });
 
     it('keeps a category that still fits when the birth date changes', async () => {
-      const { user } = renderForm();
+      const { user } = renderForm(withBasket);
       await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1950-03-15');
       await user.selectOptions(category(), 'Vitalicia');
 
@@ -229,7 +281,7 @@ describe('MemberForm', () => {
     });
 
     it('shows an inline error and offers no category under the minimum age', async () => {
-      const { user, onSubmit } = renderForm();
+      const { user, onSubmit } = renderForm(withBasket);
 
       await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2025-10-05');
 
@@ -239,14 +291,21 @@ describe('MemberForm', () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
-    it('flags a legacy member whose stored category does not fit the age when saving', async () => {
-      const member = buildMember({ birthDate: '1990-03-15', category: 'Infantil' });
+    it('proposes the category of the age to a member who outgrew theirs, saying which one they had', async () => {
+      const member = buildMember({ disciplineCategories: { 'disc-1': 'Infantil' } });
       const { user, onSubmit } = renderForm({ mode: 'edit', initialValues: memberToFormValues(member) });
 
+      expect(category()).toHaveValue('Mayor');
+      expect(category()).toHaveAccessibleDescription('Tenía Infantil. Por la edad, 36 años, le corresponde esta.');
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
-      expect(onSubmit).not.toHaveBeenCalled();
-      expect(category()).toHaveAccessibleDescription('La categoría no corresponde a la edad.');
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ disciplineCategories: { 'disc-1': 'Mayor' } }));
+    });
+
+    it('proposes a category to a member saved without one, once the discipline has it', () => {
+      renderForm({ mode: 'edit', initialValues: memberToFormValues(buildMember({ disciplineCategories: {} })) });
+
+      expect(category()).toHaveValue('Mayor');
     });
   });
 
@@ -256,7 +315,6 @@ describe('MemberForm', () => {
     await user.type(screen.getByLabelText('Apellido'), 'Quiroga');
     await user.type(screen.getByLabelText('DNI'), '57201998');
     await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '2015-04-01');
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'Infantil');
     await user.type(screen.getByLabelText('WhatsApp'), '3816128874');
 
     await user.click(screen.getByRole('button', { name: 'Crear socio' }));
@@ -282,7 +340,7 @@ describe('MemberForm', () => {
 
     expect(screen.getByLabelText('Nombre')).toHaveValue('Lucía');
     expect(screen.getByLabelText('Email (opcional)')).toHaveValue('lucia@club.test');
-    expect(screen.getByLabelText('Categoría')).toHaveValue('Mayor');
+    expect(screen.getByLabelText('Categoría en Básquet')).toHaveValue('Mayor');
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeInTheDocument();
   });
 

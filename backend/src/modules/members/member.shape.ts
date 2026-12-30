@@ -19,7 +19,10 @@ function isWellShapedConsent(value: unknown): boolean {
   return isText(value.recordedBy) && value.recordedBy !== '' && isText(value.recordedAt) && !Number.isNaN(Date.parse(value.recordedAt));
 }
 
-function isWellShaped(value: unknown): value is Member {
+/** A record of `members.json`: the file predates migration 217, so a member holds one `category` for every discipline. */
+type StoredMember = Omit<Member, 'disciplineIds' | 'disciplineCategories'> & { category: string; disciplineIds?: string[] };
+
+function isWellShaped(value: unknown): value is StoredMember {
   if (!isRecord(value)) return false;
   const required = ['id', 'memberNumber', 'firstName', 'lastName', 'dni', 'whatsapp', 'createdAt', 'updatedAt'] as const;
   if (!required.every((field) => isText(value[field]) && value[field] !== '')) return false;
@@ -41,12 +44,17 @@ function isWellShaped(value: unknown): value is Member {
 }
 
 /**
- * Checks what was read from `members.json` before the importer uses it, and gives a member stored before disciplines
- * existed an empty list. `source` names where the value came from, for the message.
+ * Checks what was read from `members.json` before the importer uses it, gives a member stored before disciplines
+ * existed an empty list, and turns their single category into that category in each of their disciplines, as migration
+ * 217 did with the stored ones. `source` names where the value came from, for the message.
  */
 export function assertMembers(value: unknown, source: string): Member[] {
   if (!Array.isArray(value)) throw new Error(`Invalid members ${source}: it must contain a JSON array of members`);
   const bad = value.findIndex((member) => !isWellShaped(member));
   if (bad !== -1) throw new Error(`Invalid members ${source}: element ${bad} is not a member`);
-  return (value as Member[]).map((member) => (Array.isArray(member.disciplineIds) ? member : { ...member, disciplineIds: [] }));
+  return (value as StoredMember[]).map(({ category, disciplineIds = [], ...member }) => ({
+    ...member,
+    disciplineIds,
+    disciplineCategories: Object.fromEntries(disciplineIds.map((id) => [id, category])),
+  }));
 }

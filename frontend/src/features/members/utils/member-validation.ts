@@ -1,10 +1,12 @@
 import type { Category } from '../../categories/types/category';
-import type { Member, MemberInput } from '../types/member';
+import type { DisciplineCategories, Member, MemberInput } from '../types/member';
 import {
   ADULT_AGE,
   CATEGORY_MISMATCH_MESSAGE,
   UNDER_MIN_AGE_MESSAGE,
+  categoriesOf,
   categoryCoversAge,
+  categoryErrorField,
   isBelowMinimumAge,
 } from './member-category';
 import { isValidEmail, normalizePhone } from '../../../utils/contact-format';
@@ -16,19 +18,19 @@ import { calculateAge } from './member-format';
 export const MAX_NAME_LENGTH = 60;
 export const MAX_EMAIL_LENGTH = 120;
 
-/** Form state: every input is a string; `category` is empty until the user picks one. */
+/** Form state: every input is a string; a discipline with no category has no entry in `disciplineCategories`. */
 export interface MemberFormValues {
   firstName: string;
   lastName: string;
   dni: string;
   birthDate: string;
-  category: Member['category'] | '';
   memberSince: string;
   whatsapp: string;
   email: string;
   guardianName: string;
   guardianContact: string;
   disciplineIds: string[];
+  disciplineCategories: DisciplineCategories;
 }
 
 /** Field errors keyed like the backend `fieldErrors` (`guardian.name`, `guardian.contact`, ...). */
@@ -73,13 +75,13 @@ export function emptyMemberForm(today: string): MemberFormValues {
     lastName: '',
     dni: '',
     birthDate: '',
-    category: '',
     memberSince: today,
     whatsapp: '',
     email: '',
     guardianName: '',
     guardianContact: '',
     disciplineIds: [],
+    disciplineCategories: {},
   };
 }
 
@@ -89,13 +91,13 @@ export function memberToFormValues(member: Member): MemberFormValues {
     lastName: member.lastName,
     dni: member.dni,
     birthDate: member.birthDate ?? '',
-    category: member.category,
     memberSince: member.memberSince,
     whatsapp: member.whatsapp,
     email: member.email ?? '',
     guardianName: member.guardian?.name ?? '',
     guardianContact: member.guardian?.contact ?? '',
     disciplineIds: [...member.disciplineIds],
+    disciplineCategories: { ...member.disciplineCategories },
   };
 }
 
@@ -116,13 +118,8 @@ export function validateMemberForm(values: MemberFormValues, today: string, cate
   const whatsapp = normalizePhone(values.whatsapp.trim());
   if (!whatsapp) errors.whatsapp = WHATSAPP_MESSAGE;
 
-  // Any name the club has: the categories are rows now, so the form only checks that one was picked.
-  const category = values.category.trim();
-  if (!category) errors.category = 'Elegí una categoría.';
-  const chosen = categories.find((candidate) => candidate.name === category);
-
   // Optional while the club loads members whose date nobody has: left empty it is unknown, so the minimum age, the
-  // category-to-age check and the guardian rule below are skipped and the chosen category stands. A date that is
+  // category-to-age check and the guardian rule below are skipped and the chosen categories stand. A date that is
   // typed is checked exactly as before, and filling it in later restores every rule for that member.
   const birthDate = values.birthDate.trim();
   const birthDateGiven = birthDate !== '';
@@ -133,8 +130,13 @@ export function validateMemberForm(values: MemberFormValues, today: string, cate
     else {
       const age = calculateAge(birthDate, today);
       if (isBelowMinimumAge(age)) errors.birthDate = UNDER_MIN_AGE_MESSAGE;
-      // Only when the range is known: a category the secretary removed from the table has none to check against.
-      else if (chosen && !categoryCoversAge(chosen, age)) errors.category = CATEGORY_MISMATCH_MESSAGE;
+      else {
+        for (const id of values.disciplineIds) {
+          // Only when the range is known: a name the discipline no longer has gives none to check against.
+          const chosen = categoriesOf(id, categories).find(({ name }) => name === values.disciplineCategories[id]);
+          if (chosen && !categoryCoversAge(chosen, age)) errors[categoryErrorField(id)] = CATEGORY_MISMATCH_MESSAGE;
+        }
+      }
     }
   }
 
@@ -172,10 +174,10 @@ export function validateMemberForm(values: MemberFormValues, today: string, cate
       lastName,
       dni: dni!,
       ...(birthDateGiven && { birthDate }),
-      category: category!,
       memberSince,
       whatsapp: whatsapp!,
       disciplineIds: [...disciplineIds],
+      disciplineCategories: Object.fromEntries(disciplineIds.flatMap((id) => (values.disciplineCategories[id] ? [[id, values.disciplineCategories[id]]] : []))),
       ...(email && { email }),
       ...(guardian && { guardian }),
     },

@@ -4,6 +4,8 @@ interface CategoryStatusDialogProps {
   action: 'deactivate' | 'reactivate';
   categoryName: string;
   saving: boolean;
+  /** Why it cannot be done at all; the confirmation is then disabled. */
+  blocked?: string;
   /** Error from the last attempt (shown inside the dialog). */
   error?: string;
   onConfirm: () => void;
@@ -29,13 +31,13 @@ const COPY = {
 } as const;
 
 /** Confirmation before retiring or restoring a category (focus handling lives in `ModalDialog`). */
-export function CategoryStatusDialog({ action, categoryName, saving, error, onConfirm, onCancel }: CategoryStatusDialogProps) {
+export function CategoryStatusDialog({ action, categoryName, saving, blocked, error, onConfirm, onCancel }: CategoryStatusDialogProps) {
   const copy = COPY[action];
   return (
     <ModalDialog role="alertdialog" title={`${copy.title} ${categoryName}`} description={copy.description} busy={saving} onClose={onCancel}>
-      {error ? <p className="form-alert" role="alert">{error}</p> : null}
+      {blocked ?? error ? <p className="form-alert" role="alert">{blocked ?? error}</p> : null}
       <div className="modal__actions">
-        <button type="button" className={`button button--${copy.tone}`} disabled={saving} onClick={onConfirm}>
+        <button type="button" className={`button button--${copy.tone}`} disabled={saving || blocked !== undefined} onClick={onConfirm}>
           {saving ? copy.busy : copy.confirm}
         </button>
         <button type="button" className="button button--secondary" disabled={saving} onClick={onCancel}>

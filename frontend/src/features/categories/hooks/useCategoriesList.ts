@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, fetchCategories } from '../services/categories-api';
-import type { Category, CategoryStatusFilter } from '../types/category';
+import type { Category } from '../types/category';
 
 export type CategoriesListState =
   | { phase: 'loading' }
@@ -13,8 +13,8 @@ export function describeError(error: unknown): string {
   return error instanceof ApiError ? error.message : NETWORK_ERROR_MESSAGE;
 }
 
-/** Container logic of the categories list: fetches for the given filter, which the caller owns. */
-export function useCategoriesList(status: CategoryStatusFilter) {
+/** Container logic of the categories list. It loads all of them: a new category is compared with every other one. */
+export function useCategoriesList() {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<CategoriesListState>({ phase: 'loading' });
 
@@ -22,7 +22,7 @@ export function useCategoriesList(status: CategoryStatusFilter) {
     const controller = new AbortController();
     setState({ phase: 'loading' });
 
-    fetchCategories(status, controller.signal).then(
+    fetchCategories('all', controller.signal).then(
       (categories) => {
         if (!controller.signal.aborted) setState({ phase: 'ready', categories });
       },
@@ -32,7 +32,7 @@ export function useCategoriesList(status: CategoryStatusFilter) {
     );
 
     return () => controller.abort();
-  }, [status, attempt]);
+  }, [attempt]);
 
   const reload = useCallback(() => setAttempt((current) => current + 1), []);
 

@@ -111,9 +111,14 @@ async function createDiscipline(api: Api): Promise<string> {
   return body.id!;
 }
 
-async function createCategory(api: Api): Promise<string> {
-  const { body } = await api.call('POST', '/api/member-categories', { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 });
-  return body.id!;
+function categoryBody(disciplineId: string) {
+  return { disciplineId, name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 };
+}
+
+async function createCategory(api: Api): Promise<{ id: string; disciplineId: string }> {
+  const disciplineId = await createDiscipline(api);
+  const { body } = await api.call('POST', '/api/member-categories', categoryBody(disciplineId));
+  return { id: body.id!, disciplineId };
 }
 
 function memberBody(disciplineId: string, overrides: Record<string, unknown> = {}) {
@@ -122,7 +127,6 @@ function memberBody(disciplineId: string, overrides: Record<string, unknown> = {
     lastName: 'Ríos',
     dni: String(30_000_000 + next()),
     birthDate: '1990-03-15',
-    category: 'Mayor',
     memberSince: '2015-02-01',
     whatsapp: '1155551234',
     disciplineIds: [disciplineId],
@@ -268,26 +272,29 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
       expected: () => ({ action: 'update', entityType: 'member', entityId: id, changedFields: ['consent'] }),
     };
   },
-  'POST /api/member-categories': async (api) => ({
-    send: () => api.call('POST', '/api/member-categories', { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 }),
-    expected: (response) => ({ action: 'create', entityType: 'member_category', entityId: response.body.id!, changedFields: [] }),
-  }),
-  'PUT /api/member-categories/missing': async (api) => {
-    const id = await createCategory(api);
+  'POST /api/member-categories': async (api) => {
+    const disciplineId = await createDiscipline(api);
     return {
-      send: () => api.call('PUT', `/api/member-categories/${id}`, { name: `Categoria ${next()}`, minAge: 12, maxAge: 13, sortOrder: 1 }),
+      send: () => api.call('POST', '/api/member-categories', categoryBody(disciplineId)),
+      expected: (response) => ({ action: 'create', entityType: 'member_category', entityId: response.body.id!, changedFields: [] }),
+    };
+  },
+  'PUT /api/member-categories/missing': async (api) => {
+    const { id, disciplineId } = await createCategory(api);
+    return {
+      send: () => api.call('PUT', `/api/member-categories/${id}`, categoryBody(disciplineId)),
       expected: () => ({ action: 'update', entityType: 'member_category', entityId: id, changedFields: ['name'] }),
     };
   },
   'POST /api/member-categories/missing/deactivate': async (api) => {
-    const id = await createCategory(api);
+    const { id } = await createCategory(api);
     return {
       send: () => api.call('POST', `/api/member-categories/${id}/deactivate`),
       expected: () => ({ action: 'deactivate', entityType: 'member_category', entityId: id, changedFields: [] }),
     };
   },
   'POST /api/member-categories/missing/reactivate': async (api) => {
-    const id = await createCategory(api);
+    const { id } = await createCategory(api);
     await api.call('POST', `/api/member-categories/${id}/deactivate`);
     return {
       send: () => api.call('POST', `/api/member-categories/${id}/reactivate`),
@@ -627,7 +634,7 @@ async function startApp(failingAudit = false) {
     now,
   });
   const disciplineService = createDisciplineService({ repository: createPgDisciplineRepository(db.pool), audit: auditService, now });
-  const memberCategoryService = createAgeCategoryService({ repository: createPgAgeCategoryRepository(db.pool), audit: auditService, now });
+  const memberCategoryService = createAgeCategoryService({ repository: createPgAgeCategoryRepository(db.pool), disciplineLookup: disciplineService, audit: auditService, now });
   const membershipService = createMembershipService({ repository: createPgMembershipRepository(db.pool), now });
   const memberService = createMemberService({ categoryLookup: fakeCategoryLookup(),
     repository: createPgMemberRepository(db.pool),

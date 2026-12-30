@@ -19,13 +19,13 @@ export function createMembersImporter(filePath: string): StoreImporter {
       for (const member of members) {
         try {
           const result = await client.query(
-            `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, discipline_ids,
+            `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, discipline_categories, member_since, whatsapp, discipline_ids,
                                   email, guardian, status, deactivation, disciplines_changed_on, created_at, updated_at,
                                   consent_form, consent_text_version, consent_given_on, consent_recorded_by, consent_recorded_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
              ON CONFLICT (id) DO NOTHING`,
             [
-              member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, member.category, member.memberSince,
+              member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, JSON.stringify(member.disciplineCategories), member.memberSince,
               member.whatsapp, member.disciplineIds, member.email ?? null, member.guardian ? JSON.stringify(member.guardian) : null, member.status,
               member.deactivation ? JSON.stringify(member.deactivation) : null, member.disciplinesChangedOn ?? null, member.createdAt, member.updatedAt,
               ...consentColumns(member.consent),

@@ -4,10 +4,10 @@
     "lastName": "Ríos",
     "dni": "99000001",
     "birthDate": "2001-04-12",
-    "category": "Mayor",
     "memberSince": "2018-03-01",
     "whatsapp": "3815550101",
     "disciplineIds": ["disc-voley"],
+    "disciplineCategories": { "disc-voley": "Mayor" },
     "email": "valentina.rios@example.test"
   },
   {
@@ -15,10 +15,10 @@
     "lastName": "Quiroga",
     "dni": "99000002",
     "birthDate": "2015-08-20",
-    "category": "Infantil",
     "memberSince": "2022-02-15",
     "whatsapp": "3815550102",
     "disciplineIds": ["disc-futbol-infantil"],
+    "disciplineCategories": { "disc-futbol-infantil": "Infantil" },
     "guardian": { "name": "Paula Quiroga", "contact": "3815550202" }
   },
   {
@@ -26,10 +26,10 @@
     "lastName": "Ferreyra",
     "dni": "99000003",
     "birthDate": "2010-02-14",
-    "category": "Cadete",
     "memberSince": "2020-03-10",
     "whatsapp": "3815550103",
     "disciplineIds": ["disc-patin-artistico", "disc-gimnasia-artistica"],
+    "disciplineCategories": { "disc-patin-artistico": "Cadete", "disc-gimnasia-artistica": "Cadete" },
     "guardian": { "name": "Daniel Ferreyra", "contact": "3815550203" }
   },
   {
@@ -37,30 +37,30 @@
     "lastName": "Sosa",
     "dni": "99000004",
     "birthDate": "1995-11-03",
-    "category": "Mayor",
     "memberSince": "2016-05-20",
     "whatsapp": "3815550104",
-    "disciplineIds": ["disc-basquet", "disc-voley"]
+    "disciplineIds": ["disc-basquet", "disc-voley"],
+    "disciplineCategories": { "disc-basquet": "Mayor", "disc-voley": "Mayor" }
   },
   {
     "firstName": "Hugo",
     "lastName": "Belmonte",
     "dni": "99000005",
     "birthDate": "1948-06-30",
-    "category": "Vitalicia",
     "memberSince": "1975-01-10",
     "whatsapp": "3815550105",
-    "disciplineIds": ["disc-voley"]
+    "disciplineIds": ["disc-voley"],
+    "disciplineCategories": { "disc-voley": "Vitalicia" }
   },
   {
     "firstName": "Thiago",
     "lastName": "Nieva",
     "dni": "99000006",
     "birthDate": "2012-09-09",
-    "category": "Cadete",
     "memberSince": "2021-03-01",
     "whatsapp": "3815550106",
     "disciplineIds": ["disc-futbol-infantil", "disc-taekwondo"],
+    "disciplineCategories": { "disc-futbol-infantil": "Cadete", "disc-taekwondo": "Cadete" },
     "guardian": { "name": "Laura Nieva", "contact": "3815550206" }
   },
   {
@@ -68,10 +68,10 @@
     "lastName": "Ibarra",
     "dni": "99000007",
     "birthDate": "1988-01-25",
-    "category": "Mayor",
     "memberSince": "2012-08-05",
     "whatsapp": "3815550107",
     "disciplineIds": ["disc-basquet"],
+    "disciplineCategories": { "disc-basquet": "Mayor" },
     "deactivationReason": "Moved to another city (synthetic example)"
   },
   {
@@ -79,10 +79,10 @@
     "lastName": "Colombres",
     "dni": "99000008",
     "birthDate": "1952-12-01",
-    "category": "Vitalicia",
     "memberSince": "1980-04-18",
     "whatsapp": "3815550108",
     "disciplineIds": ["disc-gimnasia-artistica"],
+    "disciplineCategories": { "disc-gimnasia-artistica": "Vitalicia" },
     "email": "marta.colombres@example.test"
   }
 ]

@@ -87,7 +87,7 @@ describe('MembersTable', () => {
   it('uses the singular for one year of age', () => {
     render(
       <MembersTable
-        members={[buildMember({ birthDate: '2025-06-01', category: 'Infantil' })]}
+        members={[buildMember({ birthDate: '2025-06-01', disciplineCategories: { 'disc-1': 'Infantil' } })]}
         today={TODAY}
       />,
     );

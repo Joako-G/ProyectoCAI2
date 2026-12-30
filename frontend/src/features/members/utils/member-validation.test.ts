@@ -23,13 +23,13 @@ function adultForm(overrides: Partial<MemberFormValues> = {}): MemberFormValues 
     lastName: 'Ríos',
     dni: '30123456',
     birthDate: '1990-03-15',
-    category: 'Mayor',
     memberSince: '2015-02-01',
     whatsapp: '1155551234',
     email: '',
     guardianName: '',
     guardianContact: '',
     disciplineIds: ['disc-1'],
+    disciplineCategories: { 'disc-1': 'Mayor' },
     ...overrides,
   };
 }
@@ -62,10 +62,10 @@ describe('validateMemberForm', () => {
       lastName: 'Ríos',
       dni: '30123456',
       birthDate: '1990-03-15',
-      category: 'Mayor',
       memberSince: '2015-02-01',
       whatsapp: '1155551234',
       disciplineIds: ['disc-1'],
+      disciplineCategories: { 'disc-1': 'Mayor' },
     });
   });
 
@@ -149,10 +149,9 @@ describe('validateMemberForm', () => {
     expect(result.input?.whatsapp).toBe(expected);
   });
 
-  it('requires a category from the list', () => {
-    expect(validate(adultForm({ category: '' }), TODAY).errors.category).toBe(
-      'Elegí una categoría.',
-    );
+  it('accepts a discipline with no category, and leaves out the category of a discipline that was not chosen', () => {
+    expect(validate(adultForm({ disciplineCategories: {} }), TODAY).input?.disciplineCategories).toEqual({});
+    expect(validate(adultForm({ disciplineCategories: { 'disc-1': 'Mayor', 'disc-2': 'Mayor' } }), TODAY).input?.disciplineCategories).toEqual({ 'disc-1': 'Mayor' });
   });
 
   it('rejects impossible and future birth dates', () => {
@@ -163,7 +162,7 @@ describe('validateMemberForm', () => {
       'La fecha de nacimiento no puede ser futura.',
     );
     expect(
-      validate(adultForm({ birthDate: '2024-10-05', category: 'Infantil', memberSince: TODAY }), TODAY).errors,
+      validate(adultForm({ birthDate: '2024-10-05', disciplineCategories: { 'disc-1': 'Infantil' }, memberSince: TODAY }), TODAY).errors,
     ).toMatchObject({ 'guardian.name': expect.any(String) });
   });
 
@@ -178,23 +177,23 @@ describe('validateMemberForm', () => {
   it('keeps the chosen category and asks for no guardian while the birth date is unknown', () => {
     // Without the date nobody can tell the age, so the category the secretary picked stands and the minor rules
     // cannot apply: 'Infantil' with no guardian would both fail if a date said the member is a child.
-    const { errors } = validate(adultForm({ birthDate: '', category: 'Infantil' }), TODAY);
+    const { errors } = validate(adultForm({ birthDate: '', disciplineCategories: { 'disc-1': 'Infantil' } }), TODAY);
 
     expect(errors).toEqual({});
   });
 
   it('checks the category against the age again once the birth date is filled in', () => {
-    const { errors } = validate(adultForm({ birthDate: '1990-03-15', category: 'Infantil' }), TODAY);
+    const { errors } = validate(adultForm({ birthDate: '1990-03-15', disciplineCategories: { 'disc-1': 'Infantil' } }), TODAY);
 
-    expect(errors.category).toBe('La categoría no corresponde a la edad.');
+    expect(errors['disciplineCategories.disc-1']).toBe('La categoría no corresponde a la edad.');
   });
 
   it('rejects a birth date under the minimum age and accepts the second birthday', () => {
-    const young = (birthDate: string) => adultForm({ birthDate, category: 'Infantil', memberSince: TODAY });
+    const young = (birthDate: string) => adultForm({ birthDate, disciplineCategories: { 'disc-1': 'Infantil' }, memberSince: TODAY });
 
     expect(validate(young('2024-10-06'), TODAY).errors.birthDate).toBe('El socio debe tener al menos 2 años.');
     expect(validate(young('2024-10-05'), TODAY).errors.birthDate).toBeUndefined();
-    expect(validate(young(TODAY), TODAY).errors.category).toBeUndefined();
+    expect(validate(young(TODAY), TODAY).errors['disciplineCategories.disc-1']).toBeUndefined();
   });
 
   it.each([
@@ -213,14 +212,14 @@ describe('validateMemberForm', () => {
   ])('birth date %s with category %s is consistent: %s', (birthDate, category, consistent) => {
     const form = adultForm({
       birthDate,
-      category: category as MemberFormValues['category'],
+      disciplineCategories: { 'disc-1': category },
       guardianName: 'Silvia Ríos',
       guardianContact: '3815442019',
     });
 
     const { errors } = validate(form, TODAY);
 
-    expect(errors.category).toBe(consistent ? undefined : 'La categoría no corresponde a la edad.');
+    expect(errors['disciplineCategories.disc-1']).toBe(consistent ? undefined : 'La categoría no corresponde a la edad.');
   });
 
   it('rejects invalid, future and pre-birth member-since dates', () => {
@@ -260,7 +259,7 @@ describe('validateMemberForm', () => {
   });
 
   it('requires guardian name and contact for a minor and includes them in the payload', () => {
-    const minor = adultForm({ birthDate: '2015-04-01', category: 'Infantil', memberSince: '2023-01-10' });
+    const minor = adultForm({ birthDate: '2015-04-01', disciplineCategories: { 'disc-1': 'Infantil' }, memberSince: '2023-01-10' });
 
     const missing = validate(minor, TODAY);
     expect(missing.errors['guardian.name']).toBe('Ingresá el nombre del tutor.');
@@ -295,9 +294,9 @@ describe('form values', () => {
   it('starts an empty form with today as the member-since date', () => {
     expect(emptyMemberForm(TODAY)).toMatchObject({
       firstName: '',
-      category: '',
       memberSince: TODAY,
       disciplineIds: [],
+      disciplineCategories: {},
     });
   });
 

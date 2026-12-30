@@ -7,7 +7,7 @@ import {
 } from '../../src/modules/members/age-category.validation.js';
 import { ValidationError } from '../../src/shared/errors.js';
 
-const valid = { name: 'U13', minAge: 12, maxAge: 13, sortOrder: 1 };
+const valid = { disciplineId: 'disc-basket', name: 'U13', minAge: 12, maxAge: 13, sortOrder: 1 };
 
 function fieldErrorsOf(input: unknown): Record<string, string> {
   try {
@@ -29,8 +29,8 @@ describe('age category validation', () => {
   });
 
   it('accepts a category with no upper bound and leaves maxAge absent', () => {
-    const category = validateAgeCategoryInput({ name: 'Mayor', minAge: 18, sortOrder: 4 });
-    expect(category).toEqual({ name: 'Mayor', minAge: 18, sortOrder: 4 });
+    const category = validateAgeCategoryInput({ disciplineId: 'disc-basket', name: 'Mayor', minAge: 18, sortOrder: 4 });
+    expect(category).toEqual({ disciplineId: 'disc-basket', name: 'Mayor', minAge: 18, sortOrder: 4 });
     expect('maxAge' in category).toBe(false);
   });
 
@@ -40,6 +40,12 @@ describe('age category validation', () => {
 
   it('accepts a single-year category', () => {
     expect(validateAgeCategoryInput({ ...valid, minAge: 13, maxAge: 13 }).maxAge).toBe(13);
+  });
+
+  it('rejects a category with no discipline', () => {
+    expect(fieldErrorsOf({ ...valid, disciplineId: ' ' })).toEqual({ disciplineId: 'Discipline is required' });
+    const { disciplineId: _none, ...without } = valid;
+    expect(fieldErrorsOf(without)).toHaveProperty('disciplineId');
   });
 
   it('rejects a missing name', () => {
@@ -72,12 +78,12 @@ describe('age category validation', () => {
   });
 
   it('defaults a missing sort order to zero so the secretary need not supply one', () => {
-    expect(validateAgeCategoryInput({ name: 'U15', minAge: 14, maxAge: 15 }).sortOrder).toBe(0);
+    expect(validateAgeCategoryInput({ disciplineId: 'disc-basket', name: 'U15', minAge: 14, maxAge: 15 }).sortOrder).toBe(0);
   });
 
   it('reports every bad field at once, not just the first', () => {
     expect(Object.keys(fieldErrorsOf({ name: '', minAge: -5, maxAge: 'x', sortOrder: 1.5 })).sort())
-      .toEqual(['maxAge', 'minAge', 'name', 'sortOrder']);
+      .toEqual(['disciplineId', 'maxAge', 'minAge', 'name', 'sortOrder']);
   });
 
   it('rejects a body that is not an object', () => {

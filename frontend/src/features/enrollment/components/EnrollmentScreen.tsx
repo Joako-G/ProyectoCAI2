@@ -7,6 +7,7 @@ import { describeError } from '../../members/hooks/useMemberDetail';
 import { registerEnrollment } from '../services/enrollment-api';
 import { ApiError, fetchMembers } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
+import { isCategoryErrorField } from '../../members/utils/member-category';
 import { emptyMemberForm, validateMemberForm, type FieldErrors, type MemberFormValues } from '../../members/utils/member-validation';
 import type { Charge, ChargeConcept, Payment, PaymentMethod } from '../../payments/types/payment';
 import { describePaymentError, newRequestId } from '../../payments/utils/payment-format';
@@ -34,6 +35,7 @@ const STEP_TITLE: Record<Step, string> = {
 };
 
 const DUPLICATE_DNI = 'Ya existe un socio con ese DNI.';
+const CATEGORIES_CHANGED = 'Las categorías cambiaron mientras cargabas el alta. Revisalas y continuá.';
 
 interface DataFailure {
   fieldErrors: FieldErrors;
@@ -62,6 +64,8 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
   // The consent to the processing of personal data is asked in the data step; a member cannot be registered without it.
   const [consent, setConsent] = useState<ConsentDraft>(() => emptyConsentDraft(today));
   const [dataFailure, setDataFailure] = useState<DataFailure>();
+  // Someone changed the categories while this enrollment was being loaded: the step is shown again with the new ones.
+  const [categoriesChanged, setCategoriesChanged] = useState(false);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   // Set once the enrollment was collected: the receipt and the welcome are offered before leaving.
@@ -160,6 +164,11 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
       } else if (error instanceof ApiError && error.status === 409) {
         setDataFailure({ fieldErrors: { dni: DUPLICATE_DNI }, message: `No se pudo guardar. ${DUPLICATE_DNI}` });
         setStep('data');
+      } else if (error instanceof ApiError && error.code === 'validation_error' && Object.keys(error.fieldErrors).some(isCategoryErrorField)) {
+        // Loaded again, the disciplines step settles each category anew; the draft is kept.
+        setCategoriesChanged(true);
+        setStep('disciplines');
+        categoryCatalog.retry();
       } else if (error instanceof ApiError && error.code === 'validation_error') {
         setDataFailure({ fieldErrors: localizeConsentError(error.fieldErrors), message: 'Revisá los datos ingresados.' });
         setStep('data');
@@ -204,10 +213,12 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
           disciplines={disciplines}
           categories={categoryCatalog.state.categories}
           saving={false}
+          submitError={categoriesChanged ? CATEGORIES_CHANGED : undefined}
           sections={['disciplines']}
           submitLabel="Continuar"
           onContinue={(values) => {
             setDraft(values);
+            setCategoriesChanged(false);
             setStep('payment');
           }}
           onBack={(values) => {

@@ -1,6 +1,6 @@
 /**
  * The NAME of one of the categories the secretaries manage (`member_categories`, migration 209), not a fixed set:
- * the basketball federation changes them, so a member holds whatever name the table had when it was saved. A name
+ * the federations change them, so a member holds whatever name the table had when it was saved. A name
  * the secretary later retires stays on the members that hold it, which is why this is never narrowed to a union.
  */
 export type MemberCategory = string;
@@ -22,12 +22,14 @@ export interface MemberInput {
   dni: string;
   // Optional while the club loads members whose date nobody has (migration 207). Absent means unknown, never a
   // placeholder: the age checks, the category check and the minor rules are skipped for such a member, and the
-  // category is then whatever the secretary chose. Completing it later re-enables all of them for that member.
+  // categories are then whatever the secretary chose. Completing it later re-enables all of them for that member.
   birthDate?: string;
-  category: MemberCategory;
   memberSince: string;
   whatsapp: string;
   disciplineIds: string[];
+  // The category held in each discipline, by discipline id (migration 217). A discipline with no entry has none, which
+  // is allowed: the discipline may have no category for the member's age yet.
+  disciplineCategories: Record<string, MemberCategory>;
   email?: string;
   guardian?: Guardian;
 }
@@ -55,8 +57,13 @@ export interface MemberConsent {
   recordedAt: string;
 }
 
+// What an edit sends: every field of the member. The categories may be left out, which means none.
+export interface MemberUpdateInput extends Omit<MemberInput, 'disciplineCategories'> {
+  disciplineCategories?: MemberInput['disciplineCategories'];
+}
+
 // A new member is registered with its consent, unless the caller is the seed or the importer.
-export interface MemberCreateInput extends MemberInput {
+export interface MemberCreateInput extends MemberUpdateInput {
   consent?: ConsentInput;
 }
 

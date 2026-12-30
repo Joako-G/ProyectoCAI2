@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { calculateAge, formatIsoDate, todayInClub } from './member-format';
+import { buildMember } from '../test/fixtures';
+import { calculateAge, formatCategoriesAndAge, formatIsoDate, todayInClub } from './member-format';
+
+describe('formatCategoriesAndAge', () => {
+  const disciplineIds = ['disc-1', 'disc-2'];
+  const of = (disciplineCategories: Record<string, string>, birthDate?: string) =>
+    formatCategoriesAndAge(buildMember({ disciplineIds, disciplineCategories, birthDate }), '2026-10-05');
+
+  it('names one category per discipline, in their order, and a repeated one once', () => {
+    expect(of({ 'disc-2': 'Sub 14', 'disc-1': 'U13' }, '2014-01-01')).toBe('U13 / Sub 14 · 12 años');
+    expect(of({ 'disc-1': 'Primera', 'disc-2': 'Primera' }, '1990-01-01')).toBe('Primera · 36 años');
+  });
+
+  it('says when there is none, and leaves the age out while it is unknown', () => {
+    expect(of({}, '2014-01-01')).toBe('Sin categoría · 12 años');
+    expect(of({ 'disc-1': 'U13' })).toBe('U13');
+  });
+});
 
 describe('calculateAge', () => {
   it('counts full years', () => {

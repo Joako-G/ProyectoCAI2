@@ -77,7 +77,7 @@ describe('MemberDetail', () => {
     renderDetail(
       buildMember({
         birthDate: '2015-04-01',
-        category: 'Infantil',
+        disciplineCategories: { 'disc-1': 'Infantil' },
         guardian: { name: 'Silvia Ríos', contact: '3815442019' },
       }),
     );
@@ -86,13 +86,13 @@ describe('MemberDetail', () => {
     expect(screen.getByText('Email').nextElementSibling).toHaveTextContent('—');
   });
 
-  it('lists the discipline names of the member', () => {
+  it('lists the disciplines of the member with the category held in each', () => {
     renderDetail(buildMember({ disciplineIds: ['disc-1', 'disc-2'] }), [
       buildDiscipline(),
       buildDiscipline({ id: 'disc-2', name: 'Vóley', status: 'inactive' }),
     ]);
 
-    expect(screen.getByText('Disciplinas').nextElementSibling).toHaveTextContent('Básquet, Vóley');
+    expect(screen.getByText('Disciplinas').nextElementSibling).toHaveTextContent('Básquet (Mayor), Vóley (sin categoría)');
   });
 
   it('shows the id for a discipline missing from the catalog', () => {

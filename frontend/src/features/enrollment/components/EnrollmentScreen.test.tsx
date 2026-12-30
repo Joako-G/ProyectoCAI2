@@ -75,7 +75,6 @@ async function fillData(user: User) {
   await user.type(screen.getByLabelText('Apellido'), 'Ríos');
   await user.type(screen.getByLabelText('DNI'), '30123456');
   await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
-  await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
   await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
   // The consent is part of the data step: a signed paper, dated today by default.
   await user.click(screen.getByRole('radio', { name: 'Consentimiento en papel' }));
@@ -124,7 +123,6 @@ describe('EnrollmentScreen: steps', () => {
     await user.type(screen.getByLabelText('Apellido'), 'Ríos');
     await user.type(screen.getByLabelText('DNI'), '30123456');
     await user.type(screen.getByLabelText('Fecha de nacimiento (opcional)'), '1990-03-15');
-    await user.selectOptions(screen.getByLabelText('Categoría'), 'Mayor');
     await user.type(screen.getByLabelText('WhatsApp'), '1155551234');
     await next(user);
 
@@ -174,6 +172,59 @@ describe('EnrollmentScreen: steps', () => {
     expect(screen.getByText('Paso 2 de 3 · Disciplinas')).toBeInTheDocument();
   });
 
+  it('shows, once a discipline is chosen, the category that covers the age of the data step, and registers the member with it', async () => {
+    const fetchMock = stubApi();
+    const { user } = setup();
+    await reachDisciplines(user);
+    expect(screen.queryByLabelText(/^Categoría/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Vóley' }));
+
+    expect(screen.getByLabelText('Categoría en Básquet')).toHaveValue('Mayor');
+    expect(screen.getByLabelText('Categoría en Básquet')).toHaveAccessibleDescription('Le corresponde por la edad: 36 años.');
+    expect(screen.getByLabelText('Categoría en Vóley')).toHaveAccessibleDescription(/todavía no tiene categorías cargadas/);
+
+    await next(user);
+    await user.click(await screen.findByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+    await waitFor(() => expect(callsTo(fetchMock, 'POST /api/enrollment')).toHaveLength(1));
+    const body = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
+    expect(body.member).toMatchObject({ disciplineIds: ['disc-1', 'disc-2'], disciplineCategories: { 'disc-1': 'Mayor' } });
+  });
+
+  it('settles the category again when the birth date is corrected on the way back', async () => {
+    stubApi();
+    const { user } = setup();
+    await reachDisciplines(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Básquet' }));
+    await user.click(screen.getByRole('button', { name: 'Volver' }));
+
+    const birthDate = await screen.findByLabelText('Fecha de nacimiento (opcional)');
+    await user.clear(birthDate);
+    await user.type(birthDate, '2015-04-01');
+    await user.type(screen.getByLabelText('Nombre del tutor'), 'Ana Ríos');
+    await user.type(screen.getByLabelText('Contacto del tutor'), '1155552222');
+    await next(user);
+
+    expect(await screen.findByLabelText('Categoría en Básquet')).toHaveValue('Infantil');
+  });
+
+  it('returns to the disciplines and loads the categories again when the server refuses one', async () => {
+    stubApi({
+      'POST /api/enrollment': () =>
+        jsonResponse({ error: 'validation_error', message: 'Validation failed', fieldErrors: { 'disciplineCategories.disc-1': 'Inactive categories cannot be newly assigned: Mayor' } }, 400),
+    });
+    const { user, categoryCatalog: shared } = setup();
+    await reachPayment(user);
+    await user.click(await screen.findByRole('radio', { name: 'Efectivo' }));
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Las categorías cambiaron mientras cargabas el alta.');
+    expect(screen.getByRole('checkbox', { name: 'Básquet' })).toBeChecked();
+    expect(shared.retry).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps what was entered when going back and forth', async () => {
     stubApi();
     const { user } = setup();
@@ -188,7 +239,7 @@ describe('EnrollmentScreen: steps', () => {
     expect(screen.getByLabelText('Apellido')).toHaveValue('Ríos');
     expect(screen.getByLabelText('DNI')).toHaveValue('30123456');
     expect(screen.getByLabelText('Fecha de nacimiento (opcional)')).toHaveValue('1990-03-15');
-    expect(screen.getByLabelText('Categoría')).toHaveValue('Mayor');
+    expect(screen.queryByLabelText(/^Categoría/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('WhatsApp')).toHaveValue('1155551234');
 
     await next(user);

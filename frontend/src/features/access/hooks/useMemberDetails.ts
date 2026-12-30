@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchHistory } from '../../payments/services/payments-api';
 import { fetchMembers, getMember } from '../../members/services/members-api';
 import type { Member } from '../../members/types/member';
-import { calculateAge } from '../../members/utils/member-format';
+import { calculateAge, memberCategories } from '../../members/utils/member-format';
 import type { GreetingEvent, GreetingMember } from '../types/greeting';
 import type { MemberDetails } from '../utils/control-view';
 
@@ -56,7 +56,7 @@ export function useMemberDetails(event: GreetingEvent | undefined, today: string
           memberId: found.id,
           dni: found.dni,
           ...(found.birthDate !== undefined && { age: calculateAge(found.birthDate, today) }),
-          category: found.category,
+          category: memberCategories(found).join(' / '),
           memberSince: found.memberSince,
         });
       }

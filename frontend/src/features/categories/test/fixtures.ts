@@ -1,9 +1,10 @@
 import type { Category } from '../types/category';
 
-/** A federation category as the API returns it; override only what the test is about. */
+/** A category of `buildDiscipline()` as the API returns it; override only what the test is about. */
 export function buildCategory(overrides: Partial<Category> = {}): Category {
   return {
     id: 'cat-1',
+    disciplineId: 'disc-1',
     name: 'U13',
     minAge: 12,
     maxAge: 13,
@@ -16,7 +17,7 @@ export function buildCategory(overrides: Partial<Category> = {}): Category {
 
 /**
  * The categories the club had hardcoded before they became rows, with their old ranges. Tests use them to prove
- * the data-driven rule still answers exactly as the retired union did; the app never ships them.
+ * the data-driven rule still answers exactly as the retired union did; the app never ships them. They belong to `buildDiscipline()`, like every fixture.
  */
 export const retiredClubCategories: Category[] = [
   buildCategory({ id: 'cat-infantil', name: 'Infantil', minAge: 2, maxAge: 12, sortOrder: 0 }),

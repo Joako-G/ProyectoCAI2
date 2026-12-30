@@ -2,19 +2,11 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, t
 import type { Category } from '../../categories/types/category';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels';
-import { rangeLabel } from '../../categories/utils/category-labels';
 import { DNI_INPUT_MAX_LENGTH, dniChars, phoneChars } from '../../../utils/input-limits';
 import { validateConsentDraft, type ConsentDraft } from '../consent/consent-draft';
-import type { MemberInput } from '../types/member';
+import type { DisciplineCategories, MemberInput } from '../types/member';
 import { addedDisciplineFeeNotice } from '../utils/member-fees';
-import {
-  CATEGORY_MISMATCH_MESSAGE,
-  NO_CATEGORIES_MESSAGE,
-  UNDER_MIN_AGE_MESSAGE,
-  allowedCategoriesForAge,
-  categoryOptionsFor,
-  isBelowMinimumAge,
-} from '../utils/member-category';
+import { UNDER_MIN_AGE_MESSAGE, categoryErrorField, isBelowMinimumAge, isCategoryErrorField, settleCategories } from '../utils/member-category';
 import {
   MAX_EMAIL_LENGTH,
   MAX_NAME_LENGTH,
@@ -25,6 +17,7 @@ import {
   type MemberFormValues,
 } from '../utils/member-validation';
 import { ConsentFields } from './ConsentFields';
+import { DisciplineCategoryFields } from './DisciplineCategoryFields';
 
 interface MemberFormProps {
   mode: 'create' | 'edit';
@@ -34,8 +27,8 @@ interface MemberFormProps {
   /** Whole discipline catalog; inactive ones are offered only while the member already has them. */
   disciplines: Discipline[];
   /**
-   * The club's categories, as Configuración holds them. Retired ones are offered only while the member
-   * already has them, and an empty list means none have been loaded yet, which the form says out loud.
+   * The categories of every discipline, as Configuración holds them. The one that covers the member's age is chosen
+   * by itself in each discipline; retired ones are offered only while the member already has them.
    */
   categories: Category[];
   saving: boolean;
@@ -65,7 +58,7 @@ export type FormSection = 'data' | 'disciplines';
 /** Errors of the sections on screen only: a hidden section is neither shown nor allowed to block the step. */
 function errorsForSections(errors: FieldErrors, sections: readonly FormSection[]): FieldErrors {
   return Object.fromEntries(
-    Object.entries(errors).filter(([field]) => sections.includes(field === 'disciplineIds' ? 'disciplines' : 'data')),
+    Object.entries(errors).filter(([field]) => sections.includes(field === 'disciplineIds' || isCategoryErrorField(field) ? 'disciplines' : 'data')),
   );
 }
 
@@ -155,7 +148,14 @@ export function MemberForm({
 }: MemberFormProps) {
   const showData = sections.includes('data');
   const showDisciplines = sections.includes('disciplines');
-  const [values, setValues] = useState<MemberFormValues>(initialValues);
+  // Nobody holds anything yet on a registration, so a category retired meanwhile is not kept.
+  const held: DisciplineCategories = mode === 'edit' ? initialValues.disciplineCategories : {};
+  // Every change that can move a category goes through here: the birth date, the disciplines and opening the form.
+  const withCategories = (next: MemberFormValues): MemberFormValues => ({
+    ...next,
+    disciplineCategories: settleCategories(next.disciplineIds, next.disciplineCategories, { age: ageFromBirthDate(next.birthDate, today), categories, held }),
+  });
+  const [values, setValues] = useState<MemberFormValues>(() => withCategories(initialValues));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [focusRequest, setFocusRequest] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -172,12 +172,7 @@ export function MemberForm({
   }, [focusRequest]);
 
   const isMinor = isMinorOn(values.birthDate, today);
-  // Until the birth date is a real, non-future date every category is offered.
   const age = ageFromBirthDate(values.birthDate, today);
-  // Until the birth date is a real, non-future date every offered category stands.
-  const categoryOptions = categoryOptionsFor(categories, initialValues.category);
-  const allowedCategories: readonly string[] =
-    age === undefined ? categoryOptions.map(({ name }) => name) : allowedCategoriesForAge(age, categories);
   const birthDateError = errors.birthDate ?? (age !== undefined && isBelowMinimumAge(age) ? UNDER_MIN_AGE_MESSAGE : undefined);
   const [options] = useState(() => disciplineOptions(disciplines, initialValues.disciplineIds));
   const disciplinesErrorId = `${useId()}-disciplines-error`;
@@ -185,34 +180,42 @@ export function MemberForm({
   const feeNotice = mode === 'edit' ? addedDisciplineFeeNotice(initialValues.disciplineIds, values.disciplineIds, disciplines) : null;
 
   function toggleDiscipline(id: string) {
-    setValues((current) => ({
-      ...current,
-      disciplineIds: current.disciplineIds.includes(id)
-        ? current.disciplineIds.filter((candidate) => candidate !== id)
-        : [...current.disciplineIds, id],
-    }));
+    setValues((current) =>
+      withCategories({
+        ...current,
+        disciplineIds: current.disciplineIds.includes(id)
+          ? current.disciplineIds.filter((candidate) => candidate !== id)
+          : [...current.disciplineIds, id],
+      }),
+    );
     setErrors((current) => {
-      const { disciplineIds: _cleared, ...rest } = current;
+      const { disciplineIds: _cleared, [categoryErrorField(id)]: _category, ...rest } = current;
       return rest;
     });
   }
 
-  function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+  function chooseCategory(disciplineId: string, category: string) {
+    setValues((current) => {
+      const { [disciplineId]: _previous, ...others } = current.disciplineCategories;
+      return { ...current, disciplineCategories: category === '' ? others : { ...others, [disciplineId]: category } };
+    });
+    setErrors((current) => {
+      const { [categoryErrorField(disciplineId)]: _cleared, ...rest } = current;
+      return rest;
+    });
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const { name } = event.target;
     // Phone and DNI fields drop characters they can never hold, and every text field has a length cap.
     const value = SANITIZE_BY_FIELD[name]?.(event.target.value) ?? event.target.value;
-    // A birth date that no longer fits the chosen category clears it, and says why.
-    const nextAge = name === 'birthDate' ? ageFromBirthDate(value, today) : undefined;
-    const dropCategory =
-      nextAge !== undefined && values.category !== '' && !allowedCategoriesForAge(nextAge, categories).includes(values.category);
-    setValues((current) => ({
-      ...current,
-      [VALUE_KEY_BY_FIELD[name] ?? name]: value,
-      ...(dropCategory && { category: '' as const }),
-    }));
+    setValues((current) => {
+      const next = { ...current, [VALUE_KEY_BY_FIELD[name] ?? name]: value };
+      return name === 'birthDate' ? withCategories(next) : next;
+    });
     setErrors((current) => {
       const { [name]: _cleared, ...rest } = current;
-      return dropCategory ? { ...rest, category: CATEGORY_MISMATCH_MESSAGE } : name in current ? rest : current;
+      return name in current ? rest : current;
     });
   }
 
@@ -229,7 +232,7 @@ export function MemberForm({
     else if (result.input) onSubmit(result.input);
   }
 
-  const text = (name: keyof MemberFormValues, fieldName: string = name) => ({
+  const text = (name: Exclude<keyof MemberFormValues, 'disciplineIds' | 'disciplineCategories'>, fieldName: string = name) => ({
     value: values[name],
     onChange: handleChange,
     name: fieldName,
@@ -259,22 +262,6 @@ export function MemberForm({
           </Field>
           <Field name="birthDate" label="Fecha de nacimiento (opcional)" required={false} error={birthDateError}>
             {(props) => <input type="date" max={today} {...props} {...text('birthDate')} />}
-          </Field>
-          <Field
-            name="category"
-            label="Categoría"
-            error={errors.category ?? (categories.length === 0 ? NO_CATEGORIES_MESSAGE : undefined)}
-          >
-            {(props) => (
-              <select {...props} value={values.category} onChange={handleChange} disabled={categories.length === 0}>
-                <option value="">{categories.length === 0 ? 'Sin categorías cargadas' : 'Elegir categoría'}</option>
-                {categoryOptions.map((category) => (
-                  <option key={category.id} value={category.name} disabled={!allowedCategories.includes(category.name)}>
-                    {category.name} ({rangeLabel(category)}){category.status === 'inactive' ? ' — inactiva' : ''}
-                  </option>
-                ))}
-              </select>
-            )}
           </Field>
           <Field name="memberSince" label="Socio desde" error={errors.memberSince}>
             {(props) => <input type="date" max={today} {...props} {...text('memberSince')} />}
@@ -334,6 +321,15 @@ export function MemberForm({
             ))}
           </div>
         )}
+        <DisciplineCategoryFields
+          disciplines={options.filter(({ id }) => values.disciplineIds.includes(id))}
+          categories={categories}
+          value={values.disciplineCategories}
+          held={held}
+          age={age}
+          errors={errors}
+          onChange={chooseCategory}
+        />
         {errors.disciplineIds ? (
           <p id={disciplinesErrorId} className="form-field__error">
             {errors.disciplineIds}

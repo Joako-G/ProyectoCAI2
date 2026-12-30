@@ -28,8 +28,8 @@ Notas de esta corrida:
 
 - El formulario de edición **muestra el tutor sólo para menores de 18**. Al subir la edad por encima de 18
   la sección desaparece y el tutor se borra al guardar (6.12); al bajarla, el tutor pasa a ser obligatorio.
-- Al cambiar la fecha de nacimiento, **el campo Categoría se vacía** si la guardada ya no corresponde a la
-  nueva edad, y pide elegirla de nuevo (6.13).
+- Al cambiar la fecha de nacimiento, **la categoría de cada disciplina pasa sola** a la que corresponde a la
+  nueva edad, y avisa cuál tenía (6.13).
 - El filtro por estado del listado (Todos / Activos / Inactivos) **no se lee de la URL**: entrar a
   `/socios?status=inactive` muestra "Filtro: Todos". Hay que apretar el filtro en la pantalla.
 - La ficha del socio muestra una disciplina inactiva **sin la marca "(inactiva)"**, que sí aparece en el
@@ -69,8 +69,8 @@ Notas de la corrida, para quien siga probando:
 - El DNI repetido se detecta en el **paso 1**, antes de llegar al cobro. Es el comportamiento correcto:
   la secretaría no cobra para después encontrarse con el rechazo.
 - "Socio desde" viene precargado con la fecha del día.
-- El campo Categoría ofrece siempre las cuatro opciones; es la validación la que rechaza la que no
-  corresponde a la edad, no el desplegable.
+- La categoría aparece sola en el paso Disciplinas, una por disciplina elegida; las que no corresponden a
+  la edad se ven deshabilitadas.
 - El socio de prueba quedó cargado como **N° 0015, "Prueba Edad"**, con un pago en efectivo de $80.000
   (comprobante 20). Conviene darlo de baja o limpiarlo antes de instalar en el club.
 
@@ -91,7 +91,7 @@ Referencia rápida de las reglas vigentes:
 | WhatsApp | Exactamente 10 dígitos (característica + número), sin 0, sin 15 y sin +54 |
 | Correo | Opcional; si se carga, debe ser válido y de hasta 120 caracteres |
 | Fecha de nacimiento | Fecha real, no futura, y edad mínima 2 años |
-| Categoría | Infantil 2–12, Cadete 13–17, Mayor 18+, Vitalicia desde 65 (a los 65+ se acepta Mayor o Vitalicia) |
+| Categoría | Una por disciplina, la que corresponde a la edad según Configuración → Categorías. Puede quedar sin categoría |
 | Socio desde | Fecha real, no futura y no anterior al nacimiento |
 | Disciplinas | Al menos una, sin repetir, existentes y activas |
 | Tutor | Obligatorio si el socio es menor de 18 años |
@@ -132,7 +132,7 @@ Referencia rápida de las reglas vigentes:
 | 2.14 | Correo sin arroba o mal formado | Rechaza | |
 | 2.15 | Guardar sin ninguna disciplina | Rechaza: se exige al menos una | |
 | 2.16 | Intentar asignar una disciplina inactiva a un socio nuevo | Rechaza: una disciplina inactiva no se puede asignar | |
-| 2.17 | Guardar sin elegir categoría | Rechaza | |
+| 2.17 | Guardar con una disciplina que no tiene categoría para esa edad | Acepta: queda "Sin categoría" | |
 | 2.18 | Guardar sin fecha de nacimiento | Rechaza | |
 | 2.19 | Guardar sin "Socio desde" | Rechaza | |
 | 2.20 | Dejar el alta a medias y volver a entrar | No queda ningún socio a medio crear | |
@@ -142,34 +142,34 @@ Referencia rápida de las reglas vigentes:
 Calcular las fechas de nacimiento a partir de la fecha del día de la prueba.
 
 Las categorías ya no están fijas en el código: la secretaría las define en **Configuración → Categorías**
-con el nombre y el rango de edades que manda la federación. Antes de correr este bloque, cargar estas
-cuatro, que son las que usan los casos 3.1 a 3.13:
+con la disciplina, el nombre y el rango de edades. Antes de correr este bloque, cargar estas cuatro en una
+misma disciplina, que son las que usan los casos 3.1 a 3.13:
 
 | Nombre | Edad mínima | Edad máxima |
 | --- | --- | --- |
 | Infantil | 2 | 12 |
 | Cadete | 13 | 17 |
-| Mayor | 18 | *(vacía)* |
+| Mayor | 18 | 64 |
 | Vitalicia | 65 | *(vacía)* |
 
-Los rangos pueden superponerse a propósito: a los 65 entran tanto Mayor como Vitalicia, y el sistema
-acepta las dos.
+Dentro de una disciplina ninguna edad puede estar en dos categorías activas, así que a cada socio le
+corresponde una sola. La categoría aparece sola al marcar la disciplina.
 
 | # | Prueba | Resultado esperado | OK |
 | --- | --- | --- | --- |
 | 3.1 | Socio de 1 año | Rechaza: la edad mínima es 2 años, cualquiera sea la categoría cargada | |
-| 3.2 | Socio de 2 años con categoría Infantil | Acepta | |
-| 3.3 | Socio de 12 años con categoría Infantil | Acepta | |
-| 3.4 | Socio de 12 años con categoría Cadete | Rechaza: la categoría no corresponde a la edad | |
-| 3.5 | Socio de 13 años con categoría Cadete | Acepta | |
-| 3.6 | Socio de 17 años con categoría Cadete | Acepta | |
-| 3.7 | Socio de 17 años con categoría Mayor | Rechaza | |
-| 3.8 | Socio de 18 años con categoría Mayor | Acepta | |
-| 3.9 | Socio de 18 años con categoría Vitalicia | Rechaza: Vitalicia arranca en 65 según la tabla cargada | |
-| 3.10 | Socio de 64 años con categoría Mayor | Acepta | |
-| 3.11 | Socio de 65 años con categoría Vitalicia | Acepta | |
-| 3.12 | Socio de 65 años con categoría Mayor | Acepta también: los rangos se superponen | |
-| 3.13 | Socio de 70 años con categoría Infantil | Rechaza | |
+| 3.2 | Marcar la disciplina con un socio de 2 años | Aparece Infantil | |
+| 3.3 | Socio de 12 años | Aparece Infantil | |
+| 3.4 | Socio de 12 años: abrir la lista de categorías | Cadete, Mayor y Vitalicia están deshabilitadas | |
+| 3.5 | Socio de 13 años | Aparece Cadete | |
+| 3.6 | Socio de 17 años | Aparece Cadete | |
+| 3.7 | Marcar una segunda disciplina que tenga otras categorías | Aparece otra categoría, la de esa disciplina | |
+| 3.8 | Socio de 18 años | Aparece Mayor | |
+| 3.9 | Volver al paso 1, cambiar la fecha de nacimiento y continuar | La categoría pasa a la de la nueva edad | |
+| 3.10 | Socio de 64 años | Aparece Mayor | |
+| 3.11 | Socio de 65 años | Aparece Vitalicia | |
+| 3.12 | Socio sin fecha de nacimiento | Queda "Sin categoría" y se puede elegir cualquiera a mano | |
+| 3.13 | Desmarcar la disciplina | Su categoría desaparece | |
 | 3.14 | Socio menor de 18 sin cargar tutor | Rechaza: pide nombre y contacto del tutor | |
 | 3.15 | Socio menor de 18 con tutor cargado | Acepta y guarda el tutor | |
 | 3.16 | Tutor con contacto de 9 dígitos | Rechaza: también son 10 dígitos | |
@@ -179,27 +179,31 @@ acepta las dos.
 
 ## 3-bis. Configuración → Categorías
 
-La secretaría define acá las categorías. El alta de socio ofrece sólo las activas.
+La secretaría define acá las categorías de cada disciplina. El alta de socio ofrece sólo las activas de las
+disciplinas elegidas.
 
 | # | Prueba | Resultado esperado | OK |
 | --- | --- | --- | --- |
 | 3b.1 | Entrar a Configuración con un usuario que sólo tiene lectura | Ve las dos pestañas y la tabla, sin botones de crear, editar ni dar de baja | |
-| 3b.2 | Abrir Configuración sin ninguna categoría cargada | Dice que hay que cargar las que mandó la federación y avisa que sin categorías no se puede dar de alta un socio | |
-| 3b.3 | Dar de alta un socio sin ninguna categoría cargada | El selector de categoría aparece deshabilitado y el formulario indica cargarlas en Configuración | |
-| 3b.4 | Crear "U13" de 12 a 13 | Queda en la lista como activa, y el alta de socio la ofrece | |
-| 3b.5 | Crear otra categoría llamada "u13" | Rechaza: ya existe una con ese nombre (no distingue mayúsculas ni acentos) | |
+| 3b.2 | Abrir Configuración sin ninguna categoría cargada | Dice que hay que crear las de cada disciplina y avisa que hasta entonces los socios quedan sin categoría | |
+| 3b.3 | Dar de alta un socio sin ninguna categoría cargada | El selector de categoría aparece deshabilitado, avisa que la disciplina no tiene categorías y el alta sigue | |
+| 3b.4 | Crear "U13" de 12 a 13 marcando Básquet | Queda en la lista como activa y con su disciplina, y el alta de socio la muestra al marcar Básquet | |
+| 3b.5 | Crear otra categoría llamada "u13" en Básquet, y después en Vóley | En Básquet rechaza: esa disciplina ya tiene una con ese nombre (no distingue mayúsculas ni acentos). En Vóley acepta | |
 | 3b.6 | Crear una categoría con edad máxima 5 y mínima 13 | Rechaza antes de enviar: la máxima no puede ser menor que la mínima | |
 | 3b.7 | Crear una categoría dejando la edad máxima vacía | Acepta y la lista la muestra como "desde N años" | |
-| 3b.8 | Crear dos categorías con rangos superpuestos (U13 12-13 y Mini 10-13) | Acepta las dos, y a los 13 el alta de socio ofrece ambas | |
+| 3b.8 | Con U13 12-13 en Básquet, crear Mini 10-12 en Básquet | Rechaza: la edad 12 se repite con U13. Con 10-11 acepta, y en otra disciplina también acepta 10-12 | |
 | 3b.9 | Editar "U13" y pasarla a 12-14 | Guarda, y el alta de socio ya ofrece U13 a los 14 | |
 | 3b.10 | Dar de baja "U13" teniendo socios con esa categoría | Antes de confirmar avisa que no se elimina y que los socios la conservan. Al confirmar queda inactiva y ningún socio cambia de categoría | |
 | 3b.11 | Dar de alta un socio nuevo después de esa baja | "U13" ya no aparece en el selector | |
 | 3b.12 | Editar un socio que tiene "U13" dada de baja, cambiando sólo el teléfono | Guarda. La categoría sigue ofreciéndose marcada como inactiva y no se pierde | |
-| 3b.13 | A ese mismo socio cambiarle la fecha de nacimiento a una edad fuera del rango de "U13" | Rechaza: la categoría no corresponde a la edad | |
-| 3b.14 | Crear una categoría con el mismo nombre que una dada de baja | Rechaza: el nombre sigue reservado mientras exista la categoría inactiva | |
+| 3b.13 | A ese mismo socio cambiarle la fecha de nacimiento a una edad fuera del rango de "U13" | La categoría pasa a la que corresponde a la nueva edad, o a "Sin categoría", y avisa que tenía "U13" | |
+| 3b.14 | Crear una categoría con el mismo nombre que una dada de baja | En la misma disciplina rechaza: el nombre sigue reservado mientras exista la categoría inactiva | |
 | 3b.15 | Reactivar "U13" | Vuelve a estar activa, se borra la fecha de baja y el alta de socio la ofrece de nuevo | |
 | 3b.16 | Cambiar el campo Orden de una categoría | La lista y el selector del alta la muestran en el lugar nuevo | |
 | 3b.17 | Revisar Auditoría después de los casos anteriores | Hay un registro por cada creación, edición, baja y reactivación, con usuario y fecha | |
+| 3b.19 | Crear una categoría sin marcar disciplina | Rechaza: pide elegir a qué disciplina pertenece | |
+| 3b.20 | Reactivar una categoría cuyas edades ya usa otra activa de la misma disciplina | Avisa cuál es y no deja confirmar | |
+| 3b.21 | Mirar las categorías cargadas antes de este cambio | Figuran al final como "Sin disciplina" y no se ofrecen en el alta | |
 | 3b.18 | Cortar la red y abrir la pestaña Categorías | Muestra el error con botón Reintentar, y al volver la red carga la lista | |
 
 ## 4. Fechas
@@ -244,7 +248,7 @@ La secretaría define acá las categorías. El alta de socio ofrece sólo las ac
 | 6.10 | En ese mismo socio, intentar agregar otra disciplina inactiva | Rechaza: sólo se conserva la que ya tenía | |
 | 6.11 | Borrar el correo de un socio que lo tenía | Queda sin correo | |
 | 6.12 | Borrar el tutor de un socio que ya cumplió 18 | Acepta | |
-| 6.13 | Cambiar la fecha de nacimiento a una edad que no corresponde a la categoría guardada | Rechaza hasta corregir la categoría | |
+| 6.13 | Cambiar la fecha de nacimiento a una edad que no corresponde a la categoría guardada | La categoría pasa sola a la que corresponde y avisa cuál tenía | |
 | 6.14 | Cancelar la edición sin guardar | No se modifica nada | |
 
 ## 7. Baja y reactivación

@@ -11,10 +11,10 @@ function buildMember(overrides: Partial<Member> = {}): Member {
     lastName: 'Ríos',
     dni: '30123456',
     birthDate: '1990-03-15',
-    category: 'Mayor',
     memberSince: '2015-02-01',
     whatsapp: '1155551234',
     disciplineIds: ['basket', 'volley'],
+    disciplineCategories: {},
     status: 'active',
     createdAt: '2026-10-05T15:00:00.000Z',
     updatedAt: '2026-10-05T15:00:00.000Z',
@@ -140,8 +140,8 @@ describe('PostgreSQL member repository', () => {
 
   it('reads a member that has no disciplines as an empty list', async () => {
     await db.pool.query(
-      `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, status, created_at, updated_at)
-       VALUES ('x', '0001', 'A', 'B', '1', '2000-01-01', 'Mayor', '2020-01-01', '1', 'active', now(), now())`,
+      `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, member_since, whatsapp, status, created_at, updated_at)
+       VALUES ('x', '0001', 'A', 'B', '1', '2000-01-01', '2020-01-01', '1', 'active', now(), now())`,
     );
 
     expect((await repository().list())[0]!.disciplineIds).toEqual([]);
@@ -181,8 +181,8 @@ describe('PostgreSQL member repository', () => {
   describe('the consent columns', () => {
     const insertWithConsent = (columns: string, values: unknown[]) =>
       db.pool.query(
-        `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, status, created_at, updated_at, ${columns})
-         VALUES ('a', '0001', 'A', 'B', '1', '2000-01-01', 'Mayor', '2020-01-01', '1', 'active', now(), now(), ${values.map((_v, i) => `$${i + 1}`).join(', ')})`,
+        `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, member_since, whatsapp, status, created_at, updated_at, ${columns})
+         VALUES ('a', '0001', 'A', 'B', '1', '2000-01-01', '2020-01-01', '1', 'active', now(), now(), ${values.map((_v, i) => `$${i + 1}`).join(', ')})`,
         values,
       );
 
@@ -198,11 +198,11 @@ describe('PostgreSQL member repository', () => {
   });
 
   describe('the table', () => {
-    const insert = (id: string, number: string, dni: string, category = 'Mayor') =>
+    const insert = (id: string, number: string, dni: string, categories = '{}') =>
       db.pool.query(
-        `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, status, created_at, updated_at)
-         VALUES ($1, $2, 'A', 'B', $3, '2000-01-01', $4, '2020-01-01', '1', 'active', now(), now())`,
-        [id, number, dni, category],
+        `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, member_since, whatsapp, status, created_at, updated_at, discipline_categories)
+         VALUES ($1, $2, 'A', 'B', $3, '2000-01-01', '2020-01-01', '1', 'active', now(), now(), $4::jsonb)`,
+        [id, number, dni, categories],
       );
 
     it('refuses a second member with the same DNI or the same member number', async () => {
@@ -211,16 +211,20 @@ describe('PostgreSQL member repository', () => {
       await expect(insert('c', '0001', '2')).rejects.toThrow();
     });
 
-    // Since migration 210 the column holds whatever the secretaries named their categories, so a name the club does
-    // not currently use is accepted here: a member keeps a retired name, and a NEW assignment is checked by the
-    // service against `member_categories`, not by the table. Blank is still refused.
-    it('accepts any category name, because the categories are rows now', async () => {
-      await expect(insert('a', '0001', '1', 'U13')).resolves.toBeDefined();
-      await expect(insert('b', '0002', '2', 'Categoria Retirada')).resolves.toBeDefined();
+    it('refuses categories that are not an object by discipline', async () => {
+      await expect(insert('a', '0001', '1', '["U13"]')).rejects.toThrow();
     });
+  });
 
-    it('refuses a blank category', async () => {
-      await expect(insert('c', '0003', '3', '')).rejects.toThrow();
-    });
+  // Any name is accepted: a member keeps a retired one, and a NEW assignment is checked by the service, not the table.
+  it('keeps the category of each discipline, in the order of the disciplines', async () => {
+    const member = buildMember({ disciplineIds: ['volleyball', 'b'], disciplineCategories: { volleyball: 'Sub 14', b: 'Categoria Retirada' } });
+    await repository().mutate(() => ({ members: [member, buildMember({ id: 'm-2', memberNumber: '0002', dni: '2' })], result: null }));
+
+    const [stored, without] = await repository().list();
+    expect(stored).toEqual(member);
+    // jsonb hands the shorter key back first; the audit log compares the text, so the order must be the member's.
+    expect(Object.keys(stored!.disciplineCategories)).toEqual(['volleyball', 'b']);
+    expect(without!.disciplineCategories).toEqual({});
   });
 });

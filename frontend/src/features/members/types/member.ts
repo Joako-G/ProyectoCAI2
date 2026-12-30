@@ -1,10 +1,12 @@
 // Mirrors the backend response shape (backend/src/modules/members/member.types.ts).
 /**
- * The NAME of a category the secretaries manage in Configuración, not one of a fixed set: the basketball
- * federation renames and re-ranges them (backend migration 209). A member keeps the name they were saved with,
+ * The NAME of a category the secretaries manage in Configuración, not one of a fixed set: the
+ * federations rename and re-range them (backend migration 209). A member keeps the name they were saved with,
  * even after that category is retired.
  */
 export type MemberCategory = string;
+/** The category held in each discipline, by discipline id. A discipline with no entry has none. */
+export type DisciplineCategories = Record<string, MemberCategory>;
 export type MemberStatus = 'active' | 'inactive';
 export type MemberStatusFilter = MemberStatus | 'all';
 
@@ -25,11 +27,11 @@ export interface MemberInput {
   dni: string;
   /** Optional while the club loads members whose date nobody has; absent means unknown, never a placeholder. */
   birthDate?: string;
-  category: MemberCategory;
   memberSince: string;
   whatsapp: string;
   /** Ids of the assigned disciplines; at least one is required. Legacy members read as `[]`. */
   disciplineIds: string[];
+  disciplineCategories: DisciplineCategories;
   email?: string;
   guardian?: Guardian;
 }

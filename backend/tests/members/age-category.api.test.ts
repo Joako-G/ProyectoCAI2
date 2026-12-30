@@ -5,6 +5,7 @@ import { createApp } from '../../src/app.js';
 import { createTestUsers, signIn } from '../authorization/helpers.js';
 import { listenOnFetchSafePort } from '../helpers/listen.mjs';
 import { createTestContext } from './age-category.helpers.js';
+import { BASKET, VOLLEY } from './helpers.js';
 
 const cleanups: Array<() => Promise<void> | void> = [];
 
@@ -30,7 +31,7 @@ async function startApi(role: 'head_secretary' | 'secretary' = 'head_secretary')
   return { send, ...context };
 }
 
-const u13 = { name: 'U13', minAge: 12, maxAge: 13, sortOrder: 1 };
+const u13 = { disciplineId: BASKET, name: 'U13', minAge: 12, maxAge: 13, sortOrder: 1 };
 
 describe('member categories API', () => {
   it('answers an empty list before the secretary loads anything', async () => {
@@ -54,6 +55,15 @@ describe('member categories API', () => {
     expect(await response.json()).toHaveProperty('fieldErrors.maxAge');
   });
 
+  it('rejects ages another category of the discipline already covers with 400, and accepts them in another one', async () => {
+    const { send } = await startApi();
+    await send('POST', '/api/member-categories', u13);
+    const taken = await send('POST', '/api/member-categories', { ...u13, name: 'U14', minAge: 13, maxAge: 14 });
+    expect(taken.status).toBe(400);
+    expect(await taken.json()).toHaveProperty('fieldErrors.minAge');
+    expect((await send('POST', '/api/member-categories', { ...u13, disciplineId: VOLLEY })).status).toBe(201);
+  });
+
   it('rejects a repeated name with 409', async () => {
     const { send } = await startApi();
     await send('POST', '/api/member-categories', u13);
@@ -63,7 +73,7 @@ describe('member categories API', () => {
   it('filters by status so the member form can ask for the active ones', async () => {
     const { send } = await startApi();
     const created = await (await send('POST', '/api/member-categories', u13)).json();
-    await send('POST', '/api/member-categories', { name: 'U15', minAge: 14, maxAge: 15, sortOrder: 2 });
+    await send('POST', '/api/member-categories', { disciplineId: BASKET, name: 'U15', minAge: 14, maxAge: 15, sortOrder: 2 });
     await send('POST', `/api/member-categories/${created.id}/deactivate`);
     const active = await (await send('GET', '/api/member-categories?status=active')).json();
     expect(active.map((category: { name: string }) => category.name)).toEqual(['U15']);

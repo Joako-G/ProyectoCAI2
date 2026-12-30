@@ -17,6 +17,9 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const file = () => join(dir, 'members.json');
 const write = (value: unknown) => writeFile(file(), JSON.stringify(value));
+/** The record `members.json` holds for a member: the file predates migration 217, so it has one `category`. */
+const legacy = ({ disciplineCategories: _byDiscipline, ...rest }: Member) => ({ ...rest, category: 'Mayor' });
+const writeMembers = (...members: Member[]) => write(members.map(legacy));
 const run = (options?: { dryRun?: boolean }) => runImport(db.pool, [createMembersImporter(file())], options);
 const stored = () => createPgMemberRepository(db.pool).list();
 
@@ -28,10 +31,10 @@ function member(overrides: Partial<Member> = {}): Member {
     lastName: 'Ríos',
     dni: '30123456',
     birthDate: '1990-03-15',
-    category: 'Mayor',
     memberSince: '2015-02-01',
     whatsapp: '1155551234',
     disciplineIds: ['basket'],
+    disciplineCategories: { basket: 'Mayor' },
     status: 'active',
     createdAt: '2026-10-05T15:00:00.000Z',
     updatedAt: '2026-10-05T15:00:00.000Z',
@@ -47,7 +50,7 @@ describe('members importer', () => {
   it('imports in file order keeping ids, numbers, optional fields and deactivations', async () => {
     const first = member({ email: 'a@b.c', guardian: { name: 'Ana', contact: '1' }, disciplinesChangedOn: '2026-10-05' });
     const second = member({ id: 'm-2', memberNumber: '0002', dni: '2', status: 'inactive', deactivation: { date: '2026-11-01', reason: 'Moved' } });
-    await write([first, second]);
+    await writeMembers(first, second);
 
     expect(await run()).toEqual([{ store: 'members', read: 2, inserted: 2, skipped: 0 }]);
     expect(await stored()).toEqual([first, second]);
@@ -57,7 +60,7 @@ describe('members importer', () => {
     const consent = { form: 'virtual' as const, textVersion: 'draft-2026-11', givenOn: '2026-10-05', recordedBy: 'user-1', recordedAt: '2026-10-05T15:00:00.000Z' };
     const consented = member({ consent });
     const bare = member({ id: 'm-2', memberNumber: '0002', dni: '2' });
-    await write([consented, bare]);
+    await writeMembers(consented, bare);
 
     await run();
 
@@ -67,39 +70,47 @@ describe('members importer', () => {
   });
 
   it('refuses a file with a consent that is not well formed, writing nothing', async () => {
-    await write([{ ...member(), consent: { form: 'oral', givenOn: '2026-10-05', recordedBy: 'u', recordedAt: '2026-10-05T15:00:00.000Z' } }]);
+    await write([{ ...legacy(member()), consent: { form: 'oral', givenOn: '2026-10-05', recordedBy: 'u', recordedAt: '2026-10-05T15:00:00.000Z' } }]);
 
     await expect(run()).rejects.toThrow(/element 0/);
     expect(await stored()).toEqual([]);
   });
 
   it('reads a member stored before disciplines existed as having none', async () => {
-    const { disciplineIds: _none, ...legacy } = member();
-    await write([legacy]);
+    const { disciplineIds: _none, ...undisciplined } = legacy(member());
+    await write([undisciplined]);
 
     await run();
 
-    expect((await stored())[0]!.disciplineIds).toEqual([]);
+    expect((await stored())[0]).toMatchObject({ disciplineIds: [], disciplineCategories: {} });
+  });
+
+  it('gives the single category of the file to each discipline of the member', async () => {
+    await writeMembers(member({ disciplineIds: ['volley', 'basket'] }));
+
+    await run();
+
+    expect((await stored())[0]!.disciplineCategories).toEqual({ volley: 'Mayor', basket: 'Mayor' });
   });
 
   it('is idempotent and leaves a member already stored as it is', async () => {
-    await write([member()]);
+    await writeMembers(member());
     await run();
-    await write([member({ whatsapp: 'edited in the file' })]);
+    await writeMembers(member({ whatsapp: 'edited in the file' }));
 
     expect(await run()).toEqual([{ store: 'members', read: 1, inserted: 0, skipped: 1 }]);
     expect((await stored())[0]!.whatsapp).toBe('1155551234');
   });
 
   it('fails, writing nothing, when two different members share a DNI', async () => {
-    await write([member(), member({ id: 'm-2', memberNumber: '0002' })]);
+    await writeMembers(member(), member({ id: 'm-2', memberNumber: '0002' }));
 
     await expect(run()).rejects.toThrow(/members/);
     expect(await stored()).toEqual([]);
   });
 
   it('writes nothing on a dry run', async () => {
-    await write([member()]);
+    await writeMembers(member());
 
     expect(await run({ dryRun: true })).toEqual([{ store: 'members', read: 1, inserted: 1, skipped: 0 }]);
     expect(await stored()).toEqual([]);
@@ -107,13 +118,13 @@ describe('members importer', () => {
 
   it.each([
     ['not an array', { id: 'm' }],
-    ['a member without a DNI', [{ ...member(), dni: undefined }]],
+    ['a member without a DNI', [{ ...legacy(member()), dni: undefined }]],
     // Not "an unknown category": since migration 209 the categories are rows the secretaries manage, so the importer
     // takes any name a stored member holds, retired ones included. Only a missing or blank one is a broken record.
-    ['a member without a category', [{ ...member(), category: undefined }]],
-    ['a member with a blank category', [{ ...member(), category: '  ' }]],
-    ['a birth date that is not a date', [member({ birthDate: 'tomorrow' })]],
-    ['disciplines that are not a list of text', [{ ...member(), disciplineIds: [1] }]],
+    ['a member without a category', [{ ...legacy(member()), category: undefined }]],
+    ['a member with a blank category', [{ ...legacy(member()), category: '  ' }]],
+    ['a birth date that is not a date', [legacy(member({ birthDate: 'tomorrow' }))]],
+    ['disciplines that are not a list of text', [{ ...legacy(member()), disciplineIds: [1] }]],
   ])('refuses a file with %s, writing nothing', async (_name, content) => {
     await write(content);
 

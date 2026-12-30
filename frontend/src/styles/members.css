@@ -1340,3 +1340,22 @@
   padding: 28px 20px 12px;
   font: 600 15px var(--font-sans);
 }
+
+/* The category of each chosen discipline, under the discipline boxes (registration step 2 and the edit form). */
+.member-form__categories {
+  margin-top: 16px;
+}
+
+.member-form__categories .member-form__hint {
+  margin: 0;
+}
+
+/* Configuración, Categorías. */
+.categories-view__hint {
+  margin: 0;
+  padding: 14px 20px 4px;
+}
+
+.category-form__discipline {
+  margin-bottom: 14px;
+}

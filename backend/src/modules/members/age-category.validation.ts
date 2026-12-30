@@ -15,13 +15,15 @@ function isWholeBetween(value: unknown, min: number, max: number): value is numb
 }
 
 /**
- * Checks one category the secretary submitted. It never looks at the other categories: a name already taken is the
- * service's check (it needs the whole list), and overlapping ranges are allowed on purpose, so there is nothing here
- * that compares two categories.
+ * Checks one category the secretary submitted. It never looks at anything else stored: that the discipline exists, that
+ * the name is free in it and that no other of its categories covers the same ages are the service's checks.
  */
 export function validateAgeCategoryInput(raw: unknown): AgeCategoryInput {
   const errors: Record<string, string> = {};
   const input = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+
+  const disciplineId = text(input.disciplineId);
+  if (!disciplineId) errors.disciplineId = 'Discipline is required';
 
   const name = text(input.name);
   if (!name) errors.name = 'Name is required';
@@ -44,6 +46,7 @@ export function validateAgeCategoryInput(raw: unknown): AgeCategoryInput {
 
   if (Object.keys(errors).length > 0) throw new ValidationError(errors);
   return {
+    disciplineId,
     name,
     minAge: minAge as number,
     ...(hasMaxAge ? { maxAge: maxAge as number } : {}),

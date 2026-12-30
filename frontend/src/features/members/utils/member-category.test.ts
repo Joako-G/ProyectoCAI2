@@ -1,52 +1,63 @@
 import { describe, expect, it } from 'vitest';
 import { buildCategory, retiredClubCategories } from '../../categories/test/fixtures';
-import { allowedCategoriesForAge, categoryCoversAge, categoryOptionsFor, isBelowMinimumAge } from './member-category';
+import { CATEGORY_CHANGED_MESSAGE, categoryCoversAge, categoryOptionsFor, isBelowMinimumAge, localizeCategoryErrors, settleCategories } from './member-category';
 import { ageFromBirthDate } from './member-validation';
 
-describe('allowedCategoriesForAge', () => {
-  // The exact expectations the hardcoded version had, now answered from rows: proof the rule did not drift.
+describe('settleCategories', () => {
+  const settle = (age: number | undefined, categories = retiredClubCategories, chosen = {}, held = {}) =>
+    settleCategories(['disc-1'], chosen, { age, categories, held })['disc-1'];
+
   it.each([
-    [0, []],
-    [1, []],
-    [2, ['Infantil']],
-    [12, ['Infantil']],
-    [13, ['Cadete']],
-    [17, ['Cadete']],
-    [18, ['Mayor']],
-    [64, ['Mayor']],
-    [65, ['Mayor', 'Vitalicia']],
-    [90, ['Mayor', 'Vitalicia']],
-  ])('allows for age %i: %j', (age, expected) => {
-    expect(allowedCategoriesForAge(age, retiredClubCategories)).toEqual(expected);
+    [1, undefined],
+    [2, 'Infantil'],
+    [12, 'Infantil'],
+    [13, 'Cadete'],
+    [17, 'Cadete'],
+    [18, 'Mayor'],
+  ])('gives age %i the category that covers it: %s', (age, expected) => {
+    expect(settle(age)).toBe(expected);
   });
 
-  it('allows what the federation sent, with no hardcoded name left', () => {
-    const federation = [
-      buildCategory({ id: 'u13', name: 'U13', minAge: 12, maxAge: 13 }),
-      buildCategory({ id: 'u15', name: 'U15', minAge: 14, maxAge: 15 }),
-    ];
-    expect(allowedCategoriesForAge(13, federation)).toEqual(['U13']);
-    expect(allowedCategoriesForAge(14, federation)).toEqual(['U15']);
+  it('gives none in an age the discipline leaves uncovered, while it has none loaded, or while the age is unknown', () => {
+    expect(settle(30, [buildCategory()])).toBeUndefined();
+    expect(settle(20, [])).toBeUndefined();
+    expect(settle(undefined)).toBeUndefined();
   });
 
-  it('allows none in an age the categories leave uncovered, instead of guessing one', () => {
-    expect(allowedCategoriesForAge(30, [buildCategory({ minAge: 12, maxAge: 13 })])).toEqual([]);
+  it('leaves out a retired category and the ones of no discipline or of another one, however well the age fits', () => {
+    expect(settle(13, [buildCategory({ status: 'inactive' })])).toBeUndefined();
+    expect(settle(13, [buildCategory({ disciplineId: undefined })])).toBeUndefined();
+    expect(settle(13, [buildCategory({ disciplineId: 'disc-2' })])).toBeUndefined();
   });
 
-  it('allows none while the club has no categories loaded', () => {
-    expect(allowedCategoriesForAge(20, [])).toEqual([]);
+  it('settles each discipline with its own categories', () => {
+    const categories = [buildCategory(), buildCategory({ id: 'v', disciplineId: 'disc-2', name: 'Sub 14', maxAge: 14 })];
+    expect(settleCategories(['disc-1', 'disc-2'], {}, { age: 13, categories, held: {} })).toEqual({ 'disc-1': 'U13', 'disc-2': 'Sub 14' });
+    expect(settleCategories(['disc-2'], { 'disc-1': 'U13' }, { age: 14, categories, held: {} })).toEqual({ 'disc-2': 'Sub 14' });
   });
 
-  it('leaves a retired category out, however well the age fits', () => {
-    expect(allowedCategoriesForAge(13, [buildCategory({ minAge: 12, maxAge: 13, status: 'inactive' })])).toEqual([]);
+  it('keeps what was chosen by hand until an age says otherwise', () => {
+    expect(settle(undefined, retiredClubCategories, { 'disc-1': 'Cadete' })).toBe('Cadete');
+    expect(settle(20, retiredClubCategories, { 'disc-1': 'Cadete' })).toBe('Mayor');
   });
 
-  it('keeps the order the server sent, so the form lists them as Configuración does', () => {
-    const categories = [
-      buildCategory({ id: 'b', name: 'Segunda', minAge: 0, maxAge: undefined, sortOrder: 0 }),
-      buildCategory({ id: 'a', name: 'Primera', minAge: 0, maxAge: undefined, sortOrder: 1 }),
-    ];
-    expect(allowedCategoriesForAge(20, categories)).toEqual(['Segunda', 'Primera']);
+  it('keeps the retired category a member holds while its range covers them, and one the discipline no longer has', () => {
+    const categories = [buildCategory({ status: 'inactive' }), buildCategory({ id: 'n', name: 'Sub 13' })];
+    const held = { 'disc-1': 'U13' };
+    expect(settle(13, categories, held, held)).toBe('U13');
+    expect(settle(13, categories, held)).toBe('Sub 13');
+    expect(settle(13, categories, { 'disc-1': 'Becados' }, { 'disc-1': 'Becados' })).toBe('Becados');
+  });
+
+  it('returns to the category held when the discipline is unticked and ticked again', () => {
+    expect(settle(13, [buildCategory({ status: 'inactive' }), buildCategory({ id: 'n', name: 'Sub 13' })], {}, { 'disc-1': 'U13' })).toBe('U13');
+  });
+});
+
+describe('localizeCategoryErrors', () => {
+  it('puts the category errors in Spanish and leaves the others alone', () => {
+    expect(localizeCategoryErrors({ dni: 'x', 'disciplineCategories.disc-1': 'Unknown category: U13' }))
+      .toEqual({ dni: 'x', 'disciplineCategories.disc-1': CATEGORY_CHANGED_MESSAGE });
   });
 });
 
@@ -67,7 +78,7 @@ describe('categoryOptionsFor', () => {
   const active = buildCategory({ id: 'cat-u13', name: 'U13' });
 
   it('offers the active categories', () => {
-    expect(categoryOptionsFor([active, retired], '').map(({ name }) => name)).toEqual(['U13']);
+    expect(categoryOptionsFor([active, retired], undefined).map(({ name }) => name)).toEqual(['U13']);
   });
 
   it('also offers the retired one the member already holds, so an edit never drops it', () => {

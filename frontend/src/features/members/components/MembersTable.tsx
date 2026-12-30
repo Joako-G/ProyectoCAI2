@@ -2,7 +2,7 @@ import type { Discipline } from '../../disciplines/types/discipline';
 import { disciplineNames } from '../../disciplines/utils/discipline-labels';
 import type { Member } from '../types/member';
 import type { StandingGroup } from '../types/member-summary';
-import { formatCategoryAndAge, formatIsoDate } from '../utils/member-format';
+import { formatCategoriesAndAge, formatIsoDate } from '../utils/member-format';
 import { STANDING_CHIP_LABEL } from '../utils/member-standing';
 
 interface MembersTableProps {
@@ -58,7 +58,7 @@ export function MembersTable({ members, today, disciplines = [], standingById, o
                   </span>
                 )}
                 <span className="members-table__meta">
-                  {formatCategoryAndAge(member.category, member.birthDate, today)}
+                  {formatCategoriesAndAge(member, today)}
                 </span>
                 {member.consent ? null : <span className="consent-chip">Sin consentimiento</span>}
               </div>

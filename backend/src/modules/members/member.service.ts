@@ -11,13 +11,13 @@ import { ageOn } from './member.age-category.js';
 import type { MemberLifecycle } from './member-lifecycle.js';
 import type { MemberRepository } from './member.repository.js';
 import { buildConsent, validateConsentInput } from './member.consent.js';
-import type { Deactivation, Member, MemberCreateInput, MemberInput, MemberListQuery } from './member.types.js';
-import { assertCategoryAssignable, assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
+import type { Deactivation, Member, MemberCreateInput, MemberInput, MemberListQuery, MemberUpdateInput } from './member.types.js';
+import { assertCategoriesAssignable, assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
 
 export interface MemberServiceDeps {
   repository: MemberRepository;
   disciplineLookup: DisciplineLookup;
-  // The categories the secretaries manage (migration 209). Required, not optional: a missing lookup would silently
+  // The categories of each discipline (migrations 209 and 217). Required, not optional: a missing lookup would silently
   // accept any category name, which is the one mistake this table exists to prevent.
   categoryLookup: CategoryLookup;
   // Optional: when absent, discipline changes are simply not recorded anywhere else.
@@ -224,7 +224,7 @@ export function createMemberService({
       return recorded;
     },
 
-    async update(id: string, raw: MemberInput, actorId: string): Promise<Member> {
+    async update(id: string, raw: MemberUpdateInput, actorId: string): Promise<Member> {
       const input = validateMemberInput(raw, today());
       const found = await disciplineLookup.findByIds(input.disciplineIds);
       const categories = await categoryLookup.list();
@@ -233,8 +233,8 @@ export function createMemberService({
         const index = findIndex(members, id);
         before = members[index]!;
         assertDisciplinesAssignable(input.disciplineIds, found, members[index]!.disciplineIds);
-        // The member's own category stays assignable even once retired, so an edit never forces a recategorisation.
-        assertCategoryAssignable(input.category, categories, ageOf(input), members[index]!.category);
+        // The member's own categories stay assignable even once retired, so an edit never forces a recategorisation.
+        assertCategoriesAssignable(input.disciplineCategories, categories, ageOf(input), members[index]!.disciplineCategories);
         assertDniAvailable(members, input.dni, id);
         const { email: _email, guardian: _guardian, ...current } = members[index]!;
         const member: Member = {

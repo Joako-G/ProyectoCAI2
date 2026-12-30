@@ -116,10 +116,10 @@ const input: MemberCreateInput = {
   lastName: 'Ríos',
   dni: '30123456',
   birthDate: '1990-03-15',
-  category: 'Mayor',
   memberSince: '2015-02-01',
   whatsapp: '1155551234',
   disciplineIds: ['disc-1', 'disc-2'],
+  disciplineCategories: { 'disc-1': 'Mayor' },
 };
 
 function lastRequest() {

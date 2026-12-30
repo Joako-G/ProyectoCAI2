@@ -27,9 +27,9 @@ export function categoryCoversAge(category: Pick<CategoryRef, 'minAge' | 'maxAge
 }
 
 /**
- * The names a member of this age may have, in the order the categories were given (the secretary's own order).
- * Under the club's minimum age none, whatever the table says. Ranges may overlap, so more than one is normal:
- * the retired rule had a 65-year-old choose between `Mayor` and `Vitalicia`, and this reproduces that from rows.
+ * The names a member of this age may have among one discipline's categories, in the order they were given. Under the
+ * club's minimum age none, whatever the table says. The service keeps the active ranges of a discipline apart, so
+ * there is one at most.
  */
 export function allowedCategoriesForAge(age: number, categories: readonly CategoryRef[]): string[] {
   if (isBelowMinimumAge(age)) return [];

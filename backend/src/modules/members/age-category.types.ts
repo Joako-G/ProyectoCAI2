@@ -1,10 +1,12 @@
 export type AgeCategoryStatus = 'active' | 'inactive';
 
 /**
- * A member category as the secretary defines it: a name and the age range it covers. The basketball federation hands
- * these down and changes them on its own schedule (`odd/tasks/configuracion-categorias.md`), so they are rows, not code.
+ * A category as the secretary defines it: the discipline it belongs to, a name and the age range it covers. The
+ * federations change them on their own schedule, so they are rows, not code. Each discipline manages its own
+ * (`odd/tasks/discipline-categories.md`).
  */
 export interface AgeCategoryInput {
+  disciplineId: string;
   name: string;
   minAge: number;
   /** Absent means no upper bound, the shape the retired `Mayor 18+` had. */
@@ -13,8 +15,10 @@ export interface AgeCategoryInput {
   sortOrder: number;
 }
 
-export interface AgeCategory extends AgeCategoryInput {
+export interface AgeCategory extends Omit<AgeCategoryInput, 'disciplineId'> {
   id: string;
+  /** Absent only on a category loaded before categories had a discipline (migration 217); it is never offered. */
+  disciplineId?: string;
   status: AgeCategoryStatus;
   /** ISO instant. */
   createdAt?: string;
@@ -27,6 +31,11 @@ export interface AgeCategoryListQuery {
 }
 
 /** Whether a member of this age may hold this category. An absent `maxAge` has no upper bound. */
-export function coversAge(category: AgeCategoryInput, age: number): boolean {
+export function coversAge(category: Pick<AgeCategoryInput, 'minAge' | 'maxAge'>, age: number): boolean {
   return age >= category.minAge && (category.maxAge === undefined || age <= category.maxAge);
+}
+
+/** Whether some age falls in both ranges. Both ends are included, so "4 to 6" and "6 to 9" share the age of 6. */
+export function rangesOverlap(a: Pick<AgeCategoryInput, 'minAge' | 'maxAge'>, b: Pick<AgeCategoryInput, 'minAge' | 'maxAge'>): boolean {
+  return coversAge(a, Math.max(a.minAge, b.minAge)) && coversAge(b, Math.max(a.minAge, b.minAge));
 }

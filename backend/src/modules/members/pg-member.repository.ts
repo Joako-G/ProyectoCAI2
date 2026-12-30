@@ -12,10 +12,10 @@ interface MemberRow {
   dni: string;
   // NULL when the member was loaded without it (migration 207).
   birthDate: string | null;
-  category: Member['category'];
   memberSince: string;
   whatsapp: string;
   disciplineIds: string[];
+  disciplineCategories: Member['disciplineCategories'];
   email: string | null;
   guardian: Member['guardian'] | null;
   status: Member['status'];
@@ -32,15 +32,21 @@ interface MemberRow {
 
 // Dates leave the database as text so a club date never passes through a JavaScript Date and its time zone.
 const COLUMNS = `id, member_number AS "memberNumber", first_name AS "firstName", last_name AS "lastName", dni,
-  birth_date::text AS "birthDate", category, member_since::text AS "memberSince", whatsapp, discipline_ids AS "disciplineIds",
+  birth_date::text AS "birthDate", member_since::text AS "memberSince", whatsapp, discipline_ids AS "disciplineIds",
+  discipline_categories AS "disciplineCategories",
   email, guardian, status, deactivation, disciplines_changed_on::text AS "disciplinesChangedOn",
   consent_form AS "consentForm", consent_text_version AS "consentTextVersion", consent_given_on::text AS "consentGivenOn",
   consent_recorded_by AS "consentRecordedBy", consent_recorded_at AS "consentRecordedAt", created_at AS "createdAt", updated_at AS "updatedAt"`;
 
+// `jsonb` returns the keys in an order of its own; the member's disciplines give the one every other reader has.
+function inDisciplineOrder(categories: Member['disciplineCategories'], disciplineIds: readonly string[]): Member['disciplineCategories'] {
+  return Object.fromEntries(disciplineIds.filter((id) => Object.hasOwn(categories, id)).map((id) => [id, categories[id]!]));
+}
+
 // Optional fields that are absent are not part of the member, as they were not part of the JSON record.
 function toMember(row: MemberRow): Member {
   const {
-    birthDate, email, guardian, deactivation, disciplinesChangedOn, consentForm, consentTextVersion, consentGivenOn, consentRecordedBy,
+    birthDate, disciplineCategories, email, guardian, deactivation, disciplinesChangedOn, consentForm, consentTextVersion, consentGivenOn, consentRecordedBy,
     consentRecordedAt, createdAt, updatedAt, ...required
   } = row;
   // The columns are all set or all empty (a CHECK of the table), so the form says whether there is a consent.
@@ -56,6 +62,7 @@ function toMember(row: MemberRow): Member {
         };
   return {
     ...required,
+    disciplineCategories: inDisciplineOrder(disciplineCategories, required.disciplineIds),
     ...(birthDate !== null && { birthDate }),
     ...(email !== null && { email }),
     ...(guardian !== null && { guardian }),
@@ -79,13 +86,13 @@ async function readAll(client: Queryable): Promise<Member[]> {
 
 async function upsert(client: Queryable, member: Member): Promise<void> {
   await client.query(
-    `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, category, member_since, whatsapp, discipline_ids,
+    `INSERT INTO members (id, member_number, first_name, last_name, dni, birth_date, discipline_categories, member_since, whatsapp, discipline_ids,
                           email, guardian, status, deactivation, disciplines_changed_on, created_at, updated_at,
                           consent_form, consent_text_version, consent_given_on, consent_recorded_by, consent_recorded_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12::jsonb, $13, $14::jsonb, $15, $16, $17, $18, $19, $20, $21, $22)
      ON CONFLICT (id) DO UPDATE SET
        member_number = EXCLUDED.member_number, first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, dni = EXCLUDED.dni,
-       birth_date = EXCLUDED.birth_date, category = EXCLUDED.category, member_since = EXCLUDED.member_since,
+       birth_date = EXCLUDED.birth_date, discipline_categories = EXCLUDED.discipline_categories, member_since = EXCLUDED.member_since,
        whatsapp = EXCLUDED.whatsapp, discipline_ids = EXCLUDED.discipline_ids, email = EXCLUDED.email, guardian = EXCLUDED.guardian,
        status = EXCLUDED.status, deactivation = EXCLUDED.deactivation, disciplines_changed_on = EXCLUDED.disciplines_changed_on,
        created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at,
@@ -93,7 +100,7 @@ async function upsert(client: Queryable, member: Member): Promise<void> {
        consent_given_on = EXCLUDED.consent_given_on, consent_recorded_by = EXCLUDED.consent_recorded_by,
        consent_recorded_at = EXCLUDED.consent_recorded_at`,
     [
-      member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, member.category, member.memberSince,
+      member.id, member.memberNumber, member.firstName, member.lastName, member.dni, member.birthDate ?? null, JSON.stringify(member.disciplineCategories), member.memberSince,
       member.whatsapp, member.disciplineIds, member.email ?? null, member.guardian ? JSON.stringify(member.guardian) : null, member.status,
       member.deactivation ? JSON.stringify(member.deactivation) : null, member.disciplinesChangedOn ?? null, member.createdAt, member.updatedAt,
       ...consentColumns(member.consent),

@@ -2,12 +2,20 @@ import { useId, useState, type FormEvent } from 'react';
 import { digitsOnly } from '../../../utils/input-limits';
 import { ModalDialog } from '../../members/components/ModalDialog';
 import type { FieldErrors } from '../../members/utils/member-validation';
-import type { CategoryInput } from '../types/category';
+import type { Discipline } from '../../disciplines/types/discipline';
+import { disciplineOptionLabel } from '../../disciplines/utils/discipline-labels';
+import type { Category, CategoryInput } from '../types/category';
 import { MAX_NAME_LENGTH, validateCategoryForm, type CategoryFormValues } from '../utils/category-validation';
 
 interface CategoryFormProps {
   mode: 'create' | 'edit';
   initialValues: CategoryFormValues;
+  /** The disciplines it may belong to: the active ones, plus the one it already has. */
+  disciplines: readonly Discipline[];
+  /** The other categories, to refuse a repeated name or age within a discipline before sending it. */
+  others: readonly Category[];
+  /** The status of the category being edited; a new one is active. */
+  status?: Category['status'];
   saving: boolean;
   /** Errors reported by the backend, keyed like the form fields. */
   fieldErrors?: FieldErrors;
@@ -62,18 +70,19 @@ const COPY = {
 } as const;
 
 /**
- * Name and age range of one category, as the federation sends them. Validation runs here for early feedback
+ * Discipline, name and age range of one category, as the federation sends them. Validation runs here for early feedback
  * only; the backend decides, and its field errors come back in `fieldErrors`.
  */
-export function CategoryForm({ mode, initialValues, saving, fieldErrors, submitError, onSubmit, onCancel }: CategoryFormProps) {
+export function CategoryForm({ mode, initialValues, disciplines, others, status, saving, fieldErrors, submitError, onSubmit, onCancel }: CategoryFormProps) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
   const shown = { ...errors, ...fieldErrors };
+  const disciplineErrorId = `${useId()}-discipline-error`;
   const set = (field: keyof CategoryFormValues) => (value: string) => setValues((current) => ({ ...current, [field]: value }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const { errors: found, input } = validateCategoryForm(values);
+    const { errors: found, input } = validateCategoryForm(values, others, status);
     setErrors(found);
     if (input) onSubmit(input);
   };
@@ -81,12 +90,36 @@ export function CategoryForm({ mode, initialValues, saving, fieldErrors, submitE
   return (
     <ModalDialog
       title={COPY[mode].title}
-      description="El nombre y el rango de edades, tal como los manda la federación. Por ejemplo: U13, de 12 a 13 años."
+      description="La disciplina, el nombre y el rango de edades, tal como los manda la federación. Por ejemplo: U13, de 12 a 13 años."
       busy={saving}
       onClose={onCancel}
     >
       <form className="form" noValidate onSubmit={submit}>
         {submitError ? <p className="form-alert" role="alert">{submitError}</p> : null}
+        <fieldset className="member-form__section category-form__discipline" aria-describedby={shown.disciplineId ? disciplineErrorId : undefined}>
+          <legend className="member-form__legend">Disciplina</legend>
+          {disciplines.length === 0 ? (
+            <p className="member-form__hint">No hay disciplinas activas. Creá una desde la sección Disciplinas.</p>
+          ) : (
+            <div className="check-group">
+              {disciplines.map((discipline) => (
+                <label key={discipline.id} className="check-group__option">
+                  <input
+                    type="radio"
+                    name="disciplineId"
+                    value={discipline.id}
+                    checked={values.disciplineId === discipline.id}
+                    aria-invalid={shown.disciplineId ? true : undefined}
+                    aria-describedby={shown.disciplineId ? disciplineErrorId : undefined}
+                    onChange={() => set('disciplineId')(discipline.id)}
+                  />
+                  <span>{disciplineOptionLabel(discipline)}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {shown.disciplineId ? <p id={disciplineErrorId} className="form-field__error">{shown.disciplineId}</p> : null}
+        </fieldset>
         <Field
           name="name"
           label="Nombre"

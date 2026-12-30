@@ -27,7 +27,7 @@ const day: EntriesDay = {
 };
 
 const identified = { id: 'member-1', memberNumber: '1042', fullName: 'Valentina Ríos', firstName: 'Valentina', disciplines: ['Natación', 'Gimnasia artística'] };
-const stored = buildMember({ id: 'member-1', memberNumber: '1042', dni: '57201998', birthDate: '2012-05-01', category: 'Cadete', memberSince: '2021-03-15' });
+const stored = buildMember({ id: 'member-1', memberNumber: '1042', dni: '57201998', birthDate: '2012-05-01', disciplineCategories: { 'disc-1': 'Cadete' }, memberSince: '2021-03-15' });
 const payments = [
   buildPayment({ id: 'p3', paymentDate: '2026-11-07', annulment: { reason: 'x', annulledBy: 'u', annulledAt: '2026-11-07T20:00:00.000Z' } }),
   buildPayment({ id: 'p2', paymentDate: '2026-11-04' }),

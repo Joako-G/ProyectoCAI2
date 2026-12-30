@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMemberService } from '../../src/modules/members/member.service.js';
 import type { Member } from '../../src/modules/members/member.types.js';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/shared/errors.js';
-import { fakeCategoryLookup, adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts, withoutConsent } from './helpers.js';
+import { BASKET, fakeCategoryLookup, adultInput, createMemberRepository, fakeDisciplineLookup, minorInput, storeMembers, TODAY, trackContexts, VOLLEY, withoutConsent } from './helpers.js';
 import { noAudit } from '../audit/helpers.js';
 
 const contexts = trackContexts();
@@ -71,7 +71,6 @@ describe('create', () => {
         lastName: '',
         dni: '12',
         birthDate: '2020-02-30',
-        category: 'Junior' as never,
         memberSince: 'yesterday',
         whatsapp: 'abc',
         disciplineIds: [],
@@ -81,7 +80,6 @@ describe('create', () => {
 
     expect(Object.keys(errors).sort()).toEqual([
       'birthDate',
-      'category',
       'consent',
       'disciplineIds',
       'dni',
@@ -91,6 +89,30 @@ describe('create', () => {
       'memberSince',
       'whatsapp',
     ]);
+  });
+
+  it('reports a bad category together with the bad fields', async () => {
+    const errors = await fieldErrors(
+      ctx.service.create({ ...adultInput, dni: '12', disciplineIds: [BASKET, VOLLEY], disciplineCategories: { [BASKET]: 'Junior', [VOLLEY]: 7 as never } }, 'user-test'),
+    );
+
+    expect(Object.keys(errors).sort()).toEqual([`disciplineCategories.${BASKET}`, `disciplineCategories.${VOLLEY}`, 'dni']);
+  });
+
+  it('keeps one category per discipline, and none where the body has none', async () => {
+    const disciplineIds = [VOLLEY, BASKET];
+    const both = await ctx.service.create({ ...adultInput, disciplineIds, disciplineCategories: { [BASKET]: 'Mayor', [VOLLEY]: 'Vitalicia' }, birthDate: '1950-01-01' }, 'user-test');
+    expect(both.disciplineCategories).toEqual({ [BASKET]: 'Mayor', [VOLLEY]: 'Vitalicia' });
+
+    const { disciplineCategories: _none, ...without } = withoutConsent(adultInput);
+    const cleared = await ctx.service.update(both.id, { ...without, disciplineIds }, 'user-test');
+    expect(cleared.disciplineCategories).toEqual({});
+  });
+
+  it('drops the category of a discipline the member does not do', async () => {
+    const created = await ctx.service.create({ ...adultInput, disciplineCategories: { [BASKET]: 'Mayor', [VOLLEY]: 'Mayor' } }, 'user-test');
+
+    expect(created.disciplineCategories).toEqual({ [BASKET]: 'Mayor' });
   });
 
   it('rejects non-object input and non-string fields', async () => {
@@ -120,19 +142,19 @@ describe('create', () => {
 
     it('keeps the chosen category and asks for no guardian, because the age is unknown', async () => {
       // 'Infantil' with no guardian is exactly what a known child's date would reject.
-      const member = await ctx.service.create({ ...undated(adultInput), category: 'Infantil' } as never, 'user-test');
+      const member = await ctx.service.create({ ...undated(adultInput), disciplineCategories: { [BASKET]: 'Infantil' } } as never, 'user-test');
 
-      expect(member.category).toBe('Infantil');
+      expect(member.disciplineCategories).toEqual({ [BASKET]: 'Infantil' });
       expect(member.guardian).toBeUndefined();
     });
 
     it('checks the category against the age again once the birth date is recorded', async () => {
-      const member = await ctx.service.create({ ...undated(adultInput), category: 'Infantil' } as never, 'user-test');
-      const input = { ...withoutConsent(undated(adultInput)), category: 'Infantil' as const, birthDate: '1990-03-15' };
+      const member = await ctx.service.create({ ...undated(adultInput), disciplineCategories: { [BASKET]: 'Infantil' } } as never, 'user-test');
+      const input = { ...withoutConsent(undated(adultInput)), disciplineCategories: { [BASKET]: 'Infantil' }, birthDate: '1990-03-15' };
 
       const errors = await fieldErrors(ctx.service.update(member.id, input as never, 'user-test'));
 
-      expect(errors).toHaveProperty('category');
+      expect(Object.keys(errors)).toEqual([`disciplineCategories.${BASKET}`]);
     });
 
     it('records the birth date when it is filled in with a category that fits', async () => {
@@ -294,7 +316,7 @@ describe('create', () => {
       const dayBefore = await contexts.create(() => new Date('2026-10-04T15:00:00Z'));
       const { guardian: _guardian, ...input } = minorInput;
 
-      const errors = await fieldErrors(dayBefore.service.create({ ...input, category: 'Cadete', birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test'));
+      const errors = await fieldErrors(dayBefore.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Cadete' }, birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test'));
 
       expect(errors).toHaveProperty('guardian.name');
     });
@@ -302,7 +324,7 @@ describe('create', () => {
     it('is an adult on the 18th birthday', async () => {
       const { guardian: _guardian, ...input } = minorInput;
 
-      const member = await ctx.service.create({ ...input, category: 'Mayor', birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test');
+      const member = await ctx.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Mayor' }, birthDate: '2008-10-05', memberSince: '2020-01-01' }, 'user-test');
 
       expect(member).not.toHaveProperty('guardian');
     });
@@ -310,7 +332,7 @@ describe('create', () => {
     it('is a minor one day before the 18th birthday on the current date', async () => {
       const { guardian: _guardian, ...input } = minorInput;
 
-      const errors = await fieldErrors(ctx.service.create({ ...input, category: 'Cadete', birthDate: '2008-10-06', memberSince: '2020-01-01' }, 'user-test'));
+      const errors = await fieldErrors(ctx.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Cadete' }, birthDate: '2008-10-06', memberSince: '2020-01-01' }, 'user-test'));
 
       expect(errors).toHaveProperty('guardian.name');
     });
@@ -320,7 +342,7 @@ describe('create', () => {
 describe('age and category', () => {
   // The club date is 2026-10-05: the member turns the age on the birth date below.
   const member = (birthDate: string, category: string) =>
-    ({ ...minorInput, birthDate, category, memberSince: '2026-01-01' }) as never;
+    ({ ...minorInput, birthDate, disciplineCategories: { [VOLLEY]: category }, memberSince: '2026-01-01' }) as never;
 
   it.each([
     ['2024-10-05', 'Infantil'],
@@ -334,7 +356,7 @@ describe('age and category', () => {
   ])('accepts a birth date of %s as %s', async (birthDate, category) => {
     const created = await ctx.service.create(member(birthDate, category), 'user-test');
 
-    expect(created.category).toBe(category);
+    expect(created.disciplineCategories).toEqual({ [VOLLEY]: category });
   });
 
   it('rejects a birth date under the minimum age, but accepts the second birthday', async () => {
@@ -354,18 +376,18 @@ describe('age and category', () => {
   ])('rejects a birth date of %s with category %s', async (birthDate, category) => {
     const errors = await fieldErrors(ctx.service.create(member(birthDate, category), 'user-test'));
 
-    expect(Object.keys(errors)).toEqual(['category']);
+    expect(Object.keys(errors)).toEqual([`disciplineCategories.${VOLLEY}`]);
   });
 
   it('checks the age and category on update too', async () => {
     const created = await ctx.service.create(adultInput, 'user-test');
 
     const tooYoung = await fieldErrors(ctx.service.update(created.id, member('2024-10-06', 'Infantil'), 'user-test'));
-    const mismatch = await fieldErrors(ctx.service.update(created.id, { ...adultInput, category: 'Infantil' }, 'user-test'));
+    const mismatch = await fieldErrors(ctx.service.update(created.id, { ...adultInput, disciplineCategories: { [BASKET]: 'Infantil' } }, 'user-test'));
 
     expect(tooYoung).toHaveProperty('birthDate');
-    expect(mismatch).toHaveProperty('category');
-    expect((await ctx.service.getById(created.id)).category).toBe('Mayor');
+    expect(Object.keys(mismatch)).toEqual([`disciplineCategories.${BASKET}`]);
+    expect((await ctx.service.getById(created.id)).disciplineCategories).toEqual({ [BASKET]: 'Mayor' });
   });
 });
 
@@ -393,8 +415,8 @@ describe('club calendar date', () => {
     const before = await at('2026-10-05T02:00:00Z');
     const after = await at('2026-10-05T03:30:00Z');
 
-    const errors = await fieldErrors(before.service.create({ ...input, category: 'Cadete' }, 'user-test'));
-    const adult = await after.service.create({ ...input, category: 'Mayor' }, 'user-test');
+    const errors = await fieldErrors(before.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Cadete' } }, 'user-test'));
+    const adult = await after.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Mayor' } }, 'user-test');
 
     expect(errors).toHaveProperty('guardian.name');
     expect(adult).not.toHaveProperty('guardian');
@@ -413,8 +435,8 @@ describe('club calendar date', () => {
     const eve = await at('2026-02-28T15:00:00Z');
     const day = await at('2026-03-01T15:00:00Z');
 
-    const errors = await fieldErrors(eve.service.create({ ...input, category: 'Cadete' }, 'user-test'));
-    const adult = await day.service.create({ ...input, category: 'Mayor' }, 'user-test');
+    const errors = await fieldErrors(eve.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Cadete' } }, 'user-test'));
+    const adult = await day.service.create({ ...input, disciplineCategories: { [VOLLEY]: 'Mayor' } }, 'user-test');
 
     expect(errors).toHaveProperty('guardian.name');
     expect(adult).not.toHaveProperty('guardian');

@@ -1,15 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { toIsoDate } from '../../shared/date.js';
-import { ConflictError, NotFoundError } from '../../shared/errors.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../shared/errors.js';
 import { foldText as fold } from '../../shared/text.js';
 import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
 import type { AgeCategoryRepository } from './age-category.repository.js';
-import type { AgeCategory, AgeCategoryInput, AgeCategoryListQuery } from './age-category.types.js';
+import { rangesOverlap, type AgeCategory, type AgeCategoryInput, type AgeCategoryListQuery } from './age-category.types.js';
 import { validateAgeCategoryInput } from './age-category.validation.js';
+import type { DisciplineLookup, DisciplineRef } from './discipline-lookup.js';
 
 export interface AgeCategoryServiceDeps {
   repository: AgeCategoryRepository;
+  disciplineLookup: DisciplineLookup;
   audit: AuditRecorder;
   now?: () => Date;
 }
@@ -21,13 +23,38 @@ function findIndex(categories: AgeCategory[], id: string): number {
 }
 
 /**
- * Names are unique ignoring case and accents, inactive categories included. A retired name stays taken on purpose:
+ * Names are unique within a discipline, ignoring case and accents, inactive categories included. A retired name stays taken on purpose:
  * members keep holding it, so letting a different range claim it would silently change what those members mean.
  */
-function assertNameAvailable(categories: AgeCategory[], name: string, ownId?: string): void {
+function assertNameAvailable(categories: AgeCategory[], { disciplineId, name }: AgeCategoryInput, ownId?: string): void {
   const wanted = fold(name);
-  if (categories.some((category) => fold(category.name) === wanted && category.id !== ownId)) {
-    throw new ConflictError('A category with this name already exists');
+  if (categories.some((category) => category.disciplineId === disciplineId && fold(category.name) === wanted && category.id !== ownId)) {
+    throw new ConflictError('A category with this name already exists in the discipline');
+  }
+}
+
+/** The active category of the same discipline that already covers one of these ages, if there is one. */
+function findOverlap(categories: AgeCategory[], range: Pick<AgeCategory, 'disciplineId' | 'minAge' | 'maxAge'>, ownId?: string): AgeCategory | undefined {
+  return categories.find((category) =>
+    category.id !== ownId && category.status === 'active' && category.disciplineId === range.disciplineId && rangesOverlap(category, range));
+}
+
+/**
+ * The owner's rule: an age belongs to one category of a discipline at most, which is what lets the registration show
+ * the member's category on its own. A retired category does not count: the federation replaces a name with another one
+ * that covers the same ages.
+ */
+function assertAgesFree(categories: AgeCategory[], input: AgeCategoryInput, ownId?: string): void {
+  const taken = findOverlap(categories, input, ownId);
+  if (taken) throw new ValidationError({ minAge: `These ages are already covered by the category ${taken.name}` });
+}
+
+/** The discipline must exist, and be active unless the category already belonged to it. */
+function assertDisciplineAssignable(disciplineId: string, found: readonly DisciplineRef[], current?: string): void {
+  const discipline = found.find(({ id }) => id === disciplineId);
+  if (!discipline) throw new ValidationError({ disciplineId: `Unknown discipline: ${disciplineId}` });
+  if (discipline.status !== 'active' && disciplineId !== current) {
+    throw new ValidationError({ disciplineId: 'An inactive discipline cannot be given a category' });
   }
 }
 
@@ -36,16 +63,18 @@ function replaceAt(categories: AgeCategory[], index: number, category: AgeCatego
 }
 
 /**
- * The member categories the secretaries manage (`odd/tasks/configuracion-categorias.md`). Nothing here checks that the
- * ranges tile the ages: they may overlap, as the retired `Mayor 18+` and `Vitalicia 65+` did, and they may leave gaps
- * while the secretary is still loading what the federation sent.
+ * The categories of each discipline, managed by the secretaries (`odd/tasks/discipline-categories.md`). The ranges of
+ * one discipline may leave gaps, while the secretary is still loading what the federation sent, but never overlap.
+ * Two disciplines are independent of each other in names and in ages.
  */
-export function createAgeCategoryService({ repository, audit, now = () => new Date() }: AgeCategoryServiceDeps) {
+export function createAgeCategoryService({ repository, disciplineLookup, audit, now = () => new Date() }: AgeCategoryServiceDeps) {
   return {
     async create(raw: AgeCategoryInput, actorId: string): Promise<AgeCategory> {
       const input = validateAgeCategoryInput(raw);
+      assertDisciplineAssignable(input.disciplineId, await disciplineLookup.findByIds([input.disciplineId]));
       const created = await repository.mutate((categories) => {
-        assertNameAvailable(categories, input.name);
+        assertNameAvailable(categories, input);
+        assertAgesFree(categories, input);
         const category: AgeCategory = { ...input, id: randomUUID(), status: 'active', createdAt: now().toISOString() };
         return { categories: [...categories, category], result: category };
       });
@@ -55,11 +84,15 @@ export function createAgeCategoryService({ repository, audit, now = () => new Da
 
     async update(id: string, raw: AgeCategoryInput, actorId: string): Promise<AgeCategory> {
       const input = validateAgeCategoryInput(raw);
+      const found = await disciplineLookup.findByIds([input.disciplineId]);
       let before!: AgeCategory;
       const updated = await repository.mutate((categories) => {
         const index = findIndex(categories, id);
         before = categories[index]!;
-        assertNameAvailable(categories, input.name, id);
+        assertDisciplineAssignable(input.disciplineId, found, before.disciplineId);
+        assertNameAvailable(categories, input, id);
+        // A retired category covers nobody new, so its range is only checked when it is brought back.
+        if (before.status === 'active') assertAgesFree(categories, input, id);
         // The upper bound is optional: an update without it clears it instead of keeping the old one.
         const { maxAge: _maxAge, ...current } = categories[index]!;
         const category: AgeCategory = { ...current, ...input };
@@ -93,6 +126,8 @@ export function createAgeCategoryService({ repository, audit, now = () => new Da
         const index = findIndex(categories, id);
         const { deactivatedAt: _deactivatedAt, ...current } = categories[index]!;
         if (current.status === 'active') throw new ConflictError('Category is already active');
+        const taken = current.disciplineId === undefined ? undefined : findOverlap(categories, current, id);
+        if (taken) throw new ConflictError(`Its ages are already covered by the category ${taken.name}`);
         const category: AgeCategory = { ...current, status: 'active' };
         return { categories: replaceAt(categories, index, category), result: category };
       });
