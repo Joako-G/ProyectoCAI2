@@ -23,6 +23,9 @@ export interface ChargeLine {
   disciplineId?: string;
   /** Whole pesos. */
   amount: number;
+  /** Set when a scholarship reduced the line: the part it covered, and its name that day. */
+  covered?: number;
+  scholarship?: string;
   prorated?: boolean;
   /** How many classes a `classPass` line pays for. */
   quantity?: number;
@@ -88,6 +91,8 @@ export interface MemberAccount {
   reregistration?: OwedPeriod;
   /** The next month's fees, present only when an up-to-date member may pay it in advance. */
   advance?: OwedPeriod;
+  /** The scholarship in force this month and its last month (null: no expiry). */
+  scholarship?: { name: string; through: Period | null };
   /** The current month's marks of months without activity: those disciplines owe no activity fee this month. */
   activityPauses: ActivityPauseMark[];
 }

@@ -138,7 +138,7 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
     setStep('disciplines');
   }
 
-  async function confirm(method: PaymentMethod, charge: Charge) {
+  async function confirm(method: PaymentMethod, charge: Charge, scholarshipTypeId?: string) {
     // Loaded by the time this runs: the gate below keeps the steps off screen until the categories are in.
     const input = validateMemberForm(draft, today, catalogCategories(categoryCatalog)).input;
     const consentInput = validateConsentDraft(consent, today).input;
@@ -150,7 +150,7 @@ export function EnrollmentScreen({ today, catalog, categoryCatalog, onSaved, onC
     setPaymentError(undefined);
     try {
       // One request: the server stores the member and the collection together, and keeps neither when either fails.
-      setDone(await registerEnrollment({ ...input, consent: consentInput }, { concepts: conceptsFrom(charge), method, requestId: requestId.current }));
+      setDone(await registerEnrollment({ ...input, consent: consentInput }, { concepts: conceptsFrom(charge), method, requestId: requestId.current }, scholarshipTypeId));
     } catch (error) {
       setSaving(false);
       // The server marks the step that failed, because a refused charge and a duplicate DNI are both 409 and the

@@ -16,6 +16,7 @@ function stubApi(member: Member, trialClasses: () => Response | Promise<Response
     if (url === TRIAL_URL) return trialClasses();
     if (url === '/api/payments/members/member-1') return jsonResponse([]);
     if (url === '/api/payments/members/member-1/account') return jsonResponse(buildAccount());
+    if (url.startsWith('/api/scholarships')) return jsonResponse([]);
     return jsonResponse(member);
   });
   vi.stubGlobal('fetch', fetchMock);

@@ -8,6 +8,7 @@ import { buildDiscipline } from '../../disciplines/test/fixtures';
 import { buildMember, jsonResponse } from '../../members/test/fixtures';
 import { buildPayment } from '../../payments/test/fixtures';
 import type { Charge } from '../../payments/types/payment';
+import { buildScholarshipType } from '../../scholarships/test/fixtures';
 import { EnrollmentScreen } from './EnrollmentScreen';
 
 afterEach(() => {
@@ -37,6 +38,7 @@ type Handler = (init?: RequestInit) => Response | Promise<Response>;
 function stubApi(overrides: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     'GET /api/members?search=30123456': () => jsonResponse([]),
+    'GET /api/scholarships/types?status=active': () => jsonResponse([]),
     'POST /api/payments/enrollment-preview': () => jsonResponse(CHARGE),
     'POST /api/enrollment': () =>
       jsonResponse({ member: buildMember({ id: 'member-9', memberNumber: '0009' }), payment: buildPayment({ id: 'pay-9' }) }, 201),
@@ -309,6 +311,39 @@ describe('EnrollmentScreen: collecting and creating', () => {
     expect(JSON.parse(String(callsTo(fetchMock, 'POST /api/payments/enrollment-preview')[0]![1]!.body))).toEqual({ disciplineIds: ['disc-1'] });
     expect(keysOf(fetchMock)).not.toContain('POST /api/enrollment');
     expect(screen.getByRole('button', { name: 'Crear socio' })).toBeDisabled();
+  });
+
+  it('takes on a scholar with nothing to collect: no method is asked and the scholarship travels with the member', async () => {
+    const free: Charge = { lines: CHARGE.lines.map((line) => ({ ...line, amount: 0, covered: line.amount, scholarship: 'Beca total' })), total: 0 };
+    let priced = 0;
+    const fetchMock = stubApi({
+      'GET /api/scholarships/types?status=active': () => jsonResponse([buildScholarshipType()]),
+      'POST /api/payments/enrollment-preview': () => jsonResponse(priced++ === 0 ? { ...CHARGE, classPrice: 5000 } : free),
+    });
+    const { user } = setup();
+    await reachPayment(user);
+    await user.selectOptions(await screen.findByLabelText('Beca'), 'Beca total');
+
+    expect(await screen.findByText(/no hay nada para cobrar/)).toBeInTheDocument();
+    expect(screen.getByText('Cuota social 10/2026 (Beca total)')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Medio de pago' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/por clase/i)).not.toBeInTheDocument();
+    expect(JSON.parse(String(callsTo(fetchMock, 'POST /api/payments/enrollment-preview')[1]![1]!.body))).toEqual({ disciplineIds: ['disc-1'], scholarshipTypeId: 'total' });
+
+    await user.click(screen.getByRole('button', { name: 'Crear socio' }));
+    await screen.findByRole('heading', { name: 'Socio dado de alta' });
+    const { payment, scholarship } = JSON.parse(String(callsTo(fetchMock, 'POST /api/enrollment')[0]![1]!.body));
+    expect(scholarship).toEqual({ typeId: 'total' });
+    expect(payment).toMatchObject({ method: 'cash', concepts: [{ kind: 'enrollment' }, { kind: 'socialFee' }, { kind: 'activityFee' }] });
+  });
+
+  it('still enrolls when the scholarships cannot be read, and says so', async () => {
+    stubApi({ 'GET /api/scholarships/types?status=active': () => jsonResponse({ error: 'internal' }, 500) });
+    const { user } = setup();
+    await reachPayment(user);
+    expect(await screen.findByText(/No se pudieron cargar las becas/)).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }));
+    expect(screen.getByRole('button', { name: 'Crear socio' })).toBeEnabled();
   });
 
   it('registers the member and collects in one request, with the concepts the server priced', async () => {

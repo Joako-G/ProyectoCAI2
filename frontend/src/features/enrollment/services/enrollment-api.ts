@@ -19,10 +19,11 @@ export interface EnrollmentCollection {
  * Registers a new member and collects their enrollment in one request. A failure leaves nothing stored: the server
  * removes the member when the collection fails, so a retry starts clean and never needs a half-saved member to be
  * picked up from Cobros. A failed collection is marked with `stage: "collection"` on the error, which is what tells
- * the screen to retry the charge rather than send the secretary back to the form.
+ * the screen to retry the charge rather than send the secretary back to the form. With `scholarshipTypeId` the member
+ * is granted that scholarship from this month, for the months its kind lasts.
  */
-export function registerEnrollment(member: MemberCreateInput, payment: EnrollmentCollection): Promise<Enrollment> {
-  return request<Enrollment>('/api/enrollment', sendJson('POST', { member, payment }));
+export function registerEnrollment(member: MemberCreateInput, payment: EnrollmentCollection, scholarshipTypeId?: string): Promise<Enrollment> {
+  return request<Enrollment>('/api/enrollment', sendJson('POST', { member, payment, ...(scholarshipTypeId ? { scholarship: { typeId: scholarshipTypeId } } : {}) }));
 }
 
 /** The active members who were never collected, so an enrollment that escaped is visible instead of silent. */

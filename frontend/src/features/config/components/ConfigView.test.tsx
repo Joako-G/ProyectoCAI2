@@ -25,7 +25,7 @@ describe('ConfigView', () => {
     render(<ConfigView canWrite />);
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Precios', 'Categorías']);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Precios', 'Categorías', 'Becas']);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     // Only the open tab's data is fetched: the categories are not read until the tab is used.
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/member-categories');

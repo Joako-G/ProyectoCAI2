@@ -23,7 +23,7 @@ export const SECTIONS: ReadonlyArray<{ id: Section; label: string; subtitle: str
   { id: 'expenses', label: 'Gastos', subtitle: 'Registro de los gastos del club', path: '/gastos', capability: 'expenses:read' },
   { id: 'users', label: 'Usuarios', subtitle: 'Cuentas del personal y el rol de cada una', path: '/usuarios', capability: 'users:manage' },
   { id: 'roster', label: 'Mis disciplinas', subtitle: 'Alumnos actuales y anteriores de sus disciplinas', path: '/mis-disciplinas', capability: 'roster:read' },
-  { id: 'config', label: 'Configuración', subtitle: 'Precios y categorías de socio: lo que la secretaría cambia sin tocar el código', path: '/configuracion', capability: 'config:read' },
+  { id: 'config', label: 'Configuración', subtitle: 'Precios, categorías de socio y becas: lo que la secretaría cambia sin tocar el código', path: '/configuracion', capability: 'config:read' },
   { id: 'audit', label: 'Auditoría', subtitle: 'Quién creó, modificó o anuló cada registro y cuándo', path: '/auditoria', capability: 'audit:read' },
   { id: 'backup', label: 'Respaldo', subtitle: 'Copia diaria de los datos y cuándo fue la última', path: '/respaldo', capability: 'backup:run' },
 ];
