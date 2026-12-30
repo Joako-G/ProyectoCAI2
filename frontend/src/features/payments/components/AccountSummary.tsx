@@ -33,6 +33,12 @@ export function AccountSummary({ member, account, disciplines, showOwed }: Accou
           <strong>{STANDING_LABEL[account.standing]}</strong>
           {debt ? <> · {debt}</> : null}
         </p>
+        {account.scholarship ? (
+          <p className="payments-meta">
+            Becado: <strong>{account.scholarship.name}</strong>
+            {account.scholarship.through ? `, hasta ${formatPeriod(account.scholarship.through)}` : ', sin vencimiento'}
+          </p>
+        ) : null}
         {showOwed ? (
           account.owed.length === 0 ? <p className="members-page__notice">No hay conceptos adeudados.</p> : (
             <ul className="payments-owed" aria-label="Conceptos adeudados">

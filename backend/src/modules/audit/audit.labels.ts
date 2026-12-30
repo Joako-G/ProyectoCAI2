@@ -33,7 +33,7 @@ export interface AuditLabelSources {
 }
 
 /** The rows of a source that need an id lookup, keyed by the entity type they describe. */
-type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental' | 'expense' | 'camp_charge';
+type LookupType = 'member' | 'discipline' | 'user' | 'payment' | 'cash_count' | 'face_profile' | 'activity_pause' | 'member_scholarship' | 'trial_class' | 'rental_space' | 'rental_tenant' | 'rental_agreement' | 'rental' | 'expense' | 'camp_charge';
 type Names = ReadonlyMap<string, string>;
 
 const kindLabels: Record<AuditEntityType, string> = {
@@ -52,6 +52,8 @@ const kindLabels: Record<AuditEntityType, string> = {
   backup: 'Respaldo',
   face_profile: 'Perfil facial',
   activity_pause: 'Sin actividad',
+  scholarship_type: 'Tipo de beca',
+  member_scholarship: 'Beca',
   trial_class: 'Clase de prueba',
   rental_space: 'Espacio de alquiler',
   rental_tenant: 'Inquilino',
@@ -89,6 +91,8 @@ const lookups: Record<LookupType, { read: (sources: AuditLabelSources) => Promis
   face_profile: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Perfil facial del socio ${value}` },
   // A month without activity is keyed by its member's id, so it is named by the member number, never by a name.
   activity_pause: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Sin actividad del socio ${value}` },
+  // So is a scholarship.
+  member_scholarship: { read: async (s) => (await s.members()).map((row) => [row.id, row.memberNumber]), text: (value) => `Beca del socio ${value}` },
   trial_class: { read: async (s) => ((await s.trialClasses?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Clase de prueba N.º ${value}` },
   camp_charge: { read: async (s) => ((await s.campCharges?.()) ?? []).map((row) => [row.id, String(row.receiptNumber)]), text: (value) => `Cobro de colonia N.º ${value}` },
   rental_space: { read: async (s) => ((await s.rentals?.())?.spaces ?? []).map((row) => [row.id, row.name]), text: (value) => `Espacio ${value}` },

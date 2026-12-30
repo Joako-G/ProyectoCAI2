@@ -15,6 +15,8 @@ export type AuditEntityType =
   | 'backup'
   | 'face_profile'
   | 'activity_pause'
+  | 'scholarship_type'
+  | 'member_scholarship'
   | 'trial_class'
   | 'rental_space'
   | 'rental_tenant'

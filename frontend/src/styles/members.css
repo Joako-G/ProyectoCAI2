@@ -1227,3 +1227,105 @@
     display: none;
   }
 }
+
+/* Becas: the card of the member record, the dialogs and the Configuración tab */
+
+.scholarship-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scholarship-item + .scholarship-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.scholarship-item__note {
+  overflow-wrap: anywhere;
+}
+
+.modal .scholarship-form {
+  gap: 14px;
+}
+
+.modal .scholarship-form .form-field__label,
+.modal .scholarship-form .form-field input {
+  margin: 0;
+}
+
+.modal .scholarship-form .form-field input,
+.modal .scholarship-form .form-field select {
+  height: 40px;
+}
+
+.modal .scholarship-form .scholarship-form__check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.modal .scholarship-form .form-field__hint,
+.modal .scholarship-form .member-form__hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.modal .scholarship-form .form-field__hint {
+  color: var(--color-text-muted);
+}
+
+.modal .scholarship-form .modal__actions button {
+  height: 40px;
+}
+
+.scholarship-form__coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scholarship-form__coverage legend {
+  padding: 0 0 8px;
+}
+
+.scholarship-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 124px;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal .scholarship-form .scholarship-form__concept {
+  margin: 0;
+  font: 400 13px var(--font-sans);
+  color: var(--color-text);
+}
+
+.modal .scholarship-form .scholarship-form__check {
+  margin: 0;
+  font: 400 13px var(--font-sans);
+  color: var(--color-text);
+}
+
+.scholarship-form__months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.scholarships-intro {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.scholarships-subtitle {
+  margin: 0;
+  padding: 28px 20px 12px;
+  font: 600 15px var(--font-sans);
+}

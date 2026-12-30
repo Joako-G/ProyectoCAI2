@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FaceEnrollment } from '../../faces/components/FaceEnrollment';
 import { DisciplineCatalogNotice } from '../../disciplines/components/DisciplineCatalogNotice';
 import { catalogDisciplines, type DisciplineCatalog } from '../../disciplines/hooks/useDisciplineCatalog';
+import { MemberScholarshipCard } from '../../scholarships/components/MemberScholarshipCard';
 import { describeConsentError } from '../consent/consent-draft';
 import { describeError, useMemberDetail } from '../hooks/useMemberDetail';
 import { ApiError, deactivateMember, reactivateMember, recordConsent } from '../services/members-api';
@@ -22,7 +23,7 @@ interface MemberDetailScreenProps {
   canWrite: boolean;
   /** Whether to show the face recognition block (the `faces:manage` capability). */
   canManageFaces?: boolean;
-  /** Whether to show the account card (the `payments:read` capability). */
+  /** Whether to show the account and scholarship cards (the `payments:read` capability). */
   canReadPayments?: boolean;
   onBack: () => void;
   onEdit: (id: string) => void;
@@ -36,6 +37,8 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string>();
+  // A scholarship changes what the member owes: a new key reads the account again.
+  const [accountVersion, setAccountVersion] = useState(0);
   /** Message of an action that failed because the member changed or vanished; survives the refresh. */
   const [staleNotice, setStaleNotice] = useState<string>();
 
@@ -154,7 +157,10 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
         />
         {showFaces || showAccount ? (
           <div className="member-record__side">
-            {showAccount ? <MemberAccountCard memberId={member.id} dni={member.dni} /> : null}
+            {showAccount ? <MemberAccountCard key={accountVersion} memberId={member.id} dni={member.dni} /> : null}
+            {showAccount ? (
+              <MemberScholarshipCard memberId={member.id} memberName={memberName} period={today.slice(0, 7)} canWrite={canWrite} onChanged={() => setAccountVersion((current) => current + 1)} />
+            ) : null}
             {showFaces ? <FaceEnrollment memberId={member.id} /> : null}
           </div>
         ) : null}

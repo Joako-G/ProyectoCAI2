@@ -1,3 +1,4 @@
+import type { FeeBenefit } from './fee-benefit.js';
 import type { ClassPassRule, Money, Period, ProrationRule, SurchargeTier, Tariff } from './pricing.types.js';
 
 /** Club-local calendar date as `YYYY-MM-DD`. The caller converts instants using CLUB_TIME_ZONE. */
@@ -35,6 +36,8 @@ export interface ChargeInput {
    * advance, only while its social and activity fees equal the current month's. Off by default.
    */
   allowAdvance?: boolean;
+  /** The member's own scholarships. Each concept is reduced by the one in force in its month. */
+  benefits?: readonly FeeBenefit[];
 }
 
 export const CHARGE_LINE_KINDS = ['enrollment', 'socialFee', 'activityFee', 'activitySurcharge', 'classPass', 'carnetReplacement'] as const;
@@ -46,7 +49,11 @@ export interface ChargeLine {
   period: Period;
   /** Set on activity fee and class lines, and on the surcharge line linked to an activity. */
   disciplineId?: string;
+  /** What is collected, already without the part a scholarship covers. */
   amount: Money;
+  /** Set when a scholarship reduced the line: the part it covered, and its name as it was that day. */
+  covered?: Money;
+  scholarship?: string;
   /** Set on the monthly fee lines (social and activity): true when the first-registration proration reduced it. */
   prorated?: boolean;
   /** Set on class lines: how many classes `amount` pays for. */

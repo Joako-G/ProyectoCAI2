@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { formatPeriod, formatPesos } from '../../pricing/utils/pricing-format';
 import type { Charge, ChargeConcept, MemberAccount, PaymentMethod, PreviewRequest, RegisterDraft } from '../types/payment';
-import { conceptKey, conceptLabel, DEREGISTERED_DEBT_MESSAGE, describePaymentError, lineLabel, PAYMENT_METHODS } from '../utils/payment-format';
+import { conceptKey, conceptLabel, DEREGISTERED_DEBT_MESSAGE, describePaymentError, lineLabel, NOTHING_TO_COLLECT_MESSAGE, PAYMENT_METHODS } from '../utils/payment-format';
 
 interface PaymentFormProps {
   memberId: string;
@@ -76,10 +76,13 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
     }
   }
 
+  // Nothing to collect needs no method; the receipt still names one, and cash moves no money in the cash count.
+  const chosenMethod = preview?.total === 0 ? 'cash' : method;
+
   async function handleConfirm() {
-    if (!method || !preview || previewing || registering) return;
+    if (!chosenMethod || !preview || previewing || registering) return;
     setRegistering(true);
-    await onRegister({ ...request, method });
+    await onRegister({ ...request, method: chosenMethod });
     setRegistering(false);
   }
 
@@ -177,21 +180,21 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
               </tr>
             </tbody>
           </table>
-          <div className="segmented" role="radiogroup" aria-label="Medio de pago">
+          {preview.total === 0 ? <p className="members-page__notice">{NOTHING_TO_COLLECT_MESSAGE}</p> : <div className="segmented" role="radiogroup" aria-label="Medio de pago">
             {PAYMENT_METHODS.map((option) => (
               <label key={option.value} className="segmented__option">
                 <input type="radio" name="payment-method" value={option.value} checked={method === option.value} onChange={() => setMethod(option.value)} />
                 <span>{option.label}</span>
               </label>
             ))}
-          </div>
+          </div>}
         </>
       ) : null}
       </fieldset>
 
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
       <div className="member-form__actions">
-        <button type="button" className="button button--primary" disabled={!preview || !method || previewing || registering} onClick={handleConfirm}>
+        <button type="button" className="button button--primary" disabled={!preview || !chosenMethod || previewing || registering} onClick={handleConfirm}>
           {registering ? 'Registrando…' : 'Confirmar cobro'}
         </button>
       </div>

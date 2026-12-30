@@ -67,6 +67,8 @@ import { createReportRouter } from './modules/reports/report.routes.js';
 import type { ReportService } from './modules/reports/report.service.js';
 import { createPadronRouter } from './modules/padron/padron.routes.js';
 import type { PadronService } from './modules/padron/padron.service.js';
+import { createScholarshipRouter } from './modules/scholarships/scholarship.routes.js';
+import type { ScholarshipService } from './modules/scholarships/scholarship.service.js';
 import { createRosterRouter } from './modules/roster/roster.routes.js';
 import type { RosterService } from './modules/roster/roster.service.js';
 import type { UserRepository } from './modules/users/user.repository.js';
@@ -86,6 +88,8 @@ export interface AppDependencies {
   pricingConfigService?: PricingConfigService;
   paymentService?: PaymentService;
   enrollmentService?: EnrollmentService;
+  // The kinds of scholarship and the ones granted, served under /api/scholarships.
+  scholarshipService?: ScholarshipService;
   // Trial classes charged by DNI, served under /api/payments/trial-classes.
   trialClassService?: TrialClassService;
   // Rentals of club spaces (RF-16), served under /api/rentals.
@@ -184,6 +188,10 @@ if (options.membershipService) {
 if (options.pricingConfigService) {
   app.use('/api/pricing', requireCapabilityByMethod(authenticate, { read: 'config:read', write: 'config:manage' }), createPricingConfigRouter(options.pricingConfigService, authenticate));
 }
+if (options.scholarshipService) {
+  // The router adds its own capabilities: the kinds are configuration, the grants belong to the member's record.
+  app.use('/api/scholarships', createScholarshipRouter(options.scholarshipService, authenticate));
+}
 if (options.trialClassService) {
   // Mounted before the payments router so "trial-classes" is never read as a payment id. Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
   app.use('/api/payments/trial-classes', requireCapability(authenticate, 'payments:read'), createTrialClassRouter(options.trialClassService, authenticate, createTrialClassReceiptService({ trialClasses: options.trialClassService, users: repository })));
@@ -212,7 +220,7 @@ if (options.campSeasonService) {
 }
 if (options.paymentService) {
   // Reading needs payments:read; the write routes add payments:collect or payments:annul themselves.
-  app.use('/api/payments', requireCapability(authenticate, 'payments:read'), createPaymentRouter(options.paymentService, authenticate, options.receiptPdfService));
+  app.use('/api/payments', requireCapability(authenticate, 'payments:read'), createPaymentRouter(options.paymentService, authenticate, options.receiptPdfService, options.scholarshipService));
 }
 if (options.enrollmentService) {
   // Reading the uncollected members needs members:read; registering adds payments:collect in the router itself,

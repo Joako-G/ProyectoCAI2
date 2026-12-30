@@ -192,7 +192,8 @@ export function createReportService({ income, standing, members, disciplines }: 
       const entries = (await income.list()).filter(
         (entry) => !entry.annulled && entry.period === period && entry.disciplineId === disciplineId,
       );
-      const fees = entries.filter((entry) => entry.concept === 'activityFee');
+      // A fee a scholarship covered in full is on the receipt for $0: it brings no money, so it makes nobody a payer.
+      const fees = entries.filter((entry) => entry.concept === 'activityFee' && entry.amount > 0);
       const classes = entries.filter((entry) => entry.concept === 'classPass');
       const classesOf = (memberId: string) => classes.filter((entry) => entry.memberId === memberId).reduce((count, entry) => count + (entry.quantity ?? 0), 0);
       const trials = entries.filter((entry) => entry.concept === 'trialClass');

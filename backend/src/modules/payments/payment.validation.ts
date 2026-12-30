@@ -63,9 +63,17 @@ export function parsePreviewBody(body: unknown): PreviewBody {
 
 // The list is passed through; the service rejects anything that is not a list of distinct discipline ids.
 // `classes` is present when the secretary chose to charge by class instead of the month.
-export function parseEnrollmentPreviewBody(body: unknown): { disciplineIds: string[]; classes?: ClassSelection[] } {
-  const { disciplineIds, classes } = asRecord(body);
-  return { disciplineIds: disciplineIds as string[], ...(classes === undefined ? {} : { classes: classes as ClassSelection[] }) };
+// `scholarshipTypeId` is the scholarship the new member is about to be granted.
+export function parseEnrollmentPreviewBody(body: unknown): { disciplineIds: string[]; classes?: ClassSelection[]; scholarshipTypeId?: string } {
+  const { disciplineIds, classes, scholarshipTypeId } = asRecord(body);
+  if (scholarshipTypeId !== undefined && (typeof scholarshipTypeId !== 'string' || scholarshipTypeId === '')) {
+    throw new ValidationError({ scholarshipTypeId: 'Must be text' });
+  }
+  return {
+    disciplineIds: disciplineIds as string[],
+    ...(classes === undefined ? {} : { classes: classes as ClassSelection[] }),
+    ...(scholarshipTypeId === undefined ? {} : { scholarshipTypeId }),
+  };
 }
 
 // `method` is passed through; the service rejects anything that is not a known payment method.

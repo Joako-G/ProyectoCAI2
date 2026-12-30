@@ -21,4 +21,9 @@ export interface DeregistrationRepository extends DeregistrationSource {
    * With `client` the close joins the caller's transaction (it commits or rolls back with it), as the re-registration's does.
    */
   close(memberId: string, closedOn: ClubDate, client?: Queryable): Promise<boolean>;
+  /**
+   * Deletes the member's open record, for a deregistration that did not happen after all. It is derived state, never a
+   * decision by a user, so nothing is lost: a member who is still deregistered is recorded again by the next evaluation.
+   */
+  discardOpen(memberId: string): Promise<boolean>;
 }

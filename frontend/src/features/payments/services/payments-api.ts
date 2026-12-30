@@ -23,10 +23,10 @@ export function previewCharge(body: PreviewRequest): Promise<Charge> {
 
 /**
  * What a member who does not exist yet pays for the chosen disciplines: the month, or only `classes` of each when
- * they enroll by class. Nothing is read or written.
+ * they enroll by class. `scholarshipTypeId` is the scholarship they are about to get. Nothing is read or written.
  */
-export function previewEnrollment(disciplineIds: string[], signal?: AbortSignal, classes?: ClassSelection[]): Promise<EnrollmentPreview> {
-  return request<EnrollmentPreview>(`${BASE}/enrollment-preview`, { ...sendJson('POST', { disciplineIds, ...(classes ? { classes } : {}) }), signal });
+export function previewEnrollment(disciplineIds: string[], signal?: AbortSignal, classes?: ClassSelection[], scholarshipTypeId?: string): Promise<EnrollmentPreview> {
+  return request<EnrollmentPreview>(`${BASE}/enrollment-preview`, { ...sendJson('POST', { disciplineIds, ...(classes ? { classes } : {}), ...(scholarshipTypeId ? { scholarshipTypeId } : {}) }), signal });
 }
 
 /** Registers a payment; the server recomputes every amount and allocates the receipt number. */

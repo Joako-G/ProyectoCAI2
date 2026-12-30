@@ -56,8 +56,13 @@ export function conceptLabel(concept: ChargeConcept, disciplines: readonly Disci
   }
 }
 
-/** A line of a charge or receipt, in Spanish; surcharge and proration are called out. */
+/** A line of a charge or receipt, in Spanish; surcharge, proration and the scholarship that reduced it are called out. */
 export function lineLabel(line: ChargeLine, disciplines: readonly Discipline[]): string {
+  const label = plainLineLabel(line, disciplines);
+  return line.scholarship ? `${label} (${line.scholarship})` : label;
+}
+
+function plainLineLabel(line: ChargeLine, disciplines: readonly Discipline[]): string {
   // The server always sets `disciplineId` on activity and surcharge lines (the payments file is refused
   // otherwise); the empty fallback only satisfies the optional type and would show an empty name.
   if (line.kind === 'activitySurcharge') {
@@ -100,6 +105,9 @@ export function newRequestId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** Shown instead of the payment methods when there is nothing to collect: the receipt is issued all the same. */
+export const NOTHING_TO_COLLECT_MESSAGE = 'La beca cubre todo: no hay nada para cobrar. Se emite el comprobante por $ 0.';
+
 /** Shown to a deregistered member who still owes: the old debt comes before registering again. */
 export const DEREGISTERED_DEBT_MESSAGE = 'Está dado de baja. Primero debe pagar la deuda anterior; después puede reinscribirse.';
 
@@ -120,6 +128,8 @@ export function describePaymentError(error: unknown): string {
     if (/already settled and the mark is not from today/.test(message)) return 'Ese mes ya está saldado y la marca no es de hoy: ya no se puede deshacer.';
     if (/No mark without activity to undo/.test(message)) return 'No había una marca sin actividad para deshacer ese mes.';
     // Enrolling by class: the last days of the month ended, or its price was removed, after the screen offered it.
+    if (/not combined with a scholarship/.test(message)) return 'Un socio becado no se inscribe por clase.';
+    if (/scholarship is no longer granted/.test(message)) return 'Esa beca está dada de baja y ya no se otorga. Elegí otra.';
     if (/by class is not offered/.test(message)) return 'Hoy ya no se puede inscribir por clase. Desmarcá la opción para cobrar el mes.';
     if (/^Already paid/.test(message)) return 'Alguno de los conceptos ya está pagado. La cuenta se actualizó con los datos del servidor.';
     if (/^Pay the previous debt first/.test(message)) return DEREGISTERED_DEBT_MESSAGE;

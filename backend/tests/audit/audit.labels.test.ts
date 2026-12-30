@@ -59,6 +59,7 @@ describe('audit labels', () => {
   it('shows a month without activity by the member number, never a name or DNI', async () => {
     const { service } = await setup(sources());
     expect(await labelOf(service, 'activity_pause', 'ea722372-1111-4222-8333-444455556666')).toBe('Sin actividad del socio 0007');
+    expect(await labelOf(service, 'member_scholarship', 'ea722372-1111-4222-8333-444455556666')).toBe('Beca del socio 0007');
     expect(await labelOf(service, 'activity_pause', 'unknown-member-id-1234')).toBe('Sin actividad unknown-…');
   });
 

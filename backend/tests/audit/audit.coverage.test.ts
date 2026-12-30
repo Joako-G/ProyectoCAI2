@@ -37,6 +37,8 @@ import { createMembershipService } from '../../src/modules/memberships/membershi
 import { createPgActivityPauseRepository } from '../../src/modules/payments/pg-activity-pause.repository.js';
 import { createPgPaymentRepository } from '../../src/modules/payments/pg-payment.repository.js';
 import { createPgPricingConfigRepository } from '../../src/modules/payments/pg-pricing-config.repository.js';
+import { createPgScholarshipRepository } from '../../src/modules/scholarships/pg-scholarship.repository.js';
+import { createScholarshipService } from '../../src/modules/scholarships/scholarship.service.js';
 import { createPaymentService } from '../../src/modules/payments/payment.service.js';
 import { createDisciplineStaffing } from '../../src/modules/disciplines/discipline.staffing.js';
 import { createPgTrialClassRepository } from '../../src/modules/trialclasses/pg-trial-class.repository.js';
@@ -82,7 +84,7 @@ const WRITES_NOTHING = [
 const SELF_LOGGING = ['POST /api/access/check', 'POST /api/faces/recognize'];
 
 // Free text and personal data the scenarios send. None of it may reach the audit file.
-const FORBIDDEN = ['Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'Tenant Secreto', '20999888777', '351 000 0000', 'REF-SECRETA-7', 'passwordHash', '3000000', '0.4242424242', 'Sintética', 'Calle Falsa', 'Tutora Inventada', 'Penicilina', '3825550001', 'protector solar'];
+const FORBIDDEN = ['Nota de la familia', 'Se mudó de ciudad', 'Cobro duplicado', 'Faltó vuelto', 'Nora Díaz', 'nora@club.test', 'Passw0rd-Long-1', 'Another-Pass-2', 'Tomasito', 'Pruebín', 'Tenant Secreto', '20999888777', '351 000 0000', 'REF-SECRETA-7', 'passwordHash', '3000000', '0.4242424242', 'Sintética', 'Calle Falsa', 'Tutora Inventada', 'Penicilina', '3825550001', 'protector solar'];
 
 interface ApiResponse {
   status: number;
@@ -192,6 +194,22 @@ async function createEnrollment(api: Api): Promise<string> {
 
 const chargeCamp = (api: Api, enrollmentId: string) =>
   api.call('POST', '/api/camp/charges', { enrollmentId, discount: 'none', method: 'cash', requestId: `request-${next()}` });
+
+const all = { kind: 'percent', value: 100 };
+const scholarshipBody = () => ({ name: `Beca ${next()}`, coverage: { enrollment: all, socialFee: all, activityFee: all, carnetReplacement: all }, durationMonths: 12, surcharge: false });
+
+async function createScholarshipType(api: Api): Promise<string> {
+  const response = await api.call('POST', '/api/scholarships/types', scholarshipBody());
+  expect(response.status).toBe(201);
+  return response.body.id!;
+}
+
+async function grantScholarship(api: Api): Promise<{ id: string; memberId: string }> {
+  const { id: memberId } = await createMember(api);
+  const response = await api.call('POST', '/api/scholarships', { memberId, typeId: await createScholarshipType(api), from: '2026-10', note: 'Nota de la familia' });
+  expect(response.status).toBe(201);
+  return { id: response.body.id!, memberId };
+}
 
 const TARIFF = { enrollment: 1, socialFee: 2, activityFee: 3, carnetReplacement: 4 };
 
@@ -354,6 +372,55 @@ const scenarios: Record<string, (api: Api) => Promise<Prepared>> = {
     return {
       send: () => api.call('DELETE', `/api/payments/members/${id}/activity-pauses/${disciplineId}`),
       expected: () => ({ action: 'delete', entityType: 'activity_pause', entityId: id, changedFields: [] }),
+    };
+  },
+  'POST /api/scholarships/types': async (api) => ({
+    send: () => api.call('POST', '/api/scholarships/types', scholarshipBody()),
+    expected: (response) => ({ action: 'create', entityType: 'scholarship_type', entityId: response.body.id!, changedFields: [] }),
+  }),
+  'PUT /api/scholarships/types/missing': async (api) => {
+    const id = await createScholarshipType(api);
+    return {
+      send: () => api.call('PUT', `/api/scholarships/types/${id}`, { ...scholarshipBody(), surcharge: true }),
+      expected: () => ({ action: 'update', entityType: 'scholarship_type', entityId: id, changedFields: ['name', 'surcharge'] }),
+    };
+  },
+  'POST /api/scholarships/types/missing/deactivate': async (api) => {
+    const id = await createScholarshipType(api);
+    return {
+      send: () => api.call('POST', `/api/scholarships/types/${id}/deactivate`),
+      expected: () => ({ action: 'deactivate', entityType: 'scholarship_type', entityId: id, changedFields: [] }),
+    };
+  },
+  'POST /api/scholarships/types/missing/reactivate': async (api) => {
+    const id = await createScholarshipType(api);
+    await api.call('POST', `/api/scholarships/types/${id}/deactivate`);
+    return {
+      send: () => api.call('POST', `/api/scholarships/types/${id}/reactivate`),
+      expected: () => ({ action: 'reactivate', entityType: 'scholarship_type', entityId: id, changedFields: [] }),
+    };
+  },
+  // A grant is keyed by its member's id, like a month without activity.
+  'POST /api/scholarships': async (api) => {
+    const { id } = await createMember(api);
+    const typeId = await createScholarshipType(api);
+    return {
+      send: () => api.call('POST', '/api/scholarships', { memberId: id, typeId, from: '2026-10', note: 'Nota de la familia' }),
+      expected: () => ({ action: 'create', entityType: 'member_scholarship', entityId: id, changedFields: [] }),
+    };
+  },
+  'POST /api/scholarships/missing/end': async (api) => {
+    const { id, memberId } = await grantScholarship(api);
+    return {
+      send: () => api.call('POST', `/api/scholarships/${id}/end`, { through: '2026-12' }),
+      expected: () => ({ action: 'close', entityType: 'member_scholarship', entityId: memberId, changedFields: [] }),
+    };
+  },
+  'POST /api/scholarships/missing/annul': async (api) => {
+    const { id, memberId } = await grantScholarship(api);
+    return {
+      send: () => api.call('POST', `/api/scholarships/${id}/annul`),
+      expected: () => ({ action: 'annul', entityType: 'member_scholarship', entityId: memberId, changedFields: [] }),
     };
   },
   'POST /api/payments/trial-classes': async (api) => {
@@ -581,6 +648,7 @@ async function startApp(failingAudit = false) {
   const rentalService = createRentalService({ repository: rentalRepository, audit: auditService, now });
   const trialClassService = createTrialClassService({ repository: trialClassRepository, disciplines: createDisciplineStaffing({ disciplines: disciplineService, users: userRepository }), audit: auditService, now });
   const paymentService = createPaymentService({ activityPauses: createPgActivityPauseRepository(db.pool), repository: paymentRepository, members: memberService, memberships: membershipService, pricing: pricingConfigService, audit: auditService, now });
+  const scholarshipService = createScholarshipService({ repository: createPgScholarshipRepository(db.pool), members: memberService, pricing: pricingConfigService, audit: auditService, now });
   const standing = createAccountStandingSource({ members: memberService, memberships: membershipService, payments: paymentRepository, pricing: pricingConfigService });
   const reportService = createReportService({ income: createPaymentIncomeSource(paymentRepository), standing, members: memberService, disciplines: disciplineService });
   const cashCountService = createCashCountService({ repository: createPgCashCountRepository(db.pool), revenue: reportService, audit: auditService, now });
@@ -612,6 +680,7 @@ async function startApp(failingAudit = false) {
     membershipService,
     pricingConfigService,
     paymentService,
+    scholarshipService,
     trialClassService,
     rentalService,
     campSeasonService,

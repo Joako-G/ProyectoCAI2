@@ -42,7 +42,7 @@ type EntryMatcher = (entry: AuditEntry) => boolean;
 
 /**
  * Member filter, resolved at read time like the labels: nothing about members is stored in the log. A member
- * matches its own `member`, `face_profile` and `activity_pause` entries (keyed by the member id) and the payments it owns.
+ * matches its own `member`, `face_profile`, `activity_pause` and `member_scholarship` entries (keyed by the member id) and the payments it owns.
  * An unknown number, or a source that cannot be read, matches nothing.
  */
 async function memberMatcher(memberNumber: string | undefined, sources?: AuditLabelSources): Promise<EntryMatcher | undefined> {
@@ -54,7 +54,7 @@ async function memberMatcher(memberNumber: string | undefined, sources?: AuditLa
     if (!member) return none;
     const paymentIds = new Set((await sources.payments()).filter((payment) => payment.memberId === member.id).map((payment) => payment.id));
     return ({ entityType, entityId }) =>
-      ((entityType === 'member' || entityType === 'face_profile' || entityType === 'activity_pause') && entityId === member.id) || (entityType === 'payment' && paymentIds.has(entityId));
+      ((entityType === 'member' || entityType === 'face_profile' || entityType === 'activity_pause' || entityType === 'member_scholarship') && entityId === member.id) || (entityType === 'payment' && paymentIds.has(entityId));
   } catch (error) {
     console.error('Could not read the member records to filter the audit log', error);
     return none;

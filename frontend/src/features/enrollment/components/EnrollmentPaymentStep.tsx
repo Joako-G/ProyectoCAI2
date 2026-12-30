@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { Discipline } from '../../disciplines/types/discipline';
 import { formatPesos } from '../../pricing/utils/pricing-format';
 import { previewEnrollment } from '../../payments/services/payments-api';
 import type { Charge, ClassSelection, EnrollmentPreview, PaymentMethod } from '../../payments/types/payment';
+import { fetchScholarshipTypes } from '../../scholarships/services/scholarships-api';
+import type { ScholarshipType } from '../../scholarships/types/scholarship';
 import { ClassPassOption } from './ClassPassOption';
-import { describePaymentError, lineLabel, PAYMENT_METHODS } from '../../payments/utils/payment-format';
+import { describePaymentError, lineLabel, NOTHING_TO_COLLECT_MESSAGE, PAYMENT_METHODS } from '../../payments/utils/payment-format';
 
 interface EnrollmentPaymentStepProps {
   disciplineIds: string[];
@@ -14,13 +16,14 @@ interface EnrollmentPaymentStepProps {
   error?: string;
   onBack: () => void;
   onCancel: () => void;
-  onConfirm: (method: PaymentMethod, charge: Charge) => void;
+  onConfirm: (method: PaymentMethod, charge: Charge, scholarshipTypeId?: string) => void;
 }
 
-/** What is being priced: the month of the chosen disciplines, or `classes` of each instead. */
+/** What is being priced: the month of the chosen disciplines, with a scholarship or not, or `classes` of each instead. */
 interface Selection {
   disciplineIds: string[];
   classes?: ClassSelection[];
+  scholarshipTypeId?: string;
 }
 
 /** Last step: what the secretary must collect, the payment method and the button that creates the member. */
@@ -36,12 +39,32 @@ export function EnrollmentPaymentStep({
 }: EnrollmentPaymentStepProps) {
   // Undefined while the month is charged. By class, every chosen discipline starts at one class and never goes below.
   const [quantities, setQuantities] = useState<Record<string, number>>();
+  const [scholarshipTypeId, setScholarshipTypeId] = useState('');
+  const [scholarshipTypes, setScholarshipTypes] = useState<ScholarshipType[]>([]);
+  const [typesFailed, setTypesFailed] = useState(false);
+  const scholarshipId = useId();
+
+  // Few members are scholars, so a failure here says so and never stops an ordinary enrollment.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchScholarshipTypes('active', controller.signal).then(
+      (types) => {
+        if (!controller.signal.aborted) setScholarshipTypes(types);
+      },
+      () => {
+        if (!controller.signal.aborted) setTypesFailed(true);
+      },
+    );
+    return () => controller.abort();
+  }, []);
+
   const selection = useMemo<Selection>(
     () => ({
       disciplineIds,
       ...(quantities ? { classes: disciplineIds.map((disciplineId) => ({ disciplineId, quantity: quantities[disciplineId] ?? 1 })) } : {}),
+      ...(scholarshipTypeId ? { scholarshipTypeId } : {}),
     }),
-    [disciplineIds, quantities],
+    [disciplineIds, quantities, scholarshipTypeId],
   );
   const [preview, setPreview] = useState<EnrollmentPreview>();
   // The answer names the selection it belongs to: until the current one is priced nothing can be collected, so the
@@ -51,7 +74,7 @@ export function EnrollmentPaymentStep({
 
   useEffect(() => {
     const controller = new AbortController();
-    previewEnrollment(selection.disciplineIds, controller.signal, selection.classes).then(
+    previewEnrollment(selection.disciplineIds, controller.signal, selection.classes, selection.scholarshipTypeId).then(
       (result) => {
         if (controller.signal.aborted) return;
         setPreview(result);
@@ -69,6 +92,8 @@ export function EnrollmentPaymentStep({
   // The last total stays on screen while a new one is computed, marked as busy, so the page does not jump.
   const charge = previewError ? undefined : preview;
   const ready = current !== undefined && !previewError;
+  // Nothing to collect needs no method; the receipt still names one, and cash moves no money in the cash count.
+  const chosenMethod = charge?.total === 0 ? 'cash' : method;
 
   return (
     <div className="member-form member-form--desk">
@@ -82,8 +107,28 @@ export function EnrollmentPaymentStep({
       {previewError ? <p className="form-alert" role="alert">{previewError}</p> : null}
       {!charge && !previewError ? <p className="members-page__notice" role="status">Calculando el total…</p> : null}
 
+      {scholarshipTypes.length > 0 ? (
+        <div className="form-field">
+          <label htmlFor={scholarshipId} className="form-field__label">Beca</label>
+          <select
+            id={scholarshipId}
+            value={scholarshipTypeId}
+            disabled={saving}
+            onChange={(event) => {
+              setScholarshipTypeId(event.target.value);
+              // A scholar is not enrolled by class.
+              setQuantities(undefined);
+            }}
+          >
+            <option value="">Sin beca</option>
+            {scholarshipTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+          </select>
+        </div>
+      ) : null}
+      {typesFailed ? <p className="member-form__hint">No se pudieron cargar las becas. Si el socio es becado, tocá Volver y entrá de nuevo a este paso antes de cobrar.</p> : null}
+
       {/* Also kept while it is chosen: if the offer ended meanwhile, unticking it is the way back to the month. */}
-      {preview?.classPrice !== undefined || quantities ? (
+      {!scholarshipTypeId && (preview?.classPrice !== undefined || quantities) ? (
         <ClassPassOption
           disciplineIds={disciplineIds}
           disciplines={disciplines}
@@ -118,14 +163,14 @@ export function EnrollmentPaymentStep({
               </tr>
             </tbody>
           </table>
-          <div className="segmented" role="radiogroup" aria-label="Medio de pago">
+          {charge.total === 0 ? <p className="members-page__notice">{NOTHING_TO_COLLECT_MESSAGE}</p> : <div className="segmented" role="radiogroup" aria-label="Medio de pago">
             {PAYMENT_METHODS.map((option) => (
               <label key={option.value} className="segmented__option">
                 <input type="radio" name="enrollment-payment-method" value={option.value} checked={method === option.value} disabled={saving} onChange={() => setMethod(option.value)} />
                 <span>{option.label}</span>
               </label>
             ))}
-          </div>
+          </div>}
         </>
       ) : null}
 
@@ -136,7 +181,7 @@ export function EnrollmentPaymentStep({
         <button type="button" className="button button--secondary" disabled={saving} onClick={onBack}>
           Volver
         </button>
-        <button type="button" className="button button--primary" disabled={!ready || !method || saving} onClick={() => ready && charge && method && onConfirm(method, charge)}>
+        <button type="button" className="button button--primary" disabled={!ready || !chosenMethod || saving} onClick={() => ready && charge && chosenMethod && onConfirm(chosenMethod, charge, scholarshipTypeId || undefined)}>
           {saving ? 'Guardando…' : 'Crear socio'}
         </button>
       </div>
