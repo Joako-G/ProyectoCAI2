@@ -1,6 +1,6 @@
 import type { Queryable } from '../../database/transaction.js';
 import type { ClubDate } from './charge.types.js';
-import type { DeregistrationRecord } from './deregistration.types.js';
+import type { DebtWaiver, DeregistrationRecord } from './deregistration.types.js';
 
 /** What the services that read an account need: the records, open and closed. */
 export interface DeregistrationSource {
@@ -26,4 +26,14 @@ export interface DeregistrationRepository extends DeregistrationSource {
    * decision by a user, so nothing is lost: a member who is still deregistered is recorded again by the next evaluation.
    */
   discardOpen(memberId: string): Promise<boolean>;
+  /**
+   * Stores the waiver on the member's open record, or on `record` when there is none, as one atomic step that also
+   * settles `openedRecord`. A record already waived is left as it is. Returns whether it was stored.
+   */
+  waive(record: DeregistrationRecord, waiver: Omit<DebtWaiver, 'openedRecord'>): Promise<boolean>;
+  /**
+   * Takes the waiver off the member's open record. A record the deactivation had opened goes with it; one the unpaid
+   * months had opened stays, marked `keptActive`.
+   */
+  undoWaiver(memberId: string): Promise<void>;
 }

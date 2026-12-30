@@ -151,17 +151,28 @@ describe('ReactivateDialog', () => {
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
   });
 
-  it('asks for confirmation, warns about the previous deactivation record and confirms', async () => {
+  it('can say the deactivation was a mistake, which explains that the debt comes back', async () => {
+    const onConfirm = vi.fn();
+    const user = userEvent.setup();
+    render(<ReactivateDialog memberName="Ana Álvarez" saving={false} onConfirm={onConfirm} onCancel={vi.fn()} />);
+    await user.click(screen.getByRole('checkbox', { name: 'La baja fue un error' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/la vuelve a deber/);
+    await user.click(screen.getByRole('button', { name: 'Confirmar reactivación' }));
+    expect(onConfirm).toHaveBeenCalledWith(true);
+  });
+
+  it('asks for confirmation, says what the member pays to come back and confirms', async () => {
     const onConfirm = vi.fn();
     const onCancel = vi.fn();
     const user = userEvent.setup();
     render(<ReactivateDialog memberName="Ana Álvarez" saving={false} onConfirm={onConfirm} onCancel={onCancel} />);
 
     const dialog = screen.getByRole('alertdialog', { name: 'Reactivar a Ana Álvarez' });
-    expect(dialog).toHaveAccessibleDescription(/registro de la baja/i);
+    expect(dialog).toHaveAccessibleDescription(/paga la reinscripción.*La deuda anterior no se cobra/i);
 
     await user.click(screen.getByRole('button', { name: 'Confirmar reactivación' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith(false);
 
     await user.keyboard('{Escape}');
     expect(onCancel).toHaveBeenCalledTimes(1);

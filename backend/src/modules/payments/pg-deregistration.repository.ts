@@ -2,7 +2,7 @@ import type pg from 'pg';
 import type { Queryable } from '../../database/transaction.js';
 import type { DeregistrationRepository } from './deregistration.repository.js';
 import { DATE_PATTERN } from './deregistration.shape.js';
-import type { DeregistrationRecord } from './deregistration.types.js';
+import type { DebtWaiver, DeregistrationRecord } from './deregistration.types.js';
 
 interface DeregistrationRow {
   memberId: string;
@@ -10,13 +10,20 @@ interface DeregistrationRow {
   frozenThrough: string;
   recordedAt: Date;
   closedOn: string | null;
+  waiver: DebtWaiver | null;
+  keptActive: boolean;
 }
 
 // Dates leave the database as text so a club date never passes through a JavaScript Date and its time zone.
 const COLUMNS = `member_id AS "memberId", deregistered_on::text AS "deregisteredOn", frozen_through AS "frozenThrough",
-  recorded_at AS "recordedAt", closed_on::text AS "closedOn"`;
+  recorded_at AS "recordedAt", closed_on::text AS "closedOn", waiver, kept_active AS "keptActive"`;
 
-const toRecord = (row: DeregistrationRow): DeregistrationRecord => ({ ...row, recordedAt: row.recordedAt.toISOString() });
+const toRecord = ({ waiver, keptActive, ...row }: DeregistrationRow): DeregistrationRecord => ({
+  ...row,
+  recordedAt: row.recordedAt.toISOString(),
+  ...(waiver ? { waiver } : {}),
+  ...(keptActive ? { keptActive } : {}),
+});
 
 /** Deregistrations live in PostgreSQL (migration 101); the unique index on open records makes `openIfAbsent` atomic. */
 export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationRepository {
@@ -42,6 +49,26 @@ export function createPgDeregistrationRepository(pool: pg.Pool): DeregistrationR
     async discardOpen(memberId) {
       const result = await pool.query('DELETE FROM deregistrations WHERE member_id = $1 AND closed_on IS NULL', [memberId]);
       return (result.rowCount ?? 0) > 0;
+    },
+    async waive(record, waiver) {
+      const result = await pool.query(
+        `INSERT INTO deregistrations (member_id, deregistered_on, frozen_through, recorded_at, waiver)
+         VALUES ($1, $2, $3, $4, $5::jsonb || '{"openedRecord": true}')
+         ON CONFLICT (member_id) WHERE closed_on IS NULL
+         DO UPDATE SET waiver = EXCLUDED.waiver || '{"openedRecord": false}' WHERE deregistrations.waiver IS NULL`,
+        [record.memberId, record.deregisteredOn, record.frozenThrough, record.recordedAt, JSON.stringify(waiver)],
+      );
+      return result.rowCount === 1;
+    },
+    async undoWaiver(memberId) {
+      // One statement, so the record is never seen half undone; the two halves cannot match the same row.
+      await pool.query(
+        `WITH removed AS (
+           DELETE FROM deregistrations WHERE member_id = $1 AND closed_on IS NULL AND (waiver->>'openedRecord')::boolean
+         )
+         UPDATE deregistrations SET waiver = NULL, kept_active = true WHERE member_id = $1 AND closed_on IS NULL AND NOT (waiver->>'openedRecord')::boolean`,
+        [memberId],
+      );
     },
   };
 }

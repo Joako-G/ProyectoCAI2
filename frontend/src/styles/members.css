@@ -723,6 +723,17 @@
   color: var(--color-error);
 }
 
+/* What a deactivation, or undoing one, does to the debt. */
+.deactivation-debt {
+  margin: 0;
+  padding: 10px 12px;
+  background: #faf9f7;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .member-payment-lines {
   margin: 0;
   padding: 0;

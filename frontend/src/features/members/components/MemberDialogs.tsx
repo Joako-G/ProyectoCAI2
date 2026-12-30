@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ModalDialog } from './ModalDialog';
 
 interface DialogProps {
@@ -10,15 +10,18 @@ interface DialogProps {
 }
 
 interface DeactivateDialogProps extends DialogProps {
+  /** What the member owes and what becomes of it, for users who may see accounts. */
+  debt?: ReactNode;
   onConfirm: (reason: string) => void;
 }
 
 interface ReactivateDialogProps extends DialogProps {
-  onConfirm: () => void;
+  /** `mistake`: the deactivation should not have happened, so the member goes back to how they were. */
+  onConfirm: (mistake: boolean) => void;
 }
 
 /** Asks for the deactivation reason (required) before confirming the logical removal. */
-export function DeactivateDialog({ memberName, saving, error, onConfirm, onCancel }: DeactivateDialogProps) {
+export function DeactivateDialog({ memberName, saving, error, debt, onConfirm, onCancel }: DeactivateDialogProps) {
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState<string>();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -49,6 +52,7 @@ export function DeactivateDialog({ memberName, saving, error, onConfirm, onCance
             {error}
           </p>
         ) : null}
+        {debt}
         <div className="form-field">
           <label htmlFor={`${errorId}-reason`} className="form-field__label">
             Motivo de la baja
@@ -85,13 +89,14 @@ export function DeactivateDialog({ memberName, saving, error, onConfirm, onCance
   );
 }
 
-/** Simple confirmation before reactivating a member. */
+/** Confirms that a member comes back, or that deactivating them was a mistake. */
 export function ReactivateDialog({ memberName, saving, error, onConfirm, onCancel }: ReactivateDialogProps) {
+  const [mistake, setMistake] = useState(false);
   return (
     <ModalDialog
       role="alertdialog"
       title={`Reactivar a ${memberName}`}
-      description="El socio vuelve a estar activo y se quita el registro de la baja anterior (fecha y motivo)."
+      description="Para volver paga la reinscripción, la cuota social y la cuota de cada disciplina del mes, desde Cobros. La deuda anterior no se cobra: queda en el historial de bajas."
       busy={saving}
       onClose={onCancel}
     >
@@ -100,8 +105,13 @@ export function ReactivateDialog({ memberName, saving, error, onConfirm, onCance
           {error}
         </p>
       ) : null}
+      <label className="payments-check">
+        <input type="checkbox" checked={mistake} disabled={saving} onChange={(event) => setMistake(event.target.checked)} />
+        La baja fue un error
+      </label>
+      {mistake ? <p className="deactivation-debt" role="status">Queda como estaba antes de la baja: no paga la reinscripción y, si tenía deuda, la vuelve a deber.</p> : null}
       <div className="modal__actions">
-        <button type="button" className="button button--primary" disabled={saving} onClick={onConfirm}>
+        <button type="button" className="button button--primary" disabled={saving} onClick={() => onConfirm(mistake)}>
           {saving ? 'Reactivando…' : 'Confirmar reactivación'}
         </button>
         <button type="button" className="button button--secondary" disabled={saving} onClick={onCancel}>

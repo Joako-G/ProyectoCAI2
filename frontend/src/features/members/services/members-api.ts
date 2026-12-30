@@ -101,8 +101,9 @@ export function deactivateMember(id: string, reason: string): Promise<Member> {
   return request<Member>(memberUrl(id, '/deactivate'), sendJson('POST', { reason }));
 }
 
-export function reactivateMember(id: string): Promise<Member> {
-  return request<Member>(memberUrl(id, '/reactivate'), sendJson('POST'));
+/** `mistake` undoes a deactivation that should not have happened: the member owes again what they owed. */
+export function reactivateMember(id: string, mistake = false): Promise<Member> {
+  return request<Member>(memberUrl(id, '/reactivate'), mistake ? sendJson('POST', { mistake }) : sendJson('POST'));
 }
 
 export function fetchMembersSummary(signal?: AbortSignal): Promise<MembersSummary> {

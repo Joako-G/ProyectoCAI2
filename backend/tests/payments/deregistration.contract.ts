@@ -57,6 +57,36 @@ export function deregistrationContract(repository: () => DeregistrationRepositor
     });
   });
 
+  describe('waiving the debt of a deactivation', () => {
+    const waiver = { on: '2026-11-20', reason: 'Se mudó', waivedBy: 'u-1', lines: [{ kind: 'socialFee' as const, period: '2026-10', amount: 20000 }], total: 20000 };
+
+    it('opens the given record when there is none, and undoing it removes the record', async () => {
+      const repo = repository();
+      expect(await repo.waive(record(), waiver)).toBe(true);
+      expect(await repo.list()).toEqual([record({ waiver: { ...waiver, openedRecord: true } })]);
+      await repo.undoWaiver('m-1');
+      expect(await repo.list()).toEqual([]);
+    });
+
+    it('is stored on the open record when there is one, and undoing it leaves that record', async () => {
+      const repo = repository();
+      await repo.openIfAbsent(record());
+      expect(await repo.waive(record({ deregisteredOn: '2026-11-20', frozenThrough: '2026-11' }), waiver)).toBe(true);
+      expect(await repo.list()).toEqual([record({ waiver: { ...waiver, openedRecord: false } })]);
+      await repo.undoWaiver('m-1');
+      expect(await repo.list()).toEqual([record({ keptActive: true })]);
+    });
+
+    it('never replaces a waiver, and survives closing, after which it cannot be undone', async () => {
+      const repo = repository();
+      await repo.waive(record(), waiver);
+      expect(await repo.waive(record(), { ...waiver, total: 1 })).toBe(false);
+      await repo.close('m-1', '2027-01-05');
+      await repo.undoWaiver('m-1');
+      expect(await repo.list()).toEqual([record({ closedOn: '2027-01-05', waiver: { ...waiver, openedRecord: true } })]);
+    });
+  });
+
   describe('closing', () => {
     it('sets closedOn on the open record and reports it', async () => {
       const repo = repository();

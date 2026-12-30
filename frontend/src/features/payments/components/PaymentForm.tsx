@@ -26,7 +26,8 @@ export function PaymentForm({ memberId, account, disciplines, error, onPreview, 
   // A deregistered member whose old debt is paid registers again as a first-time member: the enrollment and the month's fees come ticked.
   const reregistration = account.reregistration?.concepts ?? [];
   const [selected, setSelected] = useState(() => new Set([...owed, ...reregistration].map(conceptKey)));
-  const [enrollment, setEnrollment] = useState(reregistration.length > 0);
+  // The month may already be paid when they left and came back in it: then only the enrollment is left to charge.
+  const [enrollment, setEnrollment] = useState(account.standing === 'deregistered' && account.enrollmentAvailable && owed.length === 0);
   const [carnet, setCarnet] = useState(false);
   const [method, setMethod] = useState<PaymentMethod | ''>('');
   const [preview, setPreview] = useState<Charge | null>(null);

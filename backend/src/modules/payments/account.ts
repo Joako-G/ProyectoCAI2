@@ -12,7 +12,7 @@ import { dueDateOf, isDeregistered, isDue } from './standing.js';
 export interface AccountMember {
   id: string;
   status: 'active' | 'inactive';
-  deactivation?: { date: ClubDate };
+  deactivation?: { date: ClubDate; reason?: string };
 }
 
 export interface OwedInput {

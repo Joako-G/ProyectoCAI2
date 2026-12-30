@@ -9,6 +9,8 @@ import { ApiError, deactivateMember, reactivateMember, recordConsent } from '../
 import type { ConsentInput, Member } from '../types/member';
 import { ConsentDialog } from './ConsentDialog';
 import { MemberAccountCard } from './MemberAccountCard';
+import { DeactivationDebtNote } from './DeactivationDebtNote';
+import { MemberDeactivationHistory } from './MemberDeactivationHistory';
 import { MemberDetail } from './MemberDetail';
 import { DeactivateDialog, ReactivateDialog } from './MemberDialogs';
 import { MemberPaymentHistory } from './MemberPaymentHistory';
@@ -166,6 +168,8 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
         ) : null}
       </div>
       {canReadPayments ? <MemberPaymentHistory memberId={member.id} disciplines={catalogDisciplines(catalog)} /> : null}
+      {/* Deactivating and reactivating change it, so each status reads it again. */}
+      {canReadPayments ? <MemberDeactivationHistory key={member.status} memberId={member.id} /> : null}
       {canReadPayments ? <MemberTrialClasses dni={member.dni} /> : null}
       {dialog === 'deactivate' ? (
         <DeactivateDialog
@@ -173,6 +177,7 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
           saving={saving}
           error={actionError}
           onCancel={closeDialog}
+          debt={canReadPayments ? <DeactivationDebtNote memberId={member.id} /> : undefined}
           onConfirm={(reason) => run(() => deactivateMember(member.id, reason))}
         />
       ) : null}
@@ -192,7 +197,7 @@ export function MemberDetailScreen({ id, today, catalog, canWrite, canManageFace
           saving={saving}
           error={actionError}
           onCancel={closeDialog}
-          onConfirm={() => run(() => reactivateMember(member.id))}
+          onConfirm={(mistake) => run(() => reactivateMember(member.id, mistake))}
         />
       ) : null}
     </div>

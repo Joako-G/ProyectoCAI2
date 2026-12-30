@@ -102,6 +102,16 @@ describe('members API', () => {
     expect(await response.json()).toMatchObject({ id: created.id, lastName: 'Ríos Paz' });
   });
 
+  it('refuses to reactivate with a mistake flag that is not true or false', async () => {
+    const { send } = await startApi();
+    const created = await (await send('POST', '/api/members', adultInput)).json();
+    await send('POST', `/api/members/${created.id}/deactivate`, { reason: 'Se mudó' });
+    const response = await send('POST', `/api/members/${created.id}/reactivate`, { mistake: 'yes' });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ fieldErrors: { mistake: expect.any(String) } });
+    expect((await send('POST', `/api/members/${created.id}/reactivate`, { mistake: true })).status).toBe(200);
+  });
+
   it('deactivates and reactivates without ever deleting the record', async () => {
     const { send } = await startApi();
     const created = await (await send('POST', '/api/members', adultInput)).json();

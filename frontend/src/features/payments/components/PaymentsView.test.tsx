@@ -258,6 +258,13 @@ describe('PaymentsView account states', () => {
     });
   });
 
+  it('ticks the enrollment alone when the month they come back in was already paid', async () => {
+    stubApi({ [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'deregistered', unpaidPeriodCount: 0, owed: [], enrollmentAvailable: true })) });
+    await openMember();
+    await screen.findByRole('region', { name: 'Registrar cobro' });
+    expect(within(formRegion()).getByRole('checkbox', { name: 'Inscripción (socio nuevo)' })).toBeChecked();
+  });
+
   it('shows the server explanation when the re-registration is refused anyway', async () => {
     stubApi({
       [ACCOUNT]: () => jsonResponse(buildAccount({ standing: 'up_to_date', unpaidPeriodCount: 0, owed: [], enrollmentAvailable: true })),

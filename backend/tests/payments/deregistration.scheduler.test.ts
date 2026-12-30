@@ -40,6 +40,24 @@ describe('deregistration scheduler', () => {
     scheduler.stop();
   });
 
+  it('deactivates the unpaid members after storing the standings, and reports a failure without stopping', async () => {
+    const steps: string[] = [];
+    const log = vi.fn();
+    const service = {
+      evaluate: async () => (steps.push('deregistrations'), { recorded: [] }),
+      deactivateUnpaid: async () => {
+        steps.push('deactivations');
+        throw new Error('down');
+      },
+    };
+    const scheduler = startDeregistrationScheduler({ service, standings: { evaluate: async () => (steps.push('standings'), { changed: 0 }) }, log });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(steps).toEqual(['deregistrations', 'standings', 'deactivations']);
+    expect(log).toHaveBeenCalledWith('The scheduled deactivation of unpaid members failed');
+    expect((await scheduler.tick()).outcome).toBe('failed');
+    scheduler.stop();
+  });
+
   it('never overlaps two evaluations', async () => {
     let finish!: () => void;
     let first = true;

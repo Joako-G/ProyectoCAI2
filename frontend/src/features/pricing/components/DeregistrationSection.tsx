@@ -36,7 +36,9 @@ export function DeregistrationSection({ months, canWrite, onSave }: Deregistrati
       <h2 id="pricing-deregistration-title" className="pricing-section__title">Baja por falta de pago</h2>
       <p className="member-form__hint">
         Una cuota cuenta como vencida desde el día siguiente al último día sin recargo.
-        El socio con esa cantidad de meses vencidos sin pagar, o más, queda dado de baja.
+        El socio con esa cantidad de meses vencidos sin pagar, o más, pasa a inactivo en la revisión diaria:
+        la deuda queda en su historial y ya no se le cobra. Si vuelve, paga la reinscripción y el mes.
+        Bajar la cantidad puede dar de baja a varios socios en la próxima revisión.
       </p>
       {canWrite ? (
         <form className="member-form" noValidate onSubmit={handleSubmit}>

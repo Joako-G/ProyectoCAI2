@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../../shared/erro
 import { toIsoDate } from '../../shared/date.js';
 import { changedFields } from '../audit/audit.fields.js';
 import type { AuditRecorder } from '../audit/audit.service.js';
+import { SYSTEM_ACTOR_ID } from '../audit/audit.types.js';
 import type { CategoryLookup } from './category-lookup.js';
 import type { DisciplineHistory } from './discipline-history.js';
 import type { DisciplineLookup } from './discipline-lookup.js';
@@ -10,7 +11,7 @@ import { ageOn } from './member.age-category.js';
 import type { MemberLifecycle } from './member-lifecycle.js';
 import type { MemberRepository } from './member.repository.js';
 import { buildConsent, validateConsentInput } from './member.consent.js';
-import type { Member, MemberCreateInput, MemberInput, MemberListQuery } from './member.types.js';
+import type { Deactivation, Member, MemberCreateInput, MemberInput, MemberListQuery } from './member.types.js';
 import { assertCategoryAssignable, assertDisciplinesAssignable, validateMemberInput, validateRegistration } from './member.validation.js';
 
 export interface MemberServiceDeps {
@@ -143,6 +144,25 @@ export function createMemberService({
     return run;
   }
 
+  async function setInactive(id: string, deactivation: Deactivation, actorId: string): Promise<Member> {
+    const deactivated = await repository.mutate((members) => {
+      const index = findIndex(members, id);
+      const current = members[index]!;
+      if (current.status === 'inactive') throw new ConflictError('Member is already inactive');
+      const member: Member = { ...current, status: 'inactive', deactivation, updatedAt: timestamp() };
+      return { members: replaceAt(members, index, member), result: member };
+    });
+    // The reason is free text and stays out of the log.
+    await audit.record({ actorId, action: 'deactivate', entityType: 'member', entityId: deactivated.id });
+    // The member is already saved, so a failing listener is logged, not raised.
+    try {
+      await lifecycle?.onMemberDeactivated(deactivated.id, actorId);
+    } catch (error) {
+      console.error('Could not tell the other modules that member', deactivated.id, 'was deactivated', error instanceof Error ? error.message : error);
+    }
+    return deactivated;
+  }
+
   return {
     // A new member needs its consent (RNF-09). Only the seed and the importer may register without one.
     async create(raw: MemberCreateInput, actorId: string, { consentOptional = false } = {}): Promise<Member> {
@@ -239,30 +259,16 @@ export function createMemberService({
     async deactivate(id: string, reason: string, actorId: string): Promise<Member> {
       const trimmed = typeof reason === 'string' ? reason.trim() : '';
       if (!trimmed) throw new ValidationError({ reason: 'Reason is required' });
-      const deactivated = await repository.mutate((members) => {
-        const index = findIndex(members, id);
-        const current = members[index]!;
-        if (current.status === 'inactive') throw new ConflictError('Member is already inactive');
-        const member: Member = {
-          ...current,
-          status: 'inactive',
-          deactivation: { date: today(), reason: trimmed },
-          updatedAt: timestamp(),
-        };
-        return { members: replaceAt(members, index, member), result: member };
-      });
-      // The reason is free text and stays out of the log.
-      await audit.record({ actorId, action: 'deactivate', entityType: 'member', entityId: deactivated.id });
-      // The member is already saved, so a failing listener is logged, not raised.
-      try {
-        await lifecycle?.onMemberDeactivated(deactivated.id, actorId);
-      } catch (error) {
-        console.error('Could not tell the other modules that member', deactivated.id, 'was deactivated', error instanceof Error ? error.message : error);
-      }
-      return deactivated;
+      return setInactive(id, { date: today(), reason: trimmed }, actorId);
     },
 
-    async reactivate(id: string, actorId: string): Promise<Member> {
+    // The daily check's own deactivation, dated the day the member reached the limit. No route reaches it.
+    deactivateBySystem: (id: string, deactivation: Deactivation): Promise<Member> => setInactive(id, deactivation, SYSTEM_ACTOR_ID),
+
+    // `mistake` undoes a deactivation that should not have happened; otherwise the member is coming back to the club.
+    async reactivate(id: string, actorId: string, { mistake = false } = {}): Promise<Member> {
+      if ((await this.getById(id)).status === 'active') throw new ConflictError('Member is already active');
+      await lifecycle?.onMemberReactivating?.(id, actorId, mistake);
       const reactivated = await repository.mutate((members) => {
         const index = findIndex(members, id);
         const { deactivation: _deactivation, ...current } = members[index]!;
@@ -270,7 +276,12 @@ export function createMemberService({
         const member: Member = { ...current, status: 'active', updatedAt: timestamp() };
         return { members: replaceAt(members, index, member), result: member };
       });
-      await audit.record({ actorId, action: 'reactivate', entityType: 'member', entityId: reactivated.id });
+      await audit.record({ actorId, action: 'reactivate', entityType: 'member', entityId: reactivated.id, ...(mistake ? { changedFields: ['deactivationMistake'] } : {}) });
+      try {
+        await lifecycle?.onMemberReactivated?.(reactivated.id);
+      } catch (error) {
+        console.error('Could not tell the other modules that member', reactivated.id, 'was reactivated', error instanceof Error ? error.message : error);
+      }
       return reactivated;
     },
 

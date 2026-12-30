@@ -1,4 +1,5 @@
 import type { Charge, ChargeConcept, ChargeLine, ClubDate, FirstTimeRegistration } from './charge.types.js';
+import type { PastDeactivation } from './deregistration.types.js';
 import type { Money, Period } from './pricing.types.js';
 
 export const PAYMENT_METHODS = ['cash', 'debit', 'qr', 'transfer'] as const;
@@ -73,6 +74,8 @@ export interface MemberAccount {
   enrollmentAvailable: boolean;
   /** The current month's fees, offered with the enrollment to a deregistered member whose old debt is all paid. */
   reregistration?: OwedPeriod;
+  /** The times a secretary deactivated the member, newest first, with the debt each one ended. Absent when never. */
+  deactivations?: PastDeactivation[];
   /**
    * The marks of months without activity, every month's: those disciplines owe no activity fee in that month.
    * `markedOn` is the club day the mark was made, which is what decides the same-day undo of a settled month.

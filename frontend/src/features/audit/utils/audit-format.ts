@@ -107,6 +107,7 @@ const fieldLabels: Record<string, string> = {
   email: 'Correo electrónico',
   guardian: 'Responsable',
   consent: 'Consentimiento',
+  deactivationMistake: 'Baja hecha por error',
   disciplineIds: 'Disciplinas',
   name: 'Nombre',
   teachers: 'Profesores',

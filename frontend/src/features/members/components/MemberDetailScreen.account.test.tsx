@@ -110,6 +110,7 @@ describe('MemberDetailScreen account card', () => {
 
     await screen.findByText('Baja registrada');
     expect(screen.queryByRole('region', { name: 'Cuenta' })).not.toBeInTheDocument();
-    expect(accountCalls(fetchMock)).toHaveLength(0);
+    // Read once, only for the history of deactivations.
+    expect(accountCalls(fetchMock)).toHaveLength(1);
   });
 });

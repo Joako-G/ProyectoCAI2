@@ -9,8 +9,9 @@ import { accountStanding, conceptKey, dueSummary, owedConcepts, settledKeys, typ
 import type { ActivityPauseRepository } from './activity-pause.repository.js';
 import type { ActivityPause } from './activity-pause.types.js';
 import { benefitIn, benefitsOf, type FeeBenefit, type FeeBenefitSource } from './fee-benefit.js';
-import { firstPeriodFor, frozenThroughFor } from './deregistration.js';
+import { firstPeriodFor, frozenThroughFor, pastDeactivationsOf, registrationFloor } from './deregistration.js';
 import type { DeregistrationSource } from './deregistration.repository.js';
+import type { PastDeactivation } from './deregistration.types.js';
 import { classPriceOn, earliestTariffPeriod, nextPeriod, sameMonthlyFees } from './pricing.js';
 import { calculateCharge } from './charge.js';
 import type { Charge, ChargeConcept, FirstTimeRegistration } from './charge.types.js';
@@ -158,6 +159,10 @@ function advanceOffer(
 interface DebtScope {
   frozenThrough?: Period;
   firstPeriod: Period;
+  /** The first month a registration can charge: unlike `firstPeriod`, a deactivation this month does not push it on. */
+  registrationFloor: Period;
+  /** The member's deactivations, newest first. */
+  deactivations: PastDeactivation[];
   /** The marks of months without activity, whose fees are never owed. */
   activityPauses: ActivityPause[];
   /** The member's own scholarships. */
@@ -181,6 +186,8 @@ export function createPaymentService({ repository, members, memberships, pricing
     const frozenThrough = frozenThroughFor(records, memberId);
     return {
       firstPeriod: firstPeriodFor(records, memberId, earliestTariffPeriod(config)),
+      registrationFloor: registrationFloor(records, memberId, earliestTariffPeriod(config)),
+      deactivations: pastDeactivationsOf(records, memberId),
       activityPauses: activityPauses ? await activityPauses.list() : [],
       benefits: benefits ? benefitsOf(await benefits.list(), memberId) : [],
       ...(frozenThrough ? { frozenThrough } : {}),
@@ -216,7 +223,7 @@ export function createPaymentService({ repository, members, memberships, pricing
     const reregistering = frozen && old.length === 0;
     if (registering && reregistering) {
       const month = today().slice(0, 7);
-      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.firstPeriod ? month : scope.firstPeriod, asOf: today(), activityPauses: scope.activityPauses, benefits: scope.benefits });
+      const owed = owedConcepts({ member, memberships: history, payments, firstPeriod: month > scope.registrationFloor ? month : scope.registrationFloor, asOf: today(), activityPauses: scope.activityPauses, benefits: scope.benefits });
       return { owed, standing: accountStanding(owed, today(), config), reregistering };
     }
     return { owed: old, standing: accountStanding(old, today(), config, frozen), reregistering };
@@ -460,6 +467,7 @@ export function createPaymentService({ repository, members, memberships, pricing
         enrollmentAvailable: enrollmentOpen(payments, memberId, { owed, standing, reregistering }),
         ...(advance ? { advance } : {}),
         ...(reregistration ? { reregistration } : {}),
+        ...(scope.deactivations.length > 0 ? { deactivations: scope.deactivations } : {}),
         ...(scholarship ? { scholarship: { name: scholarship.name, through: scholarship.through } } : {}),
         // Every month's marks, in the order they were made: the screen shows and undoes a past month's too.
         activityPauses: scope.activityPauses

@@ -2,7 +2,7 @@ import type { ClubDate } from './charge.types.js';
 import { accountStanding, owedConcepts, type AccountMember, type StandingRules } from './account.js';
 import type { ActivityPause } from './activity-pause.types.js';
 import type { FeeBenefit } from './fee-benefit.js';
-import type { DeregistrationRecord } from './deregistration.types.js';
+import type { DeregistrationRecord, PastDeactivation } from './deregistration.types.js';
 import type { Membership } from '../memberships/membership.types.js';
 import type { Payment } from './payment.types.js';
 import { nextPeriod } from './pricing.js';
@@ -15,13 +15,44 @@ export function frozenThroughFor(records: readonly DeregistrationRecord[], membe
 }
 
 /**
- * The first month the member can owe again: the later of the tariff floor and the month of their latest re-registration
- * (the `closedOn` of their latest closed record). The months between a deregistration and that month are never owed.
- * A first registration closes nothing, so a member who never deregistered keeps the tariff floor.
+ * The first month the member can owe again. An open record whose debt a secretary's deactivation ended leaves nothing
+ * owed up to its frozen month, so the first one is the month after it; otherwise it is the one `registrationFloor` gives.
  */
 export function firstPeriodFor(records: readonly DeregistrationRecord[], memberId: string, tariffFloor: Period): Period {
+  const waived = records.find((record) => record.memberId === memberId && !record.closedOn && record.waiver);
+  return waived ? nextPeriod(waived.frozenThrough) : registrationFloor(records, memberId, tariffFloor);
+}
+
+/**
+ * The later of the tariff floor and the month of the member's latest re-registration (the `closedOn` of their latest
+ * closed record). The months between a deregistration and that month are never owed. A first registration closes
+ * nothing, so a member who never deregistered keeps the tariff floor.
+ */
+export function registrationFloor(records: readonly DeregistrationRecord[], memberId: string, tariffFloor: Period): Period {
   const closedMonths = records.flatMap((record) => (record.memberId === memberId && record.closedOn ? [record.closedOn.slice(0, 7)] : []));
   return closedMonths.reduce((latest, month) => (month > latest ? month : latest), tariffFloor);
+}
+
+/**
+ * Whether a deactivation ended a debt that reaches `period` or an earlier month, before the member registered again.
+ * Those months were never paid: they are not owed any more, but the member was not up to date in them.
+ */
+export function hasWaivedDebtThrough(records: readonly DeregistrationRecord[], memberId: string, period: Period): boolean {
+  return records.some(
+    (record) =>
+      record.memberId === memberId &&
+      (!record.closedOn || period < record.closedOn.slice(0, 7)) &&
+      (record.waiver?.lines.some((line) => line.period <= period) ?? false),
+  );
+}
+
+/** The member's deactivations, newest first, with the debt each one ended. */
+export function pastDeactivationsOf(records: readonly DeregistrationRecord[], memberId: string): PastDeactivation[] {
+  return records
+    .flatMap(({ memberId: owner, waiver, closedOn }) =>
+      owner === memberId && waiver ? [{ on: waiver.on, reason: waiver.reason, lines: waiver.lines, total: waiver.total, returnedOn: closedOn ?? null }] : [],
+    )
+    .sort((a, b) => b.on.localeCompare(a.on));
 }
 
 function daysInMonth(period: Period): number {

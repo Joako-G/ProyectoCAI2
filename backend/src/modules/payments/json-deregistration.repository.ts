@@ -40,5 +40,26 @@ export function createJsonDeregistrationRepository(filePath: string): Deregistra
       });
       return discarded;
     },
+    async waive(record, waiver) {
+      let stored = false;
+      await store.update((current) => {
+        const records = assertRecords(current);
+        const index = records.findIndex((entry) => entry.memberId === record.memberId && !entry.closedOn);
+        stored = index === -1 || !records[index]!.waiver;
+        if (!stored) return records;
+        if (index === -1) return [...records, { ...record, waiver: { ...waiver, openedRecord: true } }];
+        return records.map((entry, position) => (position === index ? { ...entry, waiver: { ...waiver, openedRecord: false } } : entry));
+      });
+      return stored;
+    },
+    async undoWaiver(memberId) {
+      await store.update((current) =>
+        assertRecords(current).flatMap((entry) => {
+          if (entry.memberId !== memberId || entry.closedOn || !entry.waiver) return [entry];
+          const { waiver, ...record } = entry;
+          return waiver.openedRecord ? [] : [{ ...record, keptActive: true as const }];
+        }),
+      );
+    },
   };
 }

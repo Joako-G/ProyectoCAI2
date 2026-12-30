@@ -74,6 +74,17 @@ export interface OwedPeriod {
 
 export type AccountStanding = 'up_to_date' | 'debtor' | 'deregistered';
 
+/** A time a secretary deactivated the member, with the debt it ended: written down for good and never collected. */
+export interface PastDeactivation {
+  /** `YYYY-MM-DD`. */
+  on: string;
+  reason: string;
+  lines: ChargeLine[];
+  total: number;
+  /** The day they registered again; null until then. */
+  returnedOn: string | null;
+}
+
 export interface MemberAccount {
   memberId: string;
   asOf: string;
@@ -89,6 +100,8 @@ export interface MemberAccount {
   enrollmentAvailable: boolean;
   /** The current month's fees, present only when a deregistered member with the old debt paid may register again. */
   reregistration?: OwedPeriod;
+  /** The member's deactivations, newest first; absent when there was none. */
+  deactivations?: PastDeactivation[];
   /** The next month's fees, present only when an up-to-date member may pay it in advance. */
   advance?: OwedPeriod;
   /** The scholarship in force this month and its last month (null: no expiry). */

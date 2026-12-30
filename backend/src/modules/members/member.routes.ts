@@ -49,7 +49,9 @@ export function createMembersRouter(service: MemberService, authenticate: Authen
   });
 
   router.post('/:id/reactivate', async (request, response) => {
-    response.json(toApi(await service.reactivate(request.params.id, authenticate(request)!.id)));
+    const mistake: unknown = request.body?.mistake;
+    if (mistake !== undefined && typeof mistake !== 'boolean') throw new ValidationError({ mistake: 'Must be true or false' });
+    response.json(toApi(await service.reactivate(request.params.id, authenticate(request)!.id, { mistake: mistake ?? false })));
   });
 
   router.post('/:id/consent', async (request, response) => {

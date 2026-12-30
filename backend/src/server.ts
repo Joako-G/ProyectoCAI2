@@ -152,8 +152,17 @@ const memberService = createMemberService({
     onDisciplinesChanged: (memberId, disciplineIds, date) =>
       membershipService.syncMember(memberId, disciplineIds, date),
   },
-  // A deactivated member's face profile is deleted; the thunk runs later, once the face service exists (or never, without a database).
-  lifecycle: { onMemberDeactivated: async (memberId, actorId) => faceService?.discardForDeactivatedMember(memberId, actorId) },
+  // A deactivated member stops owing what they owed, and their face profile is deleted. The thunks run later, once those services exist.
+  lifecycle: {
+    onMemberDeactivated: async (memberId, actorId) => {
+      // Each on its own: one that fails must not stop the other. A debt not written down here is written on reactivating.
+      const results = await Promise.allSettled([deregistrationService.waiveDebtOf(memberId, actorId), faceService?.discardForDeactivatedMember(memberId, actorId)]);
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    },
+    onMemberReactivating: (memberId, actorId, mistake) => (mistake ? deregistrationService.undoWaiver(memberId) : deregistrationService.waiveDebtOf(memberId, actorId)),
+    onMemberReactivated: async (memberId) => void (await deregistrationService.evaluateMember(memberId)),
+  },
 });
 // Prices live in PostgreSQL (one row); an absent row means the club defaults.
 const pricingConfigService = createPricingConfigService({
@@ -185,6 +194,7 @@ const deregistrationService = createDeregistrationService({
   pricing: pricingConfigService,
   activityPauses: activityPauseRepository,
   benefits: feeBenefits,
+  deactivate: (memberId, deactivation) => memberService.deactivateBySystem(memberId, deactivation),
 });
 const scholarshipService = createScholarshipService({
   repository: scholarshipRepository,

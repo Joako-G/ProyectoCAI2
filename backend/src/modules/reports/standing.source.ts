@@ -2,7 +2,7 @@ import type { Membership } from '../memberships/membership.types.js';
 import { owedConcepts, type AccountMember } from '../payments/account.js';
 import type { ActivityPauseSource } from '../payments/activity-pause.repository.js';
 import type { FeeBenefitSource } from '../payments/fee-benefit.js';
-import { firstPeriodFor, frozenThroughFor } from '../payments/deregistration.js';
+import { firstPeriodFor, frozenThroughFor, hasWaivedDebtThrough } from '../payments/deregistration.js';
 import type { DeregistrationSource } from '../payments/deregistration.repository.js';
 import type { PaymentRepository } from '../payments/payment.repository.js';
 import { earliestTariffPeriod } from '../payments/pricing.js';
@@ -36,6 +36,8 @@ export function createAccountStandingSource({ members, memberships, payments, pr
         if (member.status !== 'active') return false;
         const frozenThrough = frozenThroughFor(records, member.id);
         if (frozenThrough !== undefined && frozenThrough <= period) return false;
+        // A debt ended by a deactivation is not owed any more, but those months were never paid.
+        if (hasWaivedDebtThrough(records, member.id, period)) return false;
         const owed = owedConcepts({
           member,
           memberships: history,

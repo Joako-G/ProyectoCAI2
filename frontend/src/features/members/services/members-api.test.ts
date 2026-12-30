@@ -191,6 +191,14 @@ describe('member detail and mutations', () => {
     expect(init?.body).toBeUndefined();
   });
 
+  it('reactivateMember says when the deactivation was a mistake', async () => {
+    stubFetch(jsonResponse(buildMember()));
+
+    await reactivateMember('member-1', true);
+
+    expect(JSON.parse(String(lastRequest().init?.body))).toEqual({ mistake: true });
+  });
+
   it('keeps fieldErrors from a 400 validation_error on the ApiError', async () => {
     stubFetch(
       jsonResponse(
